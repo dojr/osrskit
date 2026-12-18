@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="160" viewBox="0 0 160 80" shape-rendering="crispEdges">
+  <defs>
+    <g id="block">
+      <path fill="#141311" d="M2 0h35v1h2v16h-2v2H2v-1H0V2h2z"/>
+      <path fill="#32302c" d="M2 0h35v1h1v14H1V2h1z"/>
+      <path fill="#242320" d="M3 1h32v1h2v13h-2v2H3v-1H1V3h2z"/>
+      <path fill="#1e1d1b" d="M1 11h2v3h6v1h13v-2h8v1h5v-4h2v5h-2v2H3v-1H1z"/>
+      <path fill="#2c2b27" d="M6 2h10v1h3v2h-7V4H6zM26 3h8v2h-8z"/>
+    </g>
+  </defs>
+  <path fill="#100f0e" d="M0 0h160v80H0z"/>
+  <g>
+    <use href="#block"/>
+    <use href="#block" transform="translate(40) scale(1.5 1)"/>
+    <use href="#block" transform="translate(100) scale(.75 1)"/>
+    <use href="#block" transform="translate(130) scale(.75 1)"/>
+  </g>
+  <g transform="translate(-13 20)">
+    <use href="#block"/>
+    <use href="#block" x="40"/>
+    <use href="#block" x="80"/>
+    <use href="#block" x="120"/>
+    <use href="#block" x="160"/>
+  </g>
+  <g transform="translate(0 40)">
+    <use href="#block" transform="scale(1.25 1)"/>
+    <use href="#block" x="50"/>
+    <use href="#block" transform="translate(90) scale(.75 1)"/>
+    <use href="#block" x="120"/>
+  </g>
+  <g transform="translate(-22 60)">
+    <use href="#block"/>
+    <use href="#block" x="40"/>
+    <use href="#block" x="80"/>
+    <use href="#block" x="120"/>
+    <use href="#block" x="160"/>
+  </g>
+</svg>

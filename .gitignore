@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.tanstack/
+.output/
+
+# Local test snapshots and optional RuneLite item metadata
+/data/
+/.cache/
+.DS_Store

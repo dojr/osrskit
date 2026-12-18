@@ -1,0 +1,67 @@
+import { deathValues } from "./prices.server";
+import { readFile, stat } from "node:fs/promises";
+import { parse } from "csv-parse/sync";
+export type Item = {
+  category: string;
+  storage: string;
+  item_id: string;
+  item_name: string;
+  iconId?: string;
+  noted: string;
+  quantity: number;
+  updated: string;
+};
+// Some DWMS containers record names only. Keep inferred icons separate from
+// searchable item IDs and skip ambiguous names and noted variants.
+async function fillIcons(rows: Item[]) {
+  const missing = new Set(
+    rows.filter((r) => !r.item_id).map((r) => r.item_name.toLowerCase()),
+  );
+  if (!missing.size) return;
+  const cache = await readFile(".cache/runelite-items.json", "utf8");
+  const {
+    names,
+    notes,
+  }: { names: Record<string, string>; notes: Record<string, number> } =
+    JSON.parse(cache);
+  const icons = new Map<string, string>();
+  for (const [id, name] of Object.entries(names)) {
+    const key = name.toLowerCase();
+    if (!missing.has(key) || id in notes) continue;
+    icons.set(key, icons.has(key) ? "" : id);
+  }
+  for (const row of rows) {
+    const icon = icons.get(row.item_name.toLowerCase());
+    if (!row.item_id && icon) row.iconId = icon;
+  }
+}
+
+export async function snapshot() {
+  const file = "data/dwms-items.csv";
+  const rows: Item[] = parse(await readFile(file, "utf8"), {
+    columns: true,
+    bom: true,
+    skip_empty_lines: true,
+    cast: (v, c) => (c.column === "quantity" ? Number(v) : v),
+  });
+  if (
+    !rows.length ||
+    rows.some(
+      (r) =>
+        !r.storage ||
+        !r.category ||
+        !r.item_name ||
+        !Number.isSafeInteger(r.quantity),
+    )
+  )
+    throw Error("Invalid snapshot");
+  // The optional sync cache may be absent or mid-refresh.
+  await fillIcons(rows).catch(() => {});
+  return {
+    rows,
+    values: await deathValues(rows),
+    modified:
+      (await stat(file)).mtime.toISOString().slice(0, 16).replace("T", " ") +
+      " UTC",
+  };
+}
