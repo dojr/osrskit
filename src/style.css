@@ -262,17 +262,23 @@ button {
 .value-toggle {
   text-align: left;
 }
-.value-toggle b {
+.value-toggle :is(b, span) {
   white-space: nowrap;
 }
-.value-toggle svg {
-  display: inline;
-  width: calc(10 * var(--osrs-px));
-  height: calc(10 * var(--osrs-px));
+.value-toggle span {
   margin-left: calc(4 * var(--osrs-px));
+  color: var(--grey);
 }
-.value-toggle:is(:hover, :focus-visible) {
+.value-toggle i {
+  font-style: normal;
+}
+.value-toggle i[data-active] {
   color: var(--osrs-white);
+}
+.value-toggle:is(:hover, :focus-visible) i:not([data-active]) {
+  color: var(--osrs-yellow);
+}
+.value-toggle:focus-visible {
   outline: none;
 }
 .pane-heading b {

@@ -2,7 +2,7 @@ import { compareStashes, stashLabel, stashParts } from "../stash";
 import requirements from "../stash-requirements.json";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { memo, useMemo, useState, useRef, useEffect } from "react";
-import { ArrowLeftRight, ChevronDown } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -520,9 +520,11 @@ function StorageLog() {
               })
             }
           >
-            {by === "alch" ? "High alch" : "GE value"}:{" "}
-            <b>{fmt(totalValue(entries, by))} GP</b>
-            <ArrowLeftRight aria-hidden />
+            Value: <b>{fmt(totalValue(entries, by))} GP</b>{" "}
+            <span>
+              <i data-active={by === "price" || undefined}>GE</i> /{" "}
+              <i data-active={by === "alch" || undefined}>High alch</i>
+            </span>
           </button>
         </PaneHeading>
         <LogEntries
