@@ -262,23 +262,17 @@ button {
 .value-toggle {
   text-align: left;
 }
-.value-toggle :is(b, span) {
+.value-toggle b {
   white-space: nowrap;
 }
-.value-toggle span {
+.value-toggle svg {
+  display: inline;
+  width: calc(10 * var(--osrs-px));
+  height: calc(10 * var(--osrs-px));
   margin-left: calc(4 * var(--osrs-px));
-  color: var(--grey);
 }
-.value-toggle i {
-  font-style: normal;
-}
-.value-toggle i[data-active] {
+.value-toggle:is(:hover, :focus-visible) {
   color: var(--osrs-white);
-}
-.value-toggle:is(:hover, :focus-visible) i:not([data-active]) {
-  color: var(--osrs-yellow);
-}
-.value-toggle:focus-visible {
   outline: none;
 }
 .pane-heading b {
