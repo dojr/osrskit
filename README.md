@@ -55,7 +55,7 @@ The site opens on the [Storage Log](http://localhost:5174/storage-log). On **All
 
 **Sort** reorders the current view and stays selected while you browse. **Name** is the default. **Stored order** follows the CSV, which lists items as DWMS recorded them. Both work everywhere, as does **Value**. Value is the whole stack, with unpriced items last. **Quantity** is available outside the House tab, and **Recently updated** on **All**. Quantity, Value and Recently updated rank everything in one list on **All locations** instead of grouping by category. On the House tab, sorting moves whole sets, **Most complete** puts sets with the fewest gaps first, and stored order follows each set's first stored piece.
 
-Each view shows the total value of its items, and the tab's total when you are in one of its locations. Click it to switch between Grand Exchange and high alch values. The choice also applies to the Value sort and the selected item, and stays in the URL. High alch values come from the [OSRS Wiki item list](https://prices.runescape.wiki/api/v1/osrs/mapping), which covers tradeable items. Untradeable items count as nothing in both totals.
+Each view shows the total value of its items. For a whole category, select it on the **All** tab. Click it to switch between Grand Exchange and high alch values. The choice also applies to the Value sort and the selected item, and stays in the URL. High alch values come from the [OSRS Wiki item list](https://prices.runescape.wiki/api/v1/osrs/mapping), which covers tradeable items. Untradeable items count as nothing in both totals.
 
 The GP total in the top right opens a list of balances. Select one to open its location.
 

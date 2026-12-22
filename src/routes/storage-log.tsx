@@ -386,8 +386,6 @@ function StorageLog() {
     ]);
   }
 
-  const gp = (items: Item[]) => <b>{fmt(totalValue(items, by))} GP</b>;
-
   return (
     <Shell
       title="Storage Log - Magitek"
@@ -522,14 +520,8 @@ function StorageLog() {
               })
             }
           >
-            {by === "alch" ? "High alch" : "GE value"}: {gp(entries)}
-            {active && locations.length > 1 && (
-              <>
-                {" "}
-                · All {categoryInfo(active)[0]}:{" "}
-                {gp(rows.filter((item) => item.category === active))}
-              </>
-            )}
+            {by === "alch" ? "High alch" : "GE value"}:{" "}
+            <b>{fmt(totalValue(entries, by))} GP</b>
             <ArrowLeftRight aria-hidden />
           </button>
         </PaneHeading>
