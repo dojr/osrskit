@@ -16,6 +16,8 @@ import { Window, WindowClose, WindowHeader } from "@/components/ui/window";
 
 const pages = [
   { to: "/storage-log", label: "Storage Log" },
+  { to: "/ships", label: "Ships" },
+  { to: "/loot", label: "Loot" },
   { to: "/plugins", label: "Plugins" },
 ] as const;
 
@@ -79,6 +81,15 @@ export function Shell({
       </main>
       {source && <footer>OSRSKit · {source}</footer>}
     </div>
+  );
+}
+
+/** Holds a page's place in the site bar until it is built. */
+export function ComingSoon({ title }: { title: string }) {
+  return (
+    <Shell title={title} closable>
+      <div className="empty">Coming soon</div>
+    </Shell>
   );
 }
 
