@@ -1,4 +1,5 @@
 import { Link, useNavigate } from "@tanstack/react-router";
+import { Select as SelectPrimitive } from "@base-ui/react/select";
 import { useEffect, useRef, type ReactNode } from "react";
 import { buttonVariants } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -134,9 +135,23 @@ export function PageSearch({
 
 export const tabClass = "osrs-tab osrs-framed osrs-text osrs-tab-medium";
 
-export type Option = { value: string; label: string; muted?: boolean };
+export type Option = {
+  value: string;
+  label: string;
+  /** Heading to list the option under. */
+  group?: string;
+  muted?: boolean;
+};
 
-/** Stands in for the location list on small screens. */
+/** Splits options into runs that share a heading. */
+export function optionGroups<T extends { group?: string }>(options: T[]) {
+  const groups = new Map<string | undefined, T[]>();
+  for (const option of options)
+    groups.set(option.group, [...(groups.get(option.group) ?? []), option]);
+  return [...groups];
+}
+
+/** Also stands in for the location list on small screens. */
 export function OptionSelect({
   label,
   options,
@@ -160,14 +175,23 @@ export function OptionSelect({
         <SelectValue />
       </SelectTrigger>
       <SelectContent className="option-popup">
-        {options.map((option) => (
-          <SelectItem
-            key={option.value}
-            value={option.value}
-            className={option.muted ? "muted" : undefined}
-          >
-            {option.label}
-          </SelectItem>
+        {optionGroups(options).map(([group, items]) => (
+          <SelectPrimitive.Group key={group ?? ""}>
+            {group && (
+              <SelectPrimitive.GroupLabel className="option-group">
+                {group}
+              </SelectPrimitive.GroupLabel>
+            )}
+            {items.map((option) => (
+              <SelectItem
+                key={option.value}
+                value={option.value}
+                className={option.muted ? "muted" : undefined}
+              >
+                {option.label}
+              </SelectItem>
+            ))}
+          </SelectPrimitive.Group>
         ))}
       </SelectContent>
     </Select>

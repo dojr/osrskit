@@ -1,4 +1,4 @@
-import { compareStashes, stashLabel } from "../stash";
+import { compareStashes, stashLabel, stashParts } from "../stash";
 import requirements from "../stash-requirements.json";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { memo, useMemo, useState, useRef, useEffect } from "react";
@@ -14,6 +14,7 @@ import { ItemSlot } from "@/components/ui/item-slot";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import type { Item } from "../data.server";
 import {
+  optionGroups,
   OptionSelect,
   PageSearch,
   PaneHeading,
@@ -114,16 +115,23 @@ function LogEntries({
   sections,
   house,
   unfilled,
+  empty,
   now,
 }: {
   sections: LogSection[];
   house: boolean;
   unfilled: boolean;
+  empty: boolean;
   /** Set when locations are mixed, to show the selected item's age. */
   now?: number;
 }) {
   const [item, inspect] = useState<Item | MissingPiece>();
-  if (!sections.length) return <div className="empty">No matching entries</div>;
+  if (!sections.length)
+    return (
+      <div className="empty">
+        {empty ? "Nothing recorded" : "No matching entries"}
+      </div>
+    );
   return (
     <>
       <ScrollArea className="pane-scroll">
@@ -226,29 +234,33 @@ function Balance({
 }
 
 function StorageLog() {
-  const { rows, values, modified, now } = Route.useLoaderData();
+  const { rows, storages, values, modified, now } = Route.useLoaderData();
   const {
     category,
     location: rawLocation,
     overview,
     sort: rawSort,
   } = Route.useSearch();
-  const location = rawLocation && stashLabel(rawLocation);
   const navigate = Route.useNavigate();
   const [query, setQuery] = useState("");
   const groups = useMemo(() => {
     const groups = groupItems(rows);
-    const filled = new Set(
-      groups
-        .filter((group) => group.category === "stash")
-        .map((group) => group.name),
-    );
-    for (const name of stashRequirements.keys()) {
-      if (!filled.has(name))
-        groups.push({ category: "stash", name, items: [] });
-    }
+    const key = (group: { category: string; name: string }) =>
+      group.category + "/" + group.name;
+    const recorded = new Set(groups.map(key));
+    const units = [...stashRequirements.keys()].map((name) => ({
+      category: "stash",
+      name,
+    }));
+    for (const storage of [...storages, ...units])
+      if (!recorded.has(key(storage))) groups.push({ ...storage, items: [] });
     return groups;
-  }, [rows]);
+  }, [rows, storages]);
+  // Links may predate a boat's name or a STASH unit's label.
+  const location =
+    rawLocation &&
+    (groups.find((group) => group.name.startsWith(rawLocation + " · "))?.name ??
+      stashLabel(rawLocation));
   const tabs = [...new Set(groups.map((group) => group.category))].sort(
     (a, b) => alphabetical.compare(categoryInfo(a)[0], categoryInfo(b)[0]),
   );
@@ -263,23 +275,24 @@ function StorageLog() {
       : alphabetical.compare(a.name, b.name),
   );
   const options = active
-    ? locations.map((group) => ({
-        value: group.name,
-        label: group.name,
-        items: group.items,
-      }))
+    ? locations.map(({ name, items }) => {
+        const [group, label] =
+          active === "stash" ? stashParts(name) : [undefined, name];
+        return { value: name, label, group, items };
+      })
     : [
-        { value: "", label: "All locations", items: rows },
+        { value: "", label: "All locations", group: undefined, items: rows },
         ...tabs.map((key) => ({
           value: key,
           label: categoryInfo(key)[0],
+          group: undefined,
           items: rows.filter((item) => item.category === key),
         })),
       ];
-  const isUnfilled = (option: { items: Item[] }) =>
-    active === "stash" && !option.items.length;
+  const emptyLabel = active === "stash" ? "Unfilled" : "Nothing recorded";
   const selected =
     options.find((option) => option.value === (active ? location : overview)) ??
+    options.find((option) => option.items.length) ??
     options[0];
   const selectionSearch = (value: string): LogSearch =>
     active
@@ -293,7 +306,8 @@ function StorageLog() {
 
   const term = query.trim().toLowerCase();
   const house = active === "poh";
-  const unfilled = isUnfilled(selected);
+  const empty = !selected.items.length;
+  const unfilled = empty && active === "stash";
   const sorts = sortOptions(house ? "house" : active ? "location" : "mixed");
   // The choice stays in the URL while browsing views that do not offer it.
   const sort = (sorts.find(({ value }) => value === rawSort) ?? sorts[0]).value;
@@ -330,7 +344,7 @@ function StorageLog() {
     section.slots?.every((piece) => !("id" in piece)),
   );
   const stats: [string, string][] = [
-    unfilled ? ["Status", "Unfilled"] : ["Entries", fmt(entries.length)],
+    empty ? ["Status", emptyLabel] : ["Entries", fmt(entries.length)],
   ];
   if (active === "stash")
     stats.push([
@@ -349,7 +363,7 @@ function StorageLog() {
       "Sets complete",
       completedSets.length + "/" + visibleSets.length,
     ]);
-  if (active && !unfilled) {
+  if (active && !empty) {
     // DWMS stamps a storage as a whole, so all of its items agree.
     const { updated } = selected.items[0];
     // Non-breaking, so narrow screens wrap before the age and not inside it.
@@ -402,35 +416,50 @@ function StorageLog() {
         label={menuLabel}
         list={
           <div className="osrs-list" key={active ?? "all"}>
-            {options.map((option) => (
-              <Link
-                key={option.value}
-                className={
-                  isUnfilled(option) ? "osrs-list-item muted" : "osrs-list-item"
-                }
-                aria-label={
-                  isUnfilled(option) ? option.label + " · Unfilled" : undefined
-                }
-                to="/storage-log"
-                search={selectionSearch(option.value)}
-                activeOptions={{ exact: true }}
-                aria-current={option === selected ? "page" : undefined}
-                data-selected={option === selected || undefined}
-                ref={option === selected ? locationLink : undefined}
-              >
-                {option.label}
-              </Link>
+            {optionGroups(options).map(([group, items]) => (
+              <section key={group ?? ""}>
+                {group && <h2>{group}</h2>}
+                {items.map((option) => (
+                  <Link
+                    key={option.value}
+                    className={
+                      option.items.length
+                        ? "osrs-list-item"
+                        : "osrs-list-item muted"
+                    }
+                    title={option.items.length ? undefined : emptyLabel}
+                    aria-label={
+                      option.items.length
+                        ? undefined
+                        : option.label + " · " + emptyLabel
+                    }
+                    to="/storage-log"
+                    search={selectionSearch(option.value)}
+                    activeOptions={{ exact: true }}
+                    aria-current={option === selected ? "page" : undefined}
+                    data-selected={option === selected || undefined}
+                    ref={option === selected ? locationLink : undefined}
+                  >
+                    {option.label}
+                  </Link>
+                ))}
+              </section>
             ))}
           </div>
         }
         picker={
           <OptionSelect
-            className={unfilled ? "pane-picker muted" : "pane-picker"}
+            className={empty ? "pane-picker muted" : "pane-picker"}
             label={menuLabel}
             options={options.map((option) => ({
               value: option.value,
-              label: option.label + (isUnfilled(option) ? " (unfilled)" : ""),
-              muted: isUnfilled(option),
+              label:
+                option.label +
+                (option.items.length
+                  ? ""
+                  : " (" + emptyLabel.toLowerCase() + ")"),
+              group: option.group,
+              muted: !option.items.length,
             }))}
             value={selected.value}
             onChange={(value) => navigate({ search: selectionSearch(value) })}
@@ -438,10 +467,10 @@ function StorageLog() {
         }
       >
         <PaneHeading
-          title={selected.label}
+          title={active ? selected.value : selected.label}
           stats={stats}
           tools={
-            !unfilled && (
+            !empty && (
               <div className="pane-tools">
                 <span>Sort:</span>
                 <OptionSelect
@@ -466,6 +495,7 @@ function StorageLog() {
           sections={visible}
           house={house}
           unfilled={unfilled}
+          empty={empty}
           now={active ? undefined : now}
         />
       </Panes>

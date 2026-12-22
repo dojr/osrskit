@@ -1,5 +1,7 @@
 import { stashLabel } from "./stash";
 import { dwmsIcons } from "./dwms-icons";
+import { dwmsStorages } from "./dwms-storages";
+import { boatNames } from "./boats.server";
 import { deathValues, fillPrices } from "./prices.server";
 import { readFile, stat } from "node:fs/promises";
 import { parse } from "csv-parse/sync";
@@ -62,13 +64,20 @@ export async function snapshot() {
     )
   )
     throw Error("Invalid snapshot");
-  for (const row of rows) {
-    if (row.category === "stash") row.storage = stashLabel(row.storage);
-  }
+  const boats = await boatNames();
+  const label = (storage: string) =>
+    boats[storage] ? storage + " · " + boats[storage] : storage;
+  for (const row of rows)
+    row.storage =
+      row.category === "stash" ? stashLabel(row.storage) : label(row.storage);
+  const storages = Object.entries(dwmsStorages).flatMap(([category, names]) =>
+    names.map((name) => ({ category, name: label(name) })),
+  );
   // The optional sync cache may be absent or mid-refresh.
   await Promise.all([fillIcons(rows).catch(() => {}), fillPrices(rows)]);
   return {
     rows,
+    storages,
     values: deathValues(rows),
     // Ages are relative to this, so server and browser render the same text.
     now: Date.now(),

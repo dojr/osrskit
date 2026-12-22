@@ -191,8 +191,19 @@ button {
   width: calc(190 * var(--osrs-px));
 }
 .pane-list .osrs-list-item {
-  justify-content: space-between;
+  /* Wrapped lines sit closer together than separate rows do. */
+  padding-block: calc(3 * var(--osrs-px));
+  line-height: calc(13 * var(--osrs-px));
   color: var(--osrs-orange);
+}
+.pane-list h2,
+.option-group {
+  padding: calc(3 * var(--osrs-px));
+  font-family: var(--osrs-font-bold);
+  color: var(--osrs-white);
+}
+.pane-list h2 {
+  background: rgb(0 0 0 / 0.25);
 }
 .pane-list .osrs-list-item:focus-visible {
   color: var(--osrs-yellow);
