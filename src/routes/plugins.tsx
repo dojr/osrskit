@@ -119,12 +119,10 @@ function Plugins() {
             </h2>
             <p>
               {snapshot.state === "waiting"
-                ? "Start the OSRSKit development client and enable OSRSKit in RuneLite."
+                ? "In the osrskit-plugin project, run the command below and enable OSRSKit in RuneLite."
                 : "Check the local OSRSKit export. This page will retry automatically."}
             </p>
-            {snapshot.state === "waiting" && (
-              <code>cd plugin &amp;&amp; ./gradlew run</code>
-            )}
+            {snapshot.state === "waiting" && <code>./gradlew run</code>}
             <p>Plugin names and on/off states refresh here automatically.</p>
           </div>
         )}

@@ -7,6 +7,3 @@ dist/
 /data/
 /.cache/
 .DS_Store
-
-/plugin/.gradle/
-/plugin/build/

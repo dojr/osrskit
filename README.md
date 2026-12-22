@@ -17,10 +17,10 @@ Open the local URL printed by Vite (normally http://localhost:5174). Keep the se
 
 Open [Plugins](http://localhost:5174/plugins) to search the active RuneLite profile's last exported list and filter by enabled or disabled. The plugin dashboard works without a DWMS snapshot.
 
-The companion is a development plugin. Use JDK 17 with `JAVA_HOME` set to your JDK directory. From the repository root, run these commands in a separate terminal while Vite is running.
+The RuneLite companion lives in a separate project called `osrskit-plugin`. Use JDK 17 with `JAVA_HOME` set to your JDK directory. With the two projects in sibling folders, run these commands from the website root in a separate terminal while Vite is running.
 
 ```sh
-cd plugin
+cd ../osrskit-plugin
 ./gradlew build
 ./gradlew run
 ```
