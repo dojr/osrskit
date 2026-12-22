@@ -43,13 +43,19 @@ The local test copy is independent of the source account. To refresh it during t
 
 The displayed timestamp is the CSV modification time. Death storage reflects the snapshot and cannot confirm current in-game safety. The GP total counts the DWMS coins tab plus coins in active death storage. Carryable copies of coin stacks are excluded to avoid duplication.
 
+## Design
+
+The interface is built with [OSRS UI](https://osrsui.com) and follows its [Collection Log recipe](https://osrsui.com/recipes/collection-log). `src/components/ui`, `src/lib` and `src/styles/osrs.css` come from its shadcn registry. Add a component with `npx shadcn@latest add https://osrsui.com/r/<name>.json`. Keep local changes in `src/style.css` so components can be reinstalled.
+
+`--osrs-px` in `src/style.css` is the size of one game pixel. Sizes are multiples of it, and it must land on whole device pixels to keep sprites and text crisp.
+
 ## Browse storage
 
 Choose a category to see its contents grouped by location. Select a location in the sidebar (or the location menu on small screens) to focus on one container. Choose **All locations** to return. Choose **Death storage** to inspect deathbanks and deathpiles. Each balance under the GP total opens its corresponding location.
 
 Each active death storage location has a separate warning. A + after the amount means some items had no price. Hover over a warning for its full GP estimate and excluded items. Estimates use coins at face value and RuneLite guide prices by item ID or unique matching name, including noted items. The server fetches the public price list without sending account data and caches it for an hour. If prices are unavailable, only coins can be valued.
 
-Press `/` to search across all storages by item name, ID or location. Narrow results by category, location or note status. Click a result heading to see the entire container. Clearing the search returns to the previous browsing location. The grid and list show the same entries, with quantities per stack.
+Press `/` to search across all storages by item name, ID or location. Narrow results by category, location or note status. Categories without matches turn grey. Click a result heading to see the entire container. Clearing the search returns to the previous browsing location. The grid and list show the same entries. The grid shortens large stacks to K and M like the game does. Hover over an item or use the list for exact quantities.
 
 Counts represent CSV entries, including separate stacks and currencies. The Item Vault shows only locations present in the file. STASH units are labelled by clue tier and location using [RuneLite object IDs](https://github.com/runelite/runelite/blob/master/runelite-client/src/main/java/net/runelite/client/plugins/cluescrolls/clues/emote/STASHUnit.java). Unknown units keep their DWMS identifier. The CSV does not preserve empty slots or their positions. Item icons load from static.runelite.net. For name-only entries the server uses the mappings in `src/dwms-icons.ts`, then checks the optional local RuneLite cache for an unambiguous match. Minigame counters use representative sprites from DWMS. This does not change item IDs or search results.
 
@@ -57,9 +63,9 @@ Counts represent CSV entries, including separate stacks and currencies. The Item
 
 Open **Storage Log** from the vault or visit [the log](http://localhost:5174/storage-log). On **All**, choose **All locations** for the full log or select a category in the sidebar to see its items across every location. Items are alphabetical within each category. Locations are alphabetical, grouped by clue difficulty for STASH units. Each category tab opens its first location. Choose another location from the sidebar or mobile menu. Search by name, ID or location within the current view. Hover, focus or tap an icon for the exact quantity and storage location. You can bookmark the selected tab and location.
 
-The STASH units tab includes units with no items recorded in the snapshot. Their names and required items appear in grey. Select an icon for the requirement. One sprite can represent several valid alternatives. Requirements are based on [DWMS](https://github.com/Thource/dude-wheres-my-stuff) and the [OSRS Wiki STASH table](https://oldschool.runescape.wiki/w/STASH). The snapshot cannot distinguish an unbuilt unit from an empty or unrecorded one.
+The STASH units tab includes units with no items recorded in the snapshot. Their names appear in grey and their required items are dimmed. Select an icon for the requirement. One sprite can represent several valid alternatives. Requirements are based on [DWMS](https://github.com/Thource/dude-wheres-my-stuff) and the [OSRS Wiki STASH table](https://oldschool.runescape.wiki/w/STASH). The snapshot cannot distinguish an unbuilt unit from an empty or unrecorded one.
 
-The House tab shows full and partial sets first, followed by loose items and then empty sets for that furniture. Grey icons mark missing pieces in set order. Empty sets count toward the set total. They do not count toward the entry total. Search by set name, stored item or missing piece. Shared pieces appear once, with the variant that has the most matching items. These groups describe the snapshot and do not establish whether a set can be withdrawn in game.
+The House tab shows full and partial sets first, followed by loose items and then empty sets for that furniture. Complete sets have green names. Dimmed icons mark missing pieces in set order. Empty sets count toward the set total. They do not count toward the entry total. Search by set name, stored item or missing piece. Shared pieces appear once, with the variant that has the most matching items. These groups describe the snapshot and do not establish whether a set can be withdrawn in game.
 
 Set names and piece order in `src/costume-sets.json` are adapted from the [OSRS Wiki costume room](https://oldschool.runescape.wiki/w/Costume_room) furniture tables by OSRS Wiki contributors, under [CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/). The adapted data uses RuneLite names and groups some variants together.
 

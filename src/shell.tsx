@@ -1,0 +1,222 @@
+import { Link, useNavigate } from "@tanstack/react-router";
+import { useEffect, useRef, type ReactNode } from "react";
+import { buttonVariants } from "@/components/ui/button";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { SearchField } from "@/components/ui/search-field";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Shortcut } from "@/components/ui/shortcut";
+import { Window, WindowClose, WindowHeader } from "@/components/ui/window";
+
+const pages = [
+  { to: "/", label: "Item Vault" },
+  { to: "/storage-log", label: "Storage Log" },
+  { to: "/plugins", label: "Plugins" },
+] as const;
+
+/** The site bar and the riveted game window every page is drawn in. */
+export function Shell({
+  title,
+  search,
+  bar,
+  alerts,
+  source,
+  closable = true,
+  className,
+  children,
+}: {
+  title: string;
+  search?: ReactNode;
+  bar?: ReactNode;
+  alerts?: ReactNode;
+  source?: ReactNode;
+  closable?: boolean;
+  className?: string;
+  children: ReactNode;
+}) {
+  const navigate = useNavigate();
+  return (
+    <div className={className ? "page " + className : "page"}>
+      <header className="page-bar">
+        <Link to="/" className="brand osrs-text-bold">
+          <img src="/vault.svg" alt="" />
+          OSRSKit
+        </Link>
+        <nav aria-label="Pages">
+          {pages.map(({ to, label }) => (
+            <Link
+              key={to}
+              to={to}
+              className={buttonVariants({ size: "sm" })}
+              activeOptions={{ exact: true, includeSearch: false }}
+            >
+              {label}
+            </Link>
+          ))}
+        </nav>
+        {bar}
+      </header>
+      {alerts}
+      <main>
+        <Window className="page-window">
+          <WindowHeader
+            start={search}
+            end={
+              closable && <WindowClose onClick={() => navigate({ to: "/" })} />
+            }
+          >
+            {title}
+          </WindowHeader>
+          <div className="window-content">{children}</div>
+        </Window>
+      </main>
+      {source && <footer>OSRSKit · {source}</footer>}
+    </div>
+  );
+}
+
+/** The window's search. `/` focuses it and Escape clears it from anywhere. */
+export function PageSearch({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  const input = useRef<HTMLInputElement>(null);
+  const change = useRef(onChange);
+  useEffect(() => {
+    change.current = onChange;
+  });
+  useEffect(() => {
+    function shortcut(e: KeyboardEvent) {
+      if (e.defaultPrevented) return;
+      if (e.key === "/" && document.activeElement !== input.current) {
+        e.preventDefault();
+        input.current?.focus();
+      }
+      // An open menu takes Escape for itself.
+      if (e.key === "Escape" && !document.querySelector("[data-popup-open]"))
+        change.current("");
+    }
+    // Capture, so menus are still open when the check above runs.
+    document.addEventListener("keydown", shortcut, true);
+    return () => document.removeEventListener("keydown", shortcut, true);
+  }, []);
+  return (
+    <SearchField
+      ref={input}
+      size="sm"
+      className="page-search"
+      aria-label={label}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      end={
+        value ? (
+          <button aria-label="Clear search" onClick={() => onChange("")}>
+            Clear
+          </button>
+        ) : (
+          <Shortcut>/</Shortcut>
+        )
+      }
+    />
+  );
+}
+
+export const tabClass = "osrs-tab osrs-framed osrs-text osrs-tab-medium";
+
+export type Option = { value: string; label: string; muted?: boolean };
+
+/** Stands in for the location list on small screens. */
+export function OptionSelect({
+  label,
+  options,
+  value,
+  onChange,
+  className,
+}: {
+  label: string;
+  options: Option[];
+  value: string;
+  onChange: (value: string) => void;
+  className?: string;
+}) {
+  return (
+    <Select
+      items={options}
+      value={value}
+      onValueChange={(next) => onChange(next ?? "")}
+    >
+      <SelectTrigger aria-label={label} className={className}>
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent className="option-popup">
+        {options.map((option) => (
+          <SelectItem
+            key={option.value}
+            value={option.value}
+            className={option.muted ? "muted" : undefined}
+          >
+            {option.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
+
+/** The striped list on the left and the selected entry on the right. */
+export function Panes({
+  label,
+  list,
+  picker,
+  children,
+}: {
+  label: string;
+  list: ReactNode;
+  picker: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <div className="panes">
+      <ScrollArea className="pane-list" role="navigation" aria-label={label}>
+        {list}
+      </ScrollArea>
+      {picker}
+      <div className="pane">{children}</div>
+    </div>
+  );
+}
+
+/** An entry's bold name over its orange "Label: value" lines. */
+export function PaneHeading({
+  title,
+  stats,
+  children,
+}: {
+  title: string;
+  stats: [string, ReactNode][];
+  children?: ReactNode;
+}) {
+  return (
+    <div className="pane-heading">
+      <div>
+        <h1 className="osrs-text-bold">{title}</h1>
+        {stats.map(([name, value]) => (
+          <div key={name} aria-live="polite">
+            {name}: <b>{value}</b>
+          </div>
+        ))}
+      </div>
+      {children}
+    </div>
+  );
+}

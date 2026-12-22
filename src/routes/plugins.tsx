@@ -1,8 +1,10 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
-import { ArrowLeft, Puzzle, Search } from "lucide-react";
+import { List, ListItem } from "@/components/ui/list";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { readPlugins } from "../plugins.server";
+import { PageSearch, Shell, tabClass } from "../shell";
 import "../plugins.css";
 
 const loadPlugins = createServerFn({ method: "GET" }).handler(() =>
@@ -53,82 +55,77 @@ function Plugins() {
       plugin.name.toLowerCase().includes(query.trim().toLowerCase()),
   );
   return (
-    <main className="plugins-page">
-      <div className="vault-links">
-        <Link className="switch-view" to="/">
-          <ArrowLeft size={18} />
-          Item Vault
-        </Link>
-        <Link className="switch-view" to="/storage-log">
-          Storage Log
-        </Link>
-      </div>
-      <section>
-        <h1>
-          <Puzzle /> OSRSKit · RuneLite plugins
-        </h1>
-        {snapshot.state === "ready" ? (
-          <>
-            <div className="plugin-tools">
-              <label className="search">
-                <Search />
-                <input
-                  type="search"
-                  placeholder="Search plugins"
-                  aria-label="Search plugins"
-                  value={query}
-                  onChange={(event) => setQuery(event.target.value)}
-                />
-              </label>
-              <div className="kit-links">
-                {filters.map((key) => (
-                  <button
-                    key={key}
-                    aria-pressed={key === filter}
-                    className="switch-view"
-                    onClick={() => setFilter(key)}
-                  >
-                    {key} {counts[key]}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <ul className="list">
-              {visible.map(({ name, enabled }, i) => (
-                <li key={name + i}>
-                  {name}
-                  <span className={enabled ? "enabled" : ""}>
-                    {enabled ? "Enabled" : "Disabled"}
-                  </span>
-                </li>
-              ))}
-            </ul>
-            {!visible.length && <p>No matching plugins</p>}
-            <p>
-              Last export · {snapshot.modified.slice(0, 19).replace("T", " ")}{" "}
-              UTC
-            </p>
-          </>
-        ) : (
-          <div className="plugin-wait" role="status">
-            <img src="/vault.svg" alt="" width="54" />
-            <h2>
-              {snapshot.state === "waiting"
-                ? "Waiting for RuneLite"
-                : "Unable to read the plugin list"}
-            </h2>
-            <p>
-              {snapshot.state === "waiting"
-                ? "Start the OSRSKit development client and enable OSRSKit in RuneLite."
-                : "Check the local OSRSKit export. This page will retry automatically."}
-            </p>
-            {snapshot.state === "waiting" && (
-              <code>cd plugin &amp;&amp; ./gradlew run</code>
-            )}
-            <p>Plugin names and on/off states refresh here automatically.</p>
+    <Shell
+      title="RuneLite Plugins"
+      className="plugins-page"
+      search={
+        snapshot.state === "ready" && (
+          <PageSearch
+            label="Search plugins"
+            value={query}
+            onChange={setQuery}
+          />
+        )
+      }
+      source={
+        snapshot.state === "ready" &&
+        "Last export " +
+          snapshot.modified.slice(0, 19).replace("T", " ") +
+          " UTC"
+      }
+    >
+      {snapshot.state === "ready" ? (
+        <>
+          <div className="osrs-tabs-list tab-row">
+            {filters.map((key) => (
+              <button
+                key={key}
+                className={tabClass}
+                aria-pressed={key === filter}
+                data-active={key === filter || undefined}
+                onClick={() => setFilter(key)}
+              >
+                {key} <b>{counts[key]}</b>
+              </button>
+            ))}
           </div>
-        )}
-      </section>
-    </main>
+          {visible.length ? (
+            <ScrollArea className="pane-scroll" key={filter + query}>
+              <List>
+                {visible.map(({ name, enabled }, i) => (
+                  <ListItem key={name + i}>
+                    {name}
+                    <span className={enabled ? "enabled" : "muted"}>
+                      {enabled ? "Enabled" : "Disabled"}
+                    </span>
+                  </ListItem>
+                ))}
+              </List>
+            </ScrollArea>
+          ) : (
+            <div className="empty">No matching plugins</div>
+          )}
+        </>
+      ) : (
+        <div className="empty" role="status">
+          <h2 className="osrs-text-bold">
+            {snapshot.state === "waiting"
+              ? "Waiting for RuneLite"
+              : "Unable to read the plugin list"}
+          </h2>
+          <p>
+            {snapshot.state === "waiting"
+              ? "Start the OSRSKit development client and enable OSRSKit in RuneLite."
+              : "Check the local OSRSKit export. This page will retry automatically."}
+          </p>
+          {snapshot.state === "waiting" && (
+            <code className="osrs-well osrs-text">
+              cd plugin &amp;&amp; ./gradlew run
+            </code>
+          )}
+          <p>Plugin names and on/off states refresh here automatically.</p>
+        </div>
+      )}
+    </Shell>
   );
 }

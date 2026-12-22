@@ -15,17 +15,21 @@ import {
   Shirt,
   type LucideIcon,
 } from "lucide-react";
+import { ListItemMedia } from "@/components/ui/list";
 import { snapshot, type Item } from "./data.server";
+import { Shell } from "./shell";
 
 export const loadSnapshot = createServerFn({ method: "GET" }).handler(() =>
   snapshot(),
 );
 export function SnapshotError() {
   return (
-    <main>
-      Could not load the snapshot. Place a valid DWMS CSV at data/dwms-items.csv
-      and reload.
-    </main>
+    <Shell title="Storage snapshot" closable={false}>
+      <div className="empty" role="alert">
+        Could not load the snapshot. Place a valid DWMS CSV at
+        data/dwms-items.csv and reload.
+      </div>
+    </Shell>
   );
 }
 
@@ -128,9 +132,9 @@ export function StorageIcon({ storage }: { storage: Storage }) {
     ? "9862"
     : (containerIcons[storage.name] ?? categoryId);
   return (
-    <span className="storage-icon">
+    <ListItemMedia>
       <Sprite id={id} fallback={storage.name === "Equipment" ? Shirt : Icon} />
-    </span>
+    </ListItemMedia>
   );
 }
 
@@ -139,9 +143,11 @@ export function DeathWarnings({
 }: {
   values: Awaited<ReturnType<typeof snapshot>>["values"];
 }) {
+  const locations = Object.entries(values);
+  if (!locations.length) return null;
   return (
     <div className="alerts">
-      {Object.entries(values).map(([name, { gp, unpriced }]) => {
+      {locations.map(([name, { gp, unpriced }]) => {
         const bank = name.startsWith("Deathbank");
 
         const estimate = gp
@@ -157,7 +163,7 @@ export function DeathWarnings({
         return (
           <div
             key={name}
-            className={bank ? "warning" : "warning pile"}
+            className={bank ? "alert" : "alert pile"}
             title={[
               label,
               detail,
@@ -167,11 +173,9 @@ export function DeathWarnings({
               .filter(Boolean)
               .join("\n")}
           >
-            <Sprite id={bank ? "964" : "526"} fallback={Skull} />
-            <b>{label}</b>
-            <span className="value">{estimate}</span>
-            <span className="risk">{risk}</span>
-            <span className="short-risk">{bank ? "Wipe risk" : "Expires"}</span>
+            {label}
+            <b>{estimate}</b>
+            <span>{risk}</span>
           </div>
         );
       })}

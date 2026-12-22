@@ -4,7 +4,6 @@ import {
   Scripts,
   Outlet,
 } from "@tanstack/react-router";
-import "@fontsource/jersey-10/latin.css";
 import "../style.css";
 export const Route = createRootRoute({
   head: () => ({
@@ -20,7 +19,7 @@ export const Route = createRootRoute({
       <head>
         <HeadContent />
       </head>
-      <body>
+      <body className="osrs osrs-text">
         <Outlet />
         <Scripts />
       </body>

@@ -1,9 +1,18 @@
 import { compareStashes, stashLabel } from "../stash";
 import requirements from "../stash-requirements.json";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowLeft, Search, X } from "lucide-react";
 import { memo, useMemo, useState, useRef, useEffect } from "react";
+import { ItemSlot } from "@/components/ui/item-slot";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import type { Item } from "../data.server";
+import {
+  OptionSelect,
+  PageSearch,
+  PaneHeading,
+  Panes,
+  Shell,
+  tabClass,
+} from "../shell";
 import {
   categoryInfo,
   DeathWarnings,
@@ -42,12 +51,6 @@ const alphabetical = new Intl.Collator("en", {
   numeric: true,
   sensitivity: "base",
 });
-const quantity = (n: number) =>
-  n >= 10_000_000
-    ? Math.floor(n / 1_000_000) + "M"
-    : n >= 100_000
-      ? Math.floor(n / 1000) + "K"
-      : n.toString();
 
 // Keep the icon grid stable while inspecting different entries.
 const ItemGrid = memo(function ItemGrid({
@@ -76,24 +79,12 @@ const ItemGrid = memo(function ItemGrid({
             onFocus={() => inspect(item)}
             onClick={() => inspect(item)}
           >
-            <Sprite
-              id={id}
-              fallback={missing ? undefined : categoryInfo(item.category)[1]}
-            />
-            {!id && !missing && <span>{item.item_name}</span>}
-            {n !== 1 && (
-              <strong
-                className={
-                  n >= 10_000_000
-                    ? "large"
-                    : n >= 100_000
-                      ? "medium"
-                      : undefined
-                }
-              >
-                {quantity(n)}
-              </strong>
-            )}
+            <ItemSlot quantity={n}>
+              <Sprite
+                id={id}
+                fallback={missing ? undefined : categoryInfo(item.category)[1]}
+              />
+            </ItemSlot>
           </button>
         );
       })}
@@ -111,46 +102,51 @@ function LogEntries({
   unfilled: boolean;
 }) {
   const [item, inspect] = useState<Item | MissingPiece>();
-  if (!sections.length)
-    return <div className="log-empty">No matching entries</div>;
+  if (!sections.length) return <div className="empty">No matching entries</div>;
   return (
     <>
-      <div className="log-results">
+      <ScrollArea className="pane-scroll">
         {sections.map(({ name, items, slots }) => {
           const grid = (
             <ItemGrid key={name} items={slots ?? items} inspect={inspect} />
           );
           if (!name) return grid;
-          if (house)
+          if (house) {
+            const complete = slots?.every((piece) => !("id" in piece));
             return (
-              <div
-                className={items.length ? "log-set" : "log-set log-set-empty"}
+              <section
+                className={complete ? "log-set log-set-complete" : "log-set"}
                 key={name}
               >
-                <h3>{name}</h3>
+                <h2 className={items.length ? undefined : "muted"}>{name}</h2>
                 {grid}
-              </div>
+              </section>
             );
+          }
           return (
             <section key={name}>
-              <h3>
-                {name} <span>{fmt(items.length)}</span>
-              </h3>
+              <h2 className="log-title osrs-text-bold">
+                {name} <b>{fmt(items.length)}</b>
+              </h2>
               {grid}
             </section>
           );
         })}
-      </div>
+      </ScrollArea>
       <div className="log-detail">
         {item && "id" in item ? (
           <>
-            <b>{item.name}</b> ·{" "}
-            {house ? "Missing from this set" : "Required for this STASH"}{" "}
+            <span>
+              <b>{item.name}</b> ·{" "}
+              {house ? "Missing from this set" : "Required for this STASH"}
+            </span>
             {house && <span>#{item.id}</span>}
           </>
         ) : item ? (
           <>
-            <b>{item.item_name}</b> × {fmt(item.quantity)}{" "}
+            <span>
+              <b>{item.item_name}</b> × {fmt(item.quantity)}
+            </span>
             <span>
               {item.storage}
               {item.item_id && " · #" + item.item_id}
@@ -266,63 +262,66 @@ function StorageLog() {
   const completedSets = visibleSets.filter((section) =>
     section.slots?.every((piece) => !("id" in piece)),
   );
+  const stats: [string, string][] = [
+    unfilled ? ["Status", "Unfilled"] : ["Entries", fmt(entries.length)],
+  ];
+  if (active === "stash")
+    stats.push([
+      "Units filled",
+      locations.filter((group) => group.items.length).length +
+        "/" +
+        locations.length,
+    ]);
+  if (!active)
+    stats.push([
+      "Locations",
+      fmt(new Set(entries.map((item) => item.storage)).size),
+    ]);
+  if (visibleSets.length)
+    stats.push([
+      "Sets complete",
+      completedSets.length + "/" + visibleSets.length,
+    ]);
+
   return (
-    <main className="log-page">
-      <div className="vault-links">
-        <Link to="/" className="switch-view">
-          <ArrowLeft />
-          Item Vault
-        </Link>
-        <DeathWarnings values={values} />
-      </div>
-      <div className="log-frame">
-        <div className="log-title">
-          <div className="search">
-            <Search />
-            <input
-              type="search"
-              aria-label="Search storage log"
-              placeholder="Search storage log"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-            />
-          </div>
-          <h1>
-            Storage Log <span>- Magitek</span>
-          </h1>
-          <Link to="/" className="log-close" aria-label="Close storage log">
-            <X />
-          </Link>
-        </div>
-        <div
-          className="log-tabs"
-          role="navigation"
-          aria-label="Storage categories"
-        >
-          {[undefined, ...tabs].map((key) => (
-            <Link
-              key={key ?? "all"}
-              to="/storage-log"
-              search={{ category: key }}
-              activeOptions={{ exact: true }}
-              aria-current={active === key ? "page" : undefined}
-              onClick={() => setQuery("")}
-            >
-              {key ? categoryInfo(key)[0] : "All"}
-            </Link>
-          ))}
-        </div>
-        <div className="log-body">
-          <div
-            className="log-locations"
-            role="navigation"
-            aria-label={menuLabel}
-            key={active ?? "all"}
+    <Shell
+      title="Storage Log - Magitek"
+      search={
+        <PageSearch
+          label="Search storage log"
+          value={query}
+          onChange={setQuery}
+        />
+      }
+      alerts={<DeathWarnings values={values} />}
+      source={"DWMS snapshot · " + modified}
+    >
+      <nav className="osrs-tabs-list tab-row" aria-label="Storage categories">
+        {[undefined, ...tabs].map((key) => (
+          <Link
+            key={key ?? "all"}
+            className={tabClass}
+            to="/storage-log"
+            search={{ category: key }}
+            activeOptions={{ exact: true }}
+            aria-current={active === key ? "page" : undefined}
+            data-active={active === key || undefined}
+            onClick={() => setQuery("")}
           >
+            {key ? categoryInfo(key)[0] : "All"}
+          </Link>
+        ))}
+      </nav>
+      <Panes
+        label={menuLabel}
+        list={
+          <div className="osrs-list" key={active ?? "all"}>
             {options.map((option) => (
               <Link
                 key={option.value}
-                className={isUnfilled(option) ? "log-unfilled" : undefined}
+                className={
+                  isUnfilled(option) ? "osrs-list-item muted" : "osrs-list-item"
+                }
                 aria-label={
                   isUnfilled(option) ? option.label + " · Unfilled" : undefined
                 }
@@ -330,80 +329,36 @@ function StorageLog() {
                 search={selectionSearch(option.value)}
                 activeOptions={{ exact: true }}
                 aria-current={option === selected ? "page" : undefined}
+                data-selected={option === selected || undefined}
                 ref={option === selected ? locationLink : undefined}
               >
                 {option.label}
               </Link>
             ))}
           </div>
-          <select
-            className={unfilled ? "log-select log-unfilled" : "log-select"}
-            aria-label={menuLabel}
+        }
+        picker={
+          <OptionSelect
+            className={unfilled ? "pane-picker muted" : "pane-picker"}
+            label={menuLabel}
+            options={options.map((option) => ({
+              value: option.value,
+              label: option.label + (isUnfilled(option) ? " (unfilled)" : ""),
+              muted: isUnfilled(option),
+            }))}
             value={selected.value}
-            onChange={(e) =>
-              navigate({ search: selectionSearch(e.target.value) })
-            }
-          >
-            {options.map((option) => (
-              <option
-                key={option.value}
-                value={option.value}
-                className={isUnfilled(option) ? "log-unfilled" : undefined}
-              >
-                {option.label}
-                {isUnfilled(option) && " (unfilled)"}
-              </option>
-            ))}
-          </select>
-          <div className="log-items">
-            <div className="log-heading">
-              <h2>{selected.label}</h2>
-              <div>
-                {unfilled ? (
-                  "Unfilled"
-                ) : (
-                  <>
-                    Entries <b>{fmt(entries.length)}</b>
-                  </>
-                )}
-                {active === "stash" && (
-                  <>
-                    {" "}
-                    · Units filled{" "}
-                    <b>
-                      {locations.filter((group) => group.items.length).length}/
-                      {locations.length}
-                    </b>
-                  </>
-                )}
-                {!active && (
-                  <>
-                    {" "}
-                    · Locations{" "}
-                    <b>{new Set(entries.map((item) => item.storage)).size}</b>
-                  </>
-                )}
-                {visibleSets.length > 0 && (
-                  <>
-                    {" "}
-                    · Sets complete{" "}
-                    <b>
-                      {completedSets.length}/{visibleSets.length}
-                    </b>
-                  </>
-                )}
-              </div>
-            </div>
-            <LogEntries
-              key={JSON.stringify([active, selected.value, term])}
-              sections={visible}
-              house={house}
-              unfilled={unfilled}
-            />
-          </div>
-        </div>
-      </div>
-      <div className="log-source">OSRSKit · DWMS snapshot · {modified}</div>
-    </main>
+            onChange={(value) => navigate({ search: selectionSearch(value) })}
+          />
+        }
+      >
+        <PaneHeading title={selected.label} stats={stats} />
+        <LogEntries
+          key={JSON.stringify([active, selected.value, term])}
+          sections={visible}
+          house={house}
+          unfilled={unfilled}
+        />
+      </Panes>
+    </Shell>
   );
 }
