@@ -1,6 +1,6 @@
 # OSRSKit
 
-A local RuneLite companion with Item Vault, Storage Log and a searchable plugin list.
+A local RuneLite companion with a Storage Log and a searchable plugin list.
 
 ## Run locally
 
@@ -43,24 +43,36 @@ The local test copy is independent of the source account. To refresh it during t
 
 The displayed timestamp is the CSV modification time. Death storage reflects the snapshot and cannot confirm current in-game safety. The GP total counts the DWMS coins tab plus coins in active death storage. Carryable copies of coin stacks are excluded to avoid duplication.
 
-## Browse storage
+## Design
 
-Choose a category to see its contents grouped by location. Select a location in the sidebar (or the location menu on small screens) to focus on one container. Choose **All locations** to return. Choose **Death storage** to inspect deathbanks and deathpiles. Each balance under the GP total opens its corresponding location.
+The interface is built with [OSRS UI](https://osrsui.com) and follows its [Collection Log recipe](https://osrsui.com/recipes/collection-log). `src/components/ui`, `src/lib` and `src/styles/osrs.css` come from its shadcn registry. Add a component with `npx shadcn@latest add https://osrsui.com/r/<name>.json`. Keep local changes in `src/style.css` so components can be reinstalled.
 
-Each active death storage location has a separate warning. A + after the amount means some items had no price. Hover over a warning for its full GP estimate and excluded items. Estimates use coins at face value and RuneLite guide prices by item ID or unique matching name, including noted items. The server fetches the public price list without sending account data and caches it for an hour. If prices are unavailable, only coins can be valued.
-
-Press `/` to search across all storages by item name, ID or location. Narrow results by category, location or note status. Click a result heading to see the entire container. Clearing the search returns to the previous browsing location. The grid and list show the same entries, with quantities per stack.
-
-Counts represent CSV entries, including separate stacks and currencies. The Item Vault shows only locations present in the file. STASH units are labelled by clue tier and location using [RuneLite object IDs](https://github.com/runelite/runelite/blob/master/runelite-client/src/main/java/net/runelite/client/plugins/cluescrolls/clues/emote/STASHUnit.java). Unknown units keep their DWMS identifier. The CSV does not preserve empty slots or their positions. Item icons load from static.runelite.net. For name-only entries the server uses the mappings in `src/dwms-icons.ts`, then checks the optional local RuneLite cache for an unambiguous match. Minigame counters use representative sprites from DWMS. This does not change item IDs or search results.
+`--osrs-px` in `src/style.css` is the size of one game pixel. Sizes are multiples of it, and it must land on whole device pixels to keep sprites and text crisp.
 
 ## Storage Log
 
-Open **Storage Log** from the vault or visit [the log](http://localhost:5174/storage-log). On **All**, choose **All locations** for the full log or select a category in the sidebar to see its items across every location. Items are alphabetical within each category. Locations are alphabetical, grouped by clue difficulty for STASH units. Each category tab opens its first location. Choose another location from the sidebar or mobile menu. Search by name, ID or location within the current view. Hover, focus or tap an icon for the exact quantity and storage location. You can bookmark the selected tab and location.
+The site opens on the [Storage Log](http://localhost:5174/storage-log). On **All**, choose **All locations** for the full log or select a category in the sidebar to see its items across every location. Locations are alphabetical, grouped by clue difficulty for STASH units. Each category tab opens its first location with something in it. Choose another location from the sidebar or mobile menu. Press `/` to search by name, ID or location within the current view. To search everything, start from **All locations** on the **All** tab. The grid shortens large stacks to K and M like the game does. Hover, focus or tap an icon for the exact quantity and storage location. You can bookmark the selected tab, location and sort.
 
-The STASH units tab includes units with no items recorded in the snapshot. Their names and required items appear in grey. Select an icon for the requirement. One sprite can represent several valid alternatives. Requirements are based on [DWMS](https://github.com/Thource/dude-wheres-my-stuff) and the [OSRS Wiki STASH table](https://oldschool.runescape.wiki/w/STASH). The snapshot cannot distinguish an unbuilt unit from an empty or unrecorded one.
+**Sort** reorders the current view and stays selected while you browse. **Name** is the default. **Stored order** follows the CSV, which lists items as DWMS recorded them. Both work everywhere, as does **Value**. Value is the whole stack, with unpriced items last. **Quantity** is available outside the House tab, and **Recently updated** on **All**. Quantity, Value and Recently updated rank everything in one list on **All locations** instead of grouping by category. On the House tab, sorting moves whole sets, **Most complete** puts sets with the fewest gaps first, and stored order follows each set's first stored piece.
 
-The House tab shows full and partial sets first, followed by loose items and then empty sets for that furniture. Grey icons mark missing pieces in set order. Empty sets count toward the set total. They do not count toward the entry total. Search by set name, stored item or missing piece. Shared pieces appear once, with the variant that has the most matching items. These groups describe the snapshot and do not establish whether a set can be withdrawn in game.
+Each view shows the total value of its items. For a whole category, select it on the **All** tab. Click it to switch between Grand Exchange and high alch values. The choice also applies to the Value sort and the selected item, and stays in the URL. High alch values come from the [OSRS Wiki item list](https://prices.runescape.wiki/api/v1/osrs/mapping), which covers tradeable items. Untradeable items count as nothing in both totals.
+
+The GP total in the top right opens a list of balances. Select one to open its location.
+
+Each active death storage location has a separate warning. A + after the amount means some items had no price. It sits beside the GP total. Hover over a warning for the risk, its full GP estimate and excluded items. Estimates use coins at face value and RuneLite guide prices by item ID or unique matching name, including noted items. The server fetches the public price lists without sending account data and caches them for an hour. If prices are unavailable, only coins can be valued.
+
+Each location shows when DWMS last updated it, or **Not recorded** when the CSV has no time for it. On **All**, the age appears with the item you select. The footer shows when the snapshot file itself last changed.
+
+Counts represent CSV entries, including separate stacks and currencies. STASH units are labelled by clue tier and location using [RuneLite object IDs](https://github.com/runelite/runelite/blob/master/runelite-client/src/main/java/net/runelite/client/plugins/cluescrolls/clues/emote/STASHUnit.java). They are listed under clue tier headings. Units missing from that list keep their DWMS identifier under **Other**. The CSV does not preserve empty slots or their positions. Item icons load from static.runelite.net. For name-only entries the server uses the mappings in `src/dwms-icons.ts`, then checks the optional local RuneLite cache for an unambiguous match. Minigame counters use representative sprites from DWMS. This does not change item IDs or search results.
+
+Every storage DWMS tracks is listed, from `src/dwms-storages.ts`. Ones with nothing in the snapshot are greyed out and marked **Nothing recorded**, which can mean empty or never opened. Storages an Ultimate Ironman cannot use are left out: the bank, seed vault, potion storage, group storage and Grand Exchange. Death storage appears only while it holds something.
+
+Boats show their name after their number. This needs `data/dwms-boats.csv`, which the snapshot script writes next to `dwms-items.csv` with the header `storage,descriptor_id,noun_id`. Without it, boats show their number only. The IDs are positions in the game's boat name table, copied from the game cache into `src/boat-names.json`.
+
+The STASH units tab includes units with no items recorded in the snapshot. Their names appear in grey and their required items are dimmed. Select an icon for the requirement. One sprite can represent several valid alternatives. Requirements are based on [DWMS](https://github.com/Thource/dude-wheres-my-stuff) and the [OSRS Wiki STASH table](https://oldschool.runescape.wiki/w/STASH). The snapshot cannot distinguish an unbuilt unit from an empty or unrecorded one.
+
+The House tab shows full and partial sets first, followed by loose items and then empty sets for that furniture. Complete sets have green names. Dimmed icons mark missing pieces in set order. Empty sets count toward the set total. They do not count toward the entry total. Search by set name, stored item or missing piece. Shared pieces appear once, with the variant that has the most matching items. These groups describe the snapshot and do not establish whether a set can be withdrawn in game.
 
 Set names and piece order in `src/costume-sets.json` are adapted from the [OSRS Wiki costume room](https://oldschool.runescape.wiki/w/Costume_room) furniture tables by OSRS Wiki contributors, under [CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/). The adapted data uses RuneLite names and groups some variants together.
 
-The log reflects the same DWMS snapshot as the vault. Entry counts describe current stacks and currencies. DWMS does not record lifetime collection unlocks.
+Entry counts describe current stacks and currencies. DWMS does not record lifetime collection unlocks.
