@@ -1,6 +1,6 @@
 import { stashLabel } from "./stash";
 import { dwmsIcons } from "./dwms-icons";
-import { deathValues } from "./prices.server";
+import { deathValues, fillPrices } from "./prices.server";
 import { readFile, stat } from "node:fs/promises";
 import { parse } from "csv-parse/sync";
 export type Item = {
@@ -12,6 +12,8 @@ export type Item = {
   noted: string;
   quantity: number;
   updated: string;
+  /** GP each. Untradeable items have none. */
+  price?: number;
 };
 // Some DWMS containers record names only. Keep inferred icons separate from
 // searchable item IDs and skip ambiguous names and noted variants.
@@ -64,10 +66,10 @@ export async function snapshot() {
     if (row.category === "stash") row.storage = stashLabel(row.storage);
   }
   // The optional sync cache may be absent or mid-refresh.
-  await fillIcons(rows).catch(() => {});
+  await Promise.all([fillIcons(rows).catch(() => {}), fillPrices(rows)]);
   return {
     rows,
-    values: await deathValues(rows),
+    values: deathValues(rows),
     // Ages are relative to this, so server and browser render the same text.
     now: Date.now(),
     modified:

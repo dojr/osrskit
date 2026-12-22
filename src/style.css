@@ -216,6 +216,22 @@ button {
   padding: calc(3 * var(--osrs-px)) calc(6 * var(--osrs-px));
   border-bottom: calc(2 * var(--osrs-px)) solid var(--line);
 }
+/* Floated, so long lines under it use the full width on phones. */
+.pane-tools {
+  float: right;
+  display: flex;
+  align-items: center;
+  gap: calc(5 * var(--osrs-px));
+  margin: calc(2 * var(--osrs-px)) 0 0 calc(6 * var(--osrs-px));
+}
+.pane-tools .osrs-select-trigger {
+  width: calc(124 * var(--osrs-px));
+}
+@media (max-width: 760px) {
+  .pane-tools > span {
+    display: none;
+  }
+}
 .pane-heading b {
   color: var(--osrs-yellow);
 }

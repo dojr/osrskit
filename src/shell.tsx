@@ -201,12 +201,15 @@ export function Panes({
 export function PaneHeading({
   title,
   stats,
+  tools,
 }: {
   title: string;
   stats: [string, ReactNode][];
+  tools?: ReactNode;
 }) {
   return (
     <div className="pane-heading">
+      {tools}
       <h1 className="osrs-text-bold">{title}</h1>
       {stats.map(([name, value]) => (
         <div key={name} aria-live="polite">

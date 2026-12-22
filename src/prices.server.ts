@@ -39,19 +39,22 @@ function getPrices() {
   return cached;
 }
 
-export async function deathValues(rows: Item[]) {
-  const items = rows.filter((row) => row.category === "death");
-  const values: Record<string, { gp: number; unpriced: string[] }> = {};
-  if (!items.length) return values;
+/** Sets each item's price where one is known. */
+export async function fillPrices(rows: Item[]) {
   const prices = await getPrices().catch(() => undefined);
-  for (const item of items) {
-    const value = (values[item.storage] ??= { gp: 0, unpriced: [] });
-    const price =
-      item.item_id === "995"
+  for (const row of rows)
+    row.price =
+      row.item_id === "995"
         ? 1
-        : (prices?.byId.get(item.item_id) ??
-          prices?.byName.get(item.item_name));
-    if (price) value.gp += price * item.quantity;
+        : (prices?.byId.get(row.item_id) ?? prices?.byName.get(row.item_name));
+}
+
+export function deathValues(rows: Item[]) {
+  const values: Record<string, { gp: number; unpriced: string[] }> = {};
+  for (const item of rows) {
+    if (item.category !== "death") continue;
+    const value = (values[item.storage] ??= { gp: 0, unpriced: [] });
+    if (item.price) value.gp += item.price * item.quantity;
     else value.unpriced.push(item.item_name);
   }
   return values;

@@ -32,14 +32,28 @@ import {
   Sprite,
 } from "../storage";
 import { houseSets, type LogSection, type MissingPiece } from "../house-sets";
+import {
+  alphabetical,
+  isRanking,
+  itemValue,
+  sortItems,
+  sortOptions,
+  sortSets,
+} from "../log-sort";
 import "../storage-log.css";
 
-type LogSearch = { category?: string; location?: string; overview?: string };
+type LogSearch = {
+  category?: string;
+  location?: string;
+  overview?: string;
+  sort?: string;
+};
 export const Route = createFileRoute("/storage-log")({
   validateSearch: (search: Record<string, unknown>): LogSearch => ({
     overview: typeof search.overview === "string" ? search.overview : undefined,
     category: typeof search.category === "string" ? search.category : undefined,
     location: typeof search.location === "string" ? search.location : undefined,
+    sort: typeof search.sort === "string" ? search.sort : undefined,
   }),
   head: () => ({ meta: [{ title: "Storage Log | OSRSKit" }] }),
   loader: () => loadSnapshot(),
@@ -55,11 +69,6 @@ const stashRequirements = new Map(
     Object.entries(pieces).map(([name, id]) => ({ name, id: String(id) })),
   ]),
 );
-
-const alphabetical = new Intl.Collator("en", {
-  numeric: true,
-  sensitivity: "base",
-});
 
 // Keep the icon grid stable while inspecting different entries.
 const ItemGrid = memo(function ItemGrid({
@@ -158,6 +167,9 @@ function LogEntries({
           <>
             <span>
               <b>{item.item_name}</b> × {fmt(item.quantity)}
+              {item.price && item.item_id !== "995"
+                ? " · " + fmt(itemValue(item)) + " GP"
+                : ""}
             </span>
             <span>
               {item.storage}
@@ -215,7 +227,12 @@ function Balance({
 
 function StorageLog() {
   const { rows, values, modified, now } = Route.useLoaderData();
-  const { category, location: rawLocation, overview } = Route.useSearch();
+  const {
+    category,
+    location: rawLocation,
+    overview,
+    sort: rawSort,
+  } = Route.useSearch();
   const location = rawLocation && stashLabel(rawLocation);
   const navigate = Route.useNavigate();
   const [query, setQuery] = useState("");
@@ -266,8 +283,8 @@ function StorageLog() {
     options[0];
   const selectionSearch = (value: string): LogSearch =>
     active
-      ? { category: active, location: value }
-      : { overview: value || undefined };
+      ? { category: active, location: value, sort: rawSort }
+      : { overview: value || undefined, sort: rawSort };
   const menuLabel = active ? "Storage location" : "Category overview";
   const locationLink = useRef<HTMLAnchorElement>(null);
   useEffect(() => {
@@ -275,18 +292,17 @@ function StorageLog() {
   }, [active, selected.value]);
 
   const term = query.trim().toLowerCase();
-  const sorted = selected.items.toSorted(
-    (a, b) =>
-      alphabetical.compare(a.item_name, b.item_name) ||
-      alphabetical.compare(a.storage, b.storage),
-  );
   const house = active === "poh";
   const unfilled = isUnfilled(selected);
+  const sorts = sortOptions(house ? "house" : active ? "location" : "mixed");
+  // The choice stays in the URL while browsing views that do not offer it.
+  const sort = (sorts.find(({ value }) => value === rawSort) ?? sorts[0]).value;
+  const sorted = sortItems(selected.items, sort);
   const sections: LogSection[] = unfilled
     ? [{ name: "", items: [], slots: stashRequirements.get(selected.value) }]
     : house
-      ? houseSets(sorted, selected.value, rows)
-      : !active && !selected.value
+      ? sortSets(houseSets(sorted, selected.value, rows), sort)
+      : !active && !selected.value && !isRanking(sort)
         ? tabs.map((key) => ({
             name: categoryInfo(key)[0],
             items: sorted.filter((item) => item.category === key),
@@ -359,7 +375,7 @@ function StorageLog() {
           rows={rows}
           open={(search) => {
             setQuery("");
-            navigate({ search });
+            navigate({ search: { ...search, sort: rawSort } });
           }}
         />
       }
@@ -372,7 +388,7 @@ function StorageLog() {
             key={key ?? "all"}
             className={tabClass}
             to="/storage-log"
-            search={{ category: key }}
+            search={{ category: key, sort: rawSort }}
             activeOptions={{ exact: true }}
             aria-current={active === key ? "page" : undefined}
             data-active={active === key || undefined}
@@ -421,9 +437,32 @@ function StorageLog() {
           />
         }
       >
-        <PaneHeading title={selected.label} stats={stats} />
+        <PaneHeading
+          title={selected.label}
+          stats={stats}
+          tools={
+            !unfilled && (
+              <div className="pane-tools">
+                <span>Sort:</span>
+                <OptionSelect
+                  label="Sort by"
+                  options={sorts}
+                  value={sort}
+                  onChange={(value) =>
+                    navigate({
+                      search: (current) => ({
+                        ...current,
+                        sort: value === "stored" ? undefined : value,
+                      }),
+                    })
+                  }
+                />
+              </div>
+            )
+          }
+        />
         <LogEntries
-          key={JSON.stringify([active, selected.value, term])}
+          key={JSON.stringify([active, selected.value, term, sort])}
           sections={visible}
           house={house}
           unfilled={unfilled}
