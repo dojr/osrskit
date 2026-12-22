@@ -336,7 +336,8 @@ function StorageLog() {
   if (active && !unfilled) {
     // DWMS stamps a storage as a whole, so all of its items agree.
     const { updated } = selected.items[0];
-    const since = age(updated, now);
+    // Non-breaking, so narrow screens wrap before the age and not inside it.
+    const since = age(updated, now).replaceAll(" ", " ");
     stats.push([
       "Last updated",
       updated ? updated + (since && " (" + since + ")") : "Not recorded",
