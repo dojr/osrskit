@@ -68,6 +68,8 @@ export async function snapshot() {
   return {
     rows,
     values: await deathValues(rows),
+    // Ages are relative to this, so server and browser render the same text.
+    now: Date.now(),
     modified:
       (await stat(file)).mtime.toISOString().slice(0, 16).replace("T", " ") +
       " UTC",

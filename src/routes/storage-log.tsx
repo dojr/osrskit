@@ -22,6 +22,7 @@ import {
   tabClass,
 } from "../shell";
 import {
+  age,
   categoryInfo,
   DeathWarnings,
   fmt,
@@ -104,10 +105,13 @@ function LogEntries({
   sections,
   house,
   unfilled,
+  now,
 }: {
   sections: LogSection[];
   house: boolean;
   unfilled: boolean;
+  /** Set when locations are mixed, to show the selected item's age. */
+  now?: number;
 }) {
   const [item, inspect] = useState<Item | MissingPiece>();
   if (!sections.length) return <div className="empty">No matching entries</div>;
@@ -158,6 +162,9 @@ function LogEntries({
             <span>
               {item.storage}
               {item.item_id && " · #" + item.item_id}
+              {now !== undefined &&
+                item.updated &&
+                " · Updated " + (age(item.updated, now) || item.updated)}
             </span>
           </>
         ) : unfilled ? (
@@ -207,7 +214,7 @@ function Balance({
 }
 
 function StorageLog() {
-  const { rows, values, modified } = Route.useLoaderData();
+  const { rows, values, modified, now } = Route.useLoaderData();
   const { category, location: rawLocation, overview } = Route.useSearch();
   const location = rawLocation && stashLabel(rawLocation);
   const navigate = Route.useNavigate();
@@ -326,6 +333,15 @@ function StorageLog() {
       "Sets complete",
       completedSets.length + "/" + visibleSets.length,
     ]);
+  if (active && !unfilled) {
+    // DWMS stamps a storage as a whole, so all of its items agree.
+    const { updated } = selected.items[0];
+    const since = age(updated, now);
+    stats.push([
+      "Last updated",
+      updated ? updated + (since && " (" + since + ")") : "Not recorded",
+    ]);
+  }
 
   return (
     <Shell
@@ -410,6 +426,7 @@ function StorageLog() {
           sections={visible}
           house={house}
           unfilled={unfilled}
+          now={active ? undefined : now}
         />
       </Panes>
     </Shell>

@@ -49,6 +49,20 @@ const compact = new Intl.NumberFormat("en-US", {
 });
 export const fmt = (n: number) => n.toLocaleString("en-US");
 
+const relative = new Intl.RelativeTimeFormat("en");
+/** Time since a DWMS "YYYY-MM-DD HH:MM UTC" stamp, or "" if it is not one. */
+export function age(updated: string, now: number) {
+  const time = Date.parse(updated.replace(" UTC", "Z").replace(" ", "T"));
+  if (Number.isNaN(time)) return "";
+  const hours = Math.floor((now - time) / 3_600_000);
+  if (hours < 1) return "less than an hour ago";
+  if (hours < 48) return relative.format(-hours, "hour");
+  const days = Math.floor(hours / 24);
+  return days < 60
+    ? relative.format(-days, "day")
+    : relative.format(-Math.floor(days / 30.44), "month");
+}
+
 type Storage = { category: string; name: string; items: Item[] };
 export function groupItems(rows: Item[]) {
   const groups = new Map<string, Storage>();
