@@ -121,9 +121,8 @@ export function houseSets(
       .flatMap(choicesFor)
       .map((slot) => slot.name),
   );
-  for (const name of [...names].sort((a, b) =>
-    a.localeCompare(b, "en", { numeric: true }),
-  )) {
+  // Sets follow their first stored piece. Empty ones keep the furniture's order.
+  for (const name of names) {
     const pieces = groups.get(name) ?? [];
     if (!pieces.length && elsewhere.has(name)) continue;
     const slots = catalog

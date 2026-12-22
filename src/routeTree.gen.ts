@@ -11,7 +11,9 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as CollectionLogRouteImport } from './routes/collection-log'
+import { Route as LootRouteImport } from './routes/loot'
 import { Route as PluginsRouteImport } from './routes/plugins'
+import { Route as ShipsRouteImport } from './routes/ships'
 import { Route as StorageLogRouteImport } from './routes/storage-log'
 
 const IndexRoute = IndexRouteImport.update({
@@ -24,9 +26,19 @@ const CollectionLogRoute = CollectionLogRouteImport.update({
   path: '/collection-log',
   getParentRoute: () => rootRouteImport,
 } as any)
+const LootRoute = LootRouteImport.update({
+  id: '/loot',
+  path: '/loot',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PluginsRoute = PluginsRouteImport.update({
   id: '/plugins',
   path: '/plugins',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ShipsRoute = ShipsRouteImport.update({
+  id: '/ships',
+  path: '/ships',
   getParentRoute: () => rootRouteImport,
 } as any)
 const StorageLogRoute = StorageLogRouteImport.update({
@@ -38,34 +50,50 @@ const StorageLogRoute = StorageLogRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/collection-log': typeof CollectionLogRoute
+  '/loot': typeof LootRoute
   '/plugins': typeof PluginsRoute
+  '/ships': typeof ShipsRoute
   '/storage-log': typeof StorageLogRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/collection-log': typeof CollectionLogRoute
+  '/loot': typeof LootRoute
   '/plugins': typeof PluginsRoute
+  '/ships': typeof ShipsRoute
   '/storage-log': typeof StorageLogRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/collection-log': typeof CollectionLogRoute
+  '/loot': typeof LootRoute
   '/plugins': typeof PluginsRoute
+  '/ships': typeof ShipsRoute
   '/storage-log': typeof StorageLogRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/collection-log' | '/plugins' | '/storage-log'
+  fullPaths:
+    '/' | '/collection-log' | '/loot' | '/plugins' | '/ships' | '/storage-log'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/collection-log' | '/plugins' | '/storage-log'
-  id: '__root__' | '/' | '/collection-log' | '/plugins' | '/storage-log'
+  to: '/' | '/collection-log' | '/loot' | '/plugins' | '/ships' | '/storage-log'
+  id:
+    | '__root__'
+    | '/'
+    | '/collection-log'
+    | '/loot'
+    | '/plugins'
+    | '/ships'
+    | '/storage-log'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   CollectionLogRoute: typeof CollectionLogRoute
+  LootRoute: typeof LootRoute
   PluginsRoute: typeof PluginsRoute
+  ShipsRoute: typeof ShipsRoute
   StorageLogRoute: typeof StorageLogRoute
 }
 
@@ -85,11 +113,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CollectionLogRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/loot': {
+      id: '/loot'
+      path: '/loot'
+      fullPath: '/loot'
+      preLoaderRoute: typeof LootRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/plugins': {
       id: '/plugins'
       path: '/plugins'
       fullPath: '/plugins'
       preLoaderRoute: typeof PluginsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/ships': {
+      id: '/ships'
+      path: '/ships'
+      fullPath: '/ships'
+      preLoaderRoute: typeof ShipsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/storage-log': {
@@ -105,7 +147,9 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   CollectionLogRoute: CollectionLogRoute,
+  LootRoute: LootRoute,
   PluginsRoute: PluginsRoute,
+  ShipsRoute: ShipsRoute,
   StorageLogRoute: StorageLogRoute,
 }
 export const routeTree = rootRouteImport

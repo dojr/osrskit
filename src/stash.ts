@@ -148,6 +148,13 @@ export function stashLabel(storage: string) {
   return labels.get(storage) ?? storage;
 }
 
+/** Splits a label into its clue tier and location. */
+export function stashParts(label: string): [tier: string, place: string] {
+  if (!ranks.has(label)) return ["Other", label];
+  const at = label.indexOf(" · ");
+  return [label.slice(0, at), label.slice(at + 3)];
+}
+
 export function compareStashes(a: string, b: string) {
   return (
     (ranks.get(a) ?? Infinity) - (ranks.get(b) ?? Infinity) ||
