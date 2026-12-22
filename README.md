@@ -1,6 +1,6 @@
-# OSRS Storage Log
+# OSRSKit
 
-A local TanStack Start app for browsing an Old School RuneScape storage snapshot in the Item Vault and Storage Log views.
+A local RuneLite companion with Item Vault, Storage Log and a searchable plugin list.
 
 ## Run locally
 
@@ -12,6 +12,24 @@ npm run dev
 ```
 
 Open the local URL printed by Vite (normally http://localhost:5174). Keep the server local because anyone with access can see the account inventory. Run `npm run build` for the production build and TypeScript check, then `npm run preview` to preview it.
+
+## RuneLite companion
+
+Open [Plugins](http://localhost:5174/plugins) to search the active RuneLite profile's last exported list and filter by enabled or disabled. The plugin dashboard works without a DWMS snapshot.
+
+The companion is a development plugin. Use JDK 17 with `JAVA_HOME` set to your JDK directory. From the repository root, run these commands in a separate terminal while Vite is running.
+
+```sh
+cd plugin
+./gradlew build
+./gradlew run
+```
+
+This launches a separate RuneLite development client with OSRSKit loaded. It does not install a plugin into your normal client. The launcher uses the regular RuneLite data directory by default. Enable OSRSKit in that client if needed. No game login is necessary for the plugin list.
+
+Every five seconds the companion checks visible, non-developer plugins using RuneLite's enabled setting. It saves only names and on/off states to `~/.runelite/plugin-data/osrskit/plugins.json` when the list changes. The dashboard polls every five seconds. Last export means the last file update, not an online indicator. Closing RuneLite or disabling OSRSKit leaves the last export in place.
+
+The export is local and read-only from the dashboard. No credentials or plugin setting values are exported. Anyone who can reach this local web server can read the plugin list and inventory. The companion does not sync DWMS or publish data.
 
 ## Temporary test data
 
@@ -33,10 +51,16 @@ Each active death storage location has a separate warning. A + after the amount 
 
 Press `/` to search across all storages by item name, ID or location. Narrow results by category, location or note status. Click a result heading to see the entire container. Clearing the search returns to the previous browsing location. The grid and list show the same entries, with quantities per stack.
 
-Counts represent CSV entries, including separate stacks and currencies. Only locations present in the file appear. STASH identifiers come directly from DWMS. The CSV does not preserve empty slots or their positions. Item icons load from static.runelite.net. Where DWMS records only a name, the server can use an unambiguous match in the optional local RuneLite cache for the icon. This does not change item IDs or search results.
+Counts represent CSV entries, including separate stacks and currencies. The Item Vault shows only locations present in the file. STASH units are labelled by clue tier and location using [RuneLite object IDs](https://github.com/runelite/runelite/blob/master/runelite-client/src/main/java/net/runelite/client/plugins/cluescrolls/clues/emote/STASHUnit.java). Unknown units keep their DWMS identifier. The CSV does not preserve empty slots or their positions. Item icons load from static.runelite.net. For name-only entries the server uses the mappings in `src/dwms-icons.ts`, then checks the optional local RuneLite cache for an unambiguous match. Minigame counters use representative sprites from DWMS. This does not change item IDs or search results.
 
 ## Storage Log
 
-Open **Storage Log** from the vault or visit [the log](http://localhost:5174/storage-log). **All A-Z** lists every recorded location and item alphabetically. Choose a category and location to narrow the grid, then search within that selection by name, ID or location. Hover, focus or tap an icon for the exact quantity and storage location. You can bookmark the selected tab and location.
+Open **Storage Log** from the vault or visit [the log](http://localhost:5174/storage-log). On **All**, choose **All locations** for the full log or select a category in the sidebar to see its items across every location. Items are alphabetical within each category. Locations are alphabetical, grouped by clue difficulty for STASH units. Each category tab opens its first location. Choose another location from the sidebar or mobile menu. Search by name, ID or location within the current view. Hover, focus or tap an icon for the exact quantity and storage location. You can bookmark the selected tab and location.
+
+The STASH units tab includes units with no items recorded in the snapshot. Their names and required items appear in grey. Select an icon for the requirement. One sprite can represent several valid alternatives. Requirements are based on [DWMS](https://github.com/Thource/dude-wheres-my-stuff) and the [OSRS Wiki STASH table](https://oldschool.runescape.wiki/w/STASH). The snapshot cannot distinguish an unbuilt unit from an empty or unrecorded one.
+
+The House tab shows full and partial sets first, followed by loose items and then empty sets for that furniture. Grey icons mark missing pieces in set order. Empty sets count toward the set total. They do not count toward the entry total. Search by set name, stored item or missing piece. Shared pieces appear once, with the variant that has the most matching items. These groups describe the snapshot and do not establish whether a set can be withdrawn in game.
+
+Set names and piece order in `src/costume-sets.json` are adapted from the [OSRS Wiki costume room](https://oldschool.runescape.wiki/w/Costume_room) furniture tables by OSRS Wiki contributors, under [CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/). The adapted data uses RuneLite names and groups some variants together.
 
 The log reflects the same DWMS snapshot as the vault. Entry counts describe current stacks and currencies. DWMS does not record lifetime collection unlocks.

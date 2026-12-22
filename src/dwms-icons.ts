@@ -1,0 +1,46 @@
+// Display only. DWMS exports some stacks by name, including labels shared
+// by multiple item variants. Minigame counters use the plugin's own sprites:
+// https://github.com/Thource/dude-wheres-my-stuff/tree/main/src/main/java/dev/thource/runelite/dudewheresmystuff/minigames
+export const dwmsIcons = new Map<string, string>([
+  ["Bow strings (Bow string spool)", "1777"],
+  ["Butterfly net", "10010"],
+  ["Prayer potion(1)", "143"],
+  ["Ranging potion(1)", "173"],
+  ["Rope", "954"],
+  ["Small fishing net", "303"],
+  ["Super combat potion(1)", "12701"],
+  ["Woodcutting cape(t)", "9808"],
+
+  ["Brown spice doses", "7491"],
+  ["Orange spice doses", "7487"],
+  ["Red spice doses", "7483"],
+  ["Yellow spice doses", "7495"],
+
+  ["Aga resin", "30007"],
+  ["Alchemist pizzazz points", "617"],
+  ["Attacker points", "10556"],
+  ["Carpenter points", "8794"],
+  ["Catalytic energy", "564"],
+  ["Collector points", "10557"],
+  ["Defender points", "10558"],
+  ["Elemental energy", "556"],
+  ["Enchantment pizzazz points", "6898"],
+  ["Foundry reputation", "27021"],
+  ["Graveyard pizzazz points", "6883"],
+  ["Healer points", "10559"],
+  ["LMS points", "964"],
+  ["Lye resin", "30009"],
+  ["Mox resin", "30005"],
+  ["NMZ reward points", "11154"],
+  ["Pest Control points", "11673"],
+  ["Queen kills", "12703"],
+  ["Slayer reward points", "964"],
+  ["Telekinetic pizzazz points", "563"],
+  ["Tithe Farm points", "13353"],
+
+  ["Bottomless compost bucket", "22994"],
+  ["Buckets of sand", "1783"],
+  ["Plant cure", "6036"],
+  ["Secateurs / Magic secateurs", "5329"],
+  ["Watering can", "5331"],
+]);

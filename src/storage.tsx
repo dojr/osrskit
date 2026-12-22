@@ -1,3 +1,4 @@
+import { compareStashes } from "./stash";
 import { createServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import {
@@ -98,7 +99,9 @@ export function groupItems(rows: Item[]) {
   return [...groups.values()].sort(
     (a, b) =>
       order.indexOf(a.category) - order.indexOf(b.category) ||
-      rank(a.name) - rank(b.name),
+      (a.category === "stash"
+        ? compareStashes(a.name, b.name)
+        : rank(a.name) - rank(b.name)),
   );
 }
 export function Sprite({

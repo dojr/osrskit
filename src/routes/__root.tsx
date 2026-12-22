@@ -12,7 +12,7 @@ export const Route = createRootRoute({
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Magitek | Item Vault" },
+      { title: "Item Vault | OSRSKit" },
     ],
   }),
   component: () => (

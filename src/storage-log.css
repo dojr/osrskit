@@ -97,7 +97,7 @@
   border-top: 0;
 }
 .log-locations,
-.log-grid {
+.log-results {
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-color: #8b795a #221e15;
@@ -119,6 +119,19 @@
   background: #786956;
   color: #ffec83;
   box-shadow: inset 3px 0 #efc15f;
+}
+.log-locations a.log-unfilled,
+.log-select.log-unfilled,
+.log-select option.log-unfilled {
+  color: #bcb8b1;
+}
+.log-locations a.log-unfilled[aria-current="page"] {
+  color: #eeeae3;
+  background: #5d5954;
+  box-shadow: inset 3px 0 #ccc7be;
+}
+.log-select option:not(.log-unfilled) {
+  color: var(--orange);
 }
 .log-select {
   display: none;
@@ -143,13 +156,69 @@
 .log-heading b {
   color: #80ed55;
 }
+.log-results {
+  flex: 1;
+}
+.log-results h3 {
+  padding: 6px 12px;
+}
+.log-set {
+  display: grid;
+  grid-template-columns: 28% 1fr;
+  align-items: center;
+  border-bottom: 2px groove #776849;
+}
+.log-set:nth-child(even) {
+  background: #201b1544;
+}
+.log-set h3 {
+  display: block;
+  text-wrap: balance;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  font-size: 20px;
+  line-height: 1.05;
+}
+.log-set .log-grid {
+  min-width: 0;
+  grid-template-columns: repeat(auto-fill, minmax(46px, 1fr));
+  grid-auto-rows: minmax(48px, auto);
+  padding: 5px;
+}
+.log-set .log-grid button {
+  padding: 6px 2px;
+  background: #241e1538;
+  box-shadow:
+    inset 0 1px 2px #211b1670,
+    0 1px #79674e66;
+}
+.log-set-empty h3 {
+  color: #bbb4a7;
+}
+.log-grid .log-missing img,
+.log-grid .log-missing svg {
+  filter: grayscale(1) contrast(0.6) brightness(1.3);
+  opacity: 0.62;
+}
+.log-grid button.log-missing:is(:hover, :focus) img {
+  opacity: 0.85;
+}
+@media (max-width: 600px) {
+  .log-set {
+    grid-template-columns: 100%;
+    padding: 4px;
+  }
+  .log-set h3 {
+    padding: 4px 6px 0;
+  }
+}
 .log-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(60px, 1fr));
   grid-auto-rows: minmax(60px, auto);
   align-content: start;
   padding: 6px;
-  flex: 1;
   gap: 2px;
 }
 .log-grid button {
@@ -158,7 +227,7 @@
   justify-content: center;
   gap: 3px;
   text-align: center;
-  padding: 18px 2px 5px;
+  padding: 6px 2px;
   min-width: 0;
 }
 .log-grid button:hover,
@@ -175,8 +244,8 @@
   max-width: 100%;
 }
 .log-grid strong {
-  left: 3px;
-  top: 2px;
+  left: calc(50% - 21px);
+  top: calc(50% - 23px);
   font-size: 17px;
 }
 .log-empty {

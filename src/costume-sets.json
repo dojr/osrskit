@@ -1,0 +1,1624 @@
+{
+  "POH Armour Case": {
+    "Adventurer's outfit (tier 1)": {
+      "Adventurer's hood (t1)": 27392,
+      "Adventurer's top (t1)": 27388,
+      "Adventurer's trousers (t1)": 27390,
+      "Adventurer's boots (t1)": 27394
+    },
+    "Adventurer's outfit (tier 2)": {
+      "Adventurer's hood (t2)": 27400,
+      "Adventurer's top (t2)": 27396,
+      "Adventurer's trousers (t2)": 27398,
+      "Adventurer's boots (t2)": 27402
+    },
+    "Adventurer's outfit (tier 3)": {
+      "Adventurer's hood (t3)": 27408,
+      "Adventurer's top (t3)": 27404,
+      "Adventurer's trousers (t3)": 27406,
+      "Adventurer's boots (t3)": 27410,
+      "Adventurer's vambraces": 27412,
+      "Adventurer's cape": 27442
+    },
+    "Alchemist's outfit": {
+      "Prescription goggles": 29974,
+      "Alchemist labcoat": 29978,
+      "Alchemist pants": 29982,
+      "Alchemist gloves": 29986
+    },
+    "Angler's outfit": {
+      "Angler hat": 13258,
+      "Angler top": 13259,
+      "Angler waders": 13260,
+      "Angler boots": 13261
+    },
+    "Ardougne knight armour": {
+      "Ardougne knight helm": 23785,
+      "Ardougne knight platebody": 23787,
+      "Ardougne knight platelegs": 23789
+    },
+    "Bomber jacket costume": {
+      "Bomber cap": 9945,
+      "Bomber jacket": 9944,
+      "Cap and goggles": 9946
+    },
+    "Builder's costume": {
+      "Hard hat": 10862,
+      "Builder's shirt": 10863,
+      "Builder's trousers": 10864,
+      "Builder's boots": 10865
+    },
+    "Clue hunter outfit": {
+      "Clue hunter garb": 19689,
+      "Clue hunter trousers": 19693,
+      "Clue hunter cloak": 19697,
+      "Clue hunter gloves": 19691,
+      "Clue hunter boots": 19695
+    },
+    "Corrupted armour": {
+      "Corrupted helm": 20838,
+      "Corrupted platebody": 20840,
+      "Corrupted plateskirt": 20844,
+      "Corrupted platelegs": 20842,
+      "Corrupted kiteshield": 20846
+    },
+    "Demonic Pacts Relic Hunter (T1)": {
+      "Demonic hood (t1)": 33260,
+      "Demonic robe top (t1)": 33263,
+      "Demonic robe bottom (t1)": 33266,
+      "Demonic boots (t1)": 33269
+    },
+    "Demonic Pacts Relic Hunter (T2)": {
+      "Demonic hood (t2)": 33272,
+      "Demonic robe top (t2)": 33275,
+      "Demonic robe bottom (t2)": 33278,
+      "Demonic boots (t2)": 33281
+    },
+    "Demonic Pacts Relic Hunter (T3)": {
+      "Demonic hood (t3)": 33284,
+      "Demonic robe top (t3)": 33287,
+      "Demonic robe bottom (t3)": 33290,
+      "Demonic boots (t3)": 33293
+    },
+    "Desert camouflage gear": {
+      "Desert camo top": 10061,
+      "Desert camo legs": 10063
+    },
+    "Dragonstone armour": {
+      "Dragonstone full helm": 24034,
+      "Dragonstone platebody": 24037,
+      "Dragonstone platelegs": 24040,
+      "Dragonstone gauntlets": 24046,
+      "Dragonstone boots": 24043
+    },
+    "Elite Void Knight armour": {
+      "Elite void top": 13072,
+      "Elite void robe": 13073,
+      "Void knight gloves": 8842
+    },
+    "Elite black armour": {
+      "Elite black full helm": 29560,
+      "Elite black platebody": 29562,
+      "Elite black platelegs": 29564
+    },
+    "Farmer's outfit": {
+      "Farmer's strawhat": 13646,
+      "Farmer's jacket": 13642,
+      "Farmer's boro trousers": 13640,
+      "Farmer's boots": 13644
+    },
+    "Forestry outfit": {
+      "Forestry hat": 28173,
+      "Forestry top": 28169,
+      "Forestry legs": 28171,
+      "Forestry boots": 28175
+    },
+    "Graahk hunter gear": {
+      "Graahk headdress": 10051,
+      "Graahk top": 10049,
+      "Graahk legs": 10047
+    },
+    "Grid master tabard & Swords and emblem": {
+      "Grid master tabard": 31181,
+      "Swords and emblem": 31193
+    },
+    "Grid master tabard (b) & Swords and emblem (b)": {
+      "Grid master tabard (b)": 31184,
+      "Swords and emblem (b)": 31196
+    },
+    "Grid master tabard (g) & Swords and emblem (g)": {
+      "Grid master tabard (g)": 31190,
+      "Swords and emblem (g)": 31202
+    },
+    "Grid master tabard (p) & Swords and emblem (p)": {
+      "Grid master tabard (p)": 31187,
+      "Swords and emblem (p)": 31199
+    },
+    "Guild hunter outfit": {
+      "Guild hunter headwear": 29263,
+      "Guild hunter top": 29265,
+      "Guild hunter legs": 29267,
+      "Guild hunter boots": 29269
+    },
+    "H.A.M. robes": {
+      "Ham hood": 4302,
+      "Ham shirt": 4298,
+      "Ham robe": 4300,
+      "Ham gloves": 4308,
+      "Ham boots": 4310,
+      "Ham cloak": 4304,
+      "Ham logo": 4306
+    },
+    "Initiate armour": {
+      "Initiate sallet": 5574,
+      "Initiate hauberk": 5575,
+      "Initiate cuisse": 5576
+    },
+    "Inquisitor's armour": {
+      "Inquisitor's great helm": 24419,
+      "Inquisitor's hauberk": 24420,
+      "Inquisitor's plateskirt": 24421
+    },
+    "Jungle camouflage gear": {
+      "Jungle camo top": 10057,
+      "Jungle camo legs": 10059
+    },
+    "Justiciar armour": {
+      "Justiciar faceguard": 22326,
+      "Justiciar chestguard": 22327,
+      "Justiciar legguards": 22328
+    },
+    "Kyatt hunter gear": {
+      "Kyatt hat": 10039,
+      "Kyatt top": 10037,
+      "Kyatt legs": 10035
+    },
+    "Larupia hunter gear": {
+      "Larupia hat": 10045,
+      "Larupia top": 10043,
+      "Larupia legs": 10041
+    },
+    "Lumberjack outfit": {
+      "Lumberjack hat": 10941,
+      "Lumberjack top": 10939,
+      "Lumberjack legs": 10940,
+      "Lumberjack boots": 10933
+    },
+    "Masori armour": {
+      "Masori mask": 27226,
+      "Masori body": 27229,
+      "Masori chaps": 27232
+    },
+    "Masori armour (fortified)": {
+      "Masori mask (f)": 27235,
+      "Masori body (f)": 27238,
+      "Masori chaps (f)": 27241
+    },
+    "Mining gloves": {
+      "Mining gloves": 21343,
+      "Superior mining gloves": 21345,
+      "Expert mining gloves": 21392
+    },
+    "Mixed hide armour": {
+      "Mixed hide top": 29280,
+      "Mixed hide legs": 29283,
+      "Mixed hide boots": 29286,
+      "Mixed hide cape": 29289
+    },
+    "Mourner gear": {
+      "Gas mask": 1506,
+      "Mourner top": 6065,
+      "Mourner trousers": 6067,
+      "Mourner gloves": 6068,
+      "Mourner boots": 6069,
+      "Mourner cloak": 6070
+    },
+    "Oathplate armour": {
+      "Oathplate helm": 30750,
+      "Oathplate chest": 30753,
+      "Oathplate legs": 30756
+    },
+    "Obsidian armour": {
+      "Obsidian helmet": 21298,
+      "Obsidian platebody": 21301,
+      "Obsidian platelegs": 21304
+    },
+    "Ornate armour": {
+      "Ornate helm": 23101,
+      "Ornate top": 23097,
+      "Ornate legs": 23095,
+      "Ornate gloves": 23091,
+      "Ornate boots": 23093,
+      "Ornate cape": 23099
+    },
+    "Polar camouflage gear": {
+      "Polar camo top": 10065,
+      "Polar camo legs": 10067
+    },
+    "Proselyte armour": {
+      "Proselyte sallet": 9672,
+      "Proselyte hauberk": 9674,
+      "Proselyte tasset": 9678,
+      "Proselyte cuisse": 9676
+    },
+    "Prospector kit": {
+      "Prospector helmet": 12013,
+      "Prospector jacket": 12014,
+      "Prospector legs": 12015,
+      "Prospector boots": 12016
+    },
+    "Prospector kit (golden)": {
+      "Golden prospector helmet": 25549,
+      "Golden prospector jacket": 25551,
+      "Golden prospector legs": 25553,
+      "Golden prospector boots": 25555
+    },
+    "Radiant oathplate armour": {
+      "Radiant oathplate helm": 30777,
+      "Radiant oathplate chest": 30779,
+      "Radiant oathplate legs": 30781
+    },
+    "Raging Echoes Relic Hunter (T1)": {
+      "Raging echoes hat (t1)": 30404,
+      "Raging echoes top (t1)": 30406,
+      "Raging echoes robeskirt (t1)": 30408,
+      "Raging echoes boots (t1)": 30410
+    },
+    "Raging Echoes Relic Hunter (T2)": {
+      "Raging echoes hat (t2)": 30412,
+      "Raging echoes top (t2)": 30414,
+      "Raging echoes robeskirt (t2)": 30416,
+      "Raging echoes boots (t2)": 30418
+    },
+    "Raging Echoes Relic Hunter (T3)": {
+      "Raging echoes hat (t3)": 30420,
+      "Raging echoes top (t3)": 30422,
+      "Raging echoes robeskirt (t3)": 30424,
+      "Raging echoes boots (t3)": 30426
+    },
+    "Rock-shell armour": {
+      "Rock-shell helm": 6128,
+      "Rock-shell plate": 6129,
+      "Rock-shell legs": 6130,
+      "Rock-shell gloves": 6151,
+      "Rock-shell boots": 6145
+    },
+    "Rogue equipment": {
+      "Rogue mask": 5554,
+      "Rogue top": 5553,
+      "Rogue trousers": 5555,
+      "Rogue gloves": 5556,
+      "Rogue boots": 5557
+    },
+    "Shattered Relic Hunter (T1)": {
+      "Shattered hood (t1)": 26427,
+      "Shattered top (t1)": 26430,
+      "Shattered trousers (t1)": 26433,
+      "Shattered boots (t1)": 26436
+    },
+    "Shattered Relic Hunter (T2)": {
+      "Shattered hood (t2)": 26439,
+      "Shattered top (t2)": 26442,
+      "Shattered trousers (t2)": 26445,
+      "Shattered boots (t2)": 26448
+    },
+    "Shattered Relic Hunter (T3)": {
+      "Shattered hood (t3)": 26451,
+      "Shattered top (t3)": 26454,
+      "Shattered trousers (t3)": 26457,
+      "Shattered boots (t3)": 26460
+    },
+    "Shayzien armour (tier 1)": {
+      "Shayzien helm (1)": 13359,
+      "Shayzien platebody (1)": 13361,
+      "Shayzien greaves (1)": 13360,
+      "Shayzien gloves (1)": 13357,
+      "Shayzien boots (1)": 13358
+    },
+    "Shayzien armour (tier 2)": {
+      "Shayzien helm (2)": 13364,
+      "Shayzien platebody (2)": 13366,
+      "Shayzien greaves (2)": 13365,
+      "Shayzien gloves (2)": 13362,
+      "Shayzien boots (2)": 13363
+    },
+    "Shayzien armour (tier 3)": {
+      "Shayzien helm (3)": 13369,
+      "Shayzien platebody (3)": 13371,
+      "Shayzien greaves (3)": 13370,
+      "Shayzien gloves (3)": 13367,
+      "Shayzien boots (3)": 13368
+    },
+    "Shayzien armour (tier 4)": {
+      "Shayzien helm (4)": 13374,
+      "Shayzien platebody (4)": 13376,
+      "Shayzien greaves (4)": 13375,
+      "Shayzien gloves (4)": 13372,
+      "Shayzien boots (4)": 13373
+    },
+    "Shayzien armour (tier 5)": {
+      "Shayzien helm (5)": 13379,
+      "Shayzien body (5)": 13381,
+      "Shayzien greaves (5)": 13380,
+      "Shayzien gloves (5)": 13377,
+      "Shayzien boots (5)": 13378
+    },
+    "Snakeskin armour": {
+      "Snakeskin bandana": 6326,
+      "Snakeskin body": 6322,
+      "Snakeskin chaps": 6324,
+      "Snakeskin vambraces": 6330,
+      "Snakeskin boots": 6328
+    },
+    "Spined armour": {
+      "Spined helm": 6131,
+      "Spined body": 6133,
+      "Spined chaps": 6135,
+      "Spined gloves": 6149,
+      "Spined boots": 6143
+    },
+    "Spirit angler's outfit": {
+      "Spirit angler headband": 25592,
+      "Spirit angler top": 25594,
+      "Spirit angler waders": 25596,
+      "Spirit angler boots": 25598
+    },
+    "Stronghold of Security Boots": {
+      "Fancy boots": 9005,
+      "Fighting boots": 9006,
+      "Fancier boots": 28672
+    },
+    "Sunfire fanatic armour": {
+      "Sunfire fanatic helm": 28933,
+      "Sunfire fanatic cuirass": 28936,
+      "Sunfire fanatic chausses": 28939
+    },
+    "Trailblazer Relic Hunter (T1)": {
+      "Trailblazer hood (t1)": 25028,
+      "Trailblazer top (t1)": 25031,
+      "Trailblazer trousers (t1)": 25034,
+      "Trailblazer boots (t1)": 25037
+    },
+    "Trailblazer Relic Hunter (T2)": {
+      "Trailblazer hood (t2)": 25016,
+      "Trailblazer top (t2)": 25019,
+      "Trailblazer trousers (t2)": 25022,
+      "Trailblazer boots (t2)": 25025
+    },
+    "Trailblazer Relic Hunter (T3)": {
+      "Trailblazer hood (t3)": 25001,
+      "Trailblazer top (t3)": 25004,
+      "Trailblazer trousers (t3)": 25007,
+      "Trailblazer boots (t3)": 25010
+    },
+    "Trailblazer Reloaded Relic Hunter (T1)": {
+      "Trailblazer reloaded headband (t1)": 28712,
+      "Trailblazer reloaded top (t1)": 28715,
+      "Trailblazer reloaded trousers (t1)": 28718,
+      "Trailblazer reloaded boots (t1)": 28721
+    },
+    "Trailblazer Reloaded Relic Hunter (T2)": {
+      "Trailblazer reloaded headband (t2)": 28724,
+      "Trailblazer reloaded top (t2)": 28727,
+      "Trailblazer reloaded trousers (t2)": 28730,
+      "Trailblazer reloaded boots (t2)": 28733
+    },
+    "Trailblazer Reloaded Relic Hunter (T3)": {
+      "Trailblazer reloaded headband (t3)": 28736,
+      "Trailblazer reloaded top (t3)": 28739,
+      "Trailblazer reloaded trousers (t3)": 28742,
+      "Trailblazer reloaded boots (t3)": 28745
+    },
+    "Twisted Relic Hunter (T1)": {
+      "Twisted hat (t1)": 24405,
+      "Twisted coat (t1)": 24407,
+      "Twisted trousers (t1)": 24409,
+      "Twisted boots (t1)": 24411
+    },
+    "Twisted Relic Hunter (T2)": {
+      "Twisted hat (t2)": 24397,
+      "Twisted coat (t2)": 24399,
+      "Twisted trousers (t2)": 24401,
+      "Twisted boots (t2)": 24403
+    },
+    "Twisted Relic Hunter (T3)": {
+      "Twisted hat (t3)": 24387,
+      "Twisted coat (t3)": 24389,
+      "Twisted trousers (t3)": 24391,
+      "Twisted boots (t3)": 24393
+    },
+    "Void Knight armour": {
+      "Void knight top": 8839,
+      "Void knight robe": 8840,
+      "Void knight gloves": 8842
+    },
+    "Void Knight helms": {
+      "Void melee helm": 11665,
+      "Void mage helm": 11663,
+      "Void ranger helm": 11664
+    },
+    "Vyre noble outfit": {
+      "Vyre noble top": 24676,
+      "Vyre noble legs": 24678,
+      "Vyre noble shoes": 24680
+    },
+    "White Knight equipment": {
+      "White full helm": 6623,
+      "White platebody": 6617,
+      "White plateskirt": 6627,
+      "White platelegs": 6625,
+      "White gloves": 6629,
+      "White boots": 6619,
+      "White kiteshield": 6633
+    },
+    "Woodland camouflage gear": {
+      "Wood camo top": 10053,
+      "Wood camo legs": 10055
+    },
+    "Xerician robes": {
+      "Xerician hat": 13385,
+      "Xerician top": 13387,
+      "Xerician robe": 13389
+    },
+    "Butler's uniform": {
+      "Butler's uniform (top)": 29916,
+      "Butler's uniform (bottom)": 29918
+    },
+    "Deadman armour": {
+      "Deadman's chest": 13317,
+      "Deadman's legs": 13318,
+      "Deadman's cape": 13319
+    },
+    "Castle Wars armour (1)": {
+      "Decorative helm (red)": 4071,
+      "Decorative full helm (red)": 25165,
+      "Decorative platebody (red)": 4069,
+      "Decorative plateskirt (red)": 11893,
+      "Decorative platelegs (red)": 4070,
+      "Decorative shield (red)": 4072,
+      "Decorative boots (red)": 25163
+    },
+    "Castle Wars armour (2)": {
+      "Decorative helm (white)": 4506,
+      "Decorative full helm (white)": 25169,
+      "Decorative platebody (white)": 4504,
+      "Decorative plateskirt (white)": 11894,
+      "Decorative platelegs (white)": 4505,
+      "Decorative shield (white)": 4507,
+      "Decorative boots (white)": 25167
+    },
+    "Castle Wars armour (3)": {
+      "Decorative helm (gold)": 4511,
+      "Decorative full helm (gold)": 25174,
+      "Decorative platebody (gold)": 4509,
+      "Decorative plateskirt (gold)": 11895,
+      "Decorative platelegs (gold)": 4510,
+      "Decorative shield (gold)": 4512,
+      "Decorative boots (gold)": 25171
+    },
+    "Castle Wars mage armour": {
+      "Decorative magic hat": 11898,
+      "Decorative magic top": 11896,
+      "Decorative magic legs": 11897
+    },
+    "Castle Wars ranger armour": {
+      "Decorative ranged top": 11899,
+      "Decorative ranged legs": 11900,
+      "Decorative quiver": 11901
+    }
+  },
+  "POH Cape Rack": {
+    "Achievement diary cape": {
+      "Achievement diary hood": 13070,
+      "Achievement diary cape": 19476
+    },
+    "Agility cape": {
+      "Agility hood": 9773,
+      "Agility cape": 9771
+    },
+    "Attack cape": {
+      "Attack hood": 9749,
+      "Attack cape": 9747
+    },
+    "Construction cape": {
+      "Construct. hood": 9791,
+      "Construct. cape": 9789
+    },
+    "Cooking cape": {
+      "Cooking hood": 9803,
+      "Cooking cape": 9801
+    },
+    "Crafting cape": {
+      "Crafting hood": 9782,
+      "Crafting cape": 9780
+    },
+    "Defence cape": {
+      "Defence hood": 9755,
+      "Defence cape": 9753
+    },
+    "Farming cape": {
+      "Farming hood": 9812,
+      "Farming cape": 9810
+    },
+    "Firemaking cape": {
+      "Firemaking hood": 9806,
+      "Firemaking cape": 9804
+    },
+    "Fishing cape": {
+      "Fishing hood": 9800,
+      "Fishing cape": 9798
+    },
+    "Fletching cape": {
+      "Fletching hood": 9785,
+      "Fletching cape": 9783
+    },
+    "Herblore cape": {
+      "Herblore hood": 9776,
+      "Herblore cape": 9774
+    },
+    "Hitpoints cape": {
+      "Hitpoints hood": 9770,
+      "Hitpoints cape": 9768
+    },
+    "Hunter cape": {
+      "Hunter hood": 9950,
+      "Hunter cape": 9948
+    },
+    "Magic cape": {
+      "Magic hood": 9764,
+      "Magic cape": 9762
+    },
+    "Mining cape": {
+      "Mining hood": 9794,
+      "Mining cape": 9792
+    },
+    "Prayer cape": {
+      "Prayer hood": 9761,
+      "Prayer cape": 9759
+    },
+    "Quest point cape": {
+      "Quest point hood": 9814,
+      "Quest point cape": 9813
+    },
+    "Ranging cape": {
+      "Ranging hood": 9758,
+      "Ranging cape": 9756
+    },
+    "Runecraft cape": {
+      "Runecraft hood": 9767,
+      "Runecraft cape": 9765
+    },
+    "Sailing cape": {
+      "Sailing hood": 31292,
+      "Sailing cape": 31288
+    },
+    "Slayer cape": {
+      "Slayer hood": 9788,
+      "Slayer cape": 9786
+    },
+    "Smithing cape": {
+      "Smithing hood": 9797,
+      "Smithing cape": 9795
+    },
+    "Strength cape": {
+      "Strength hood": 9752,
+      "Strength cape": 9750
+    },
+    "Thieving cape": {
+      "Thieving hood": 9779,
+      "Thieving cape": 9777
+    },
+    "Woodcutting cape": {
+      "Woodcutting hood": 9809,
+      "Woodcutting cape": 9807
+    }
+  },
+  "POH Fancy Dress Box": {
+    "Beekeeper's outfit": {
+      "Beekeeper's hat": 25129,
+      "Beekeeper's top": 25131,
+      "Beekeeper's legs": 25133,
+      "Beekeeper's gloves": 25135,
+      "Beekeeper's boots": 25137
+    },
+    "Camouflage outfit": {
+      "Camo helmet": 6656,
+      "Camo top": 6654,
+      "Camo bottoms": 6655
+    },
+    "Lederhosen outfit": {
+      "Lederhosen hat": 6182,
+      "Lederhosen top": 6180,
+      "Lederhosen shorts": 6181
+    },
+    "Mime outfit": {
+      "Mime mask": 3057,
+      "Mime top": 3058,
+      "Mime legs": 3059,
+      "Mime gloves": 3060,
+      "Mime boots": 3061
+    },
+    "Royal frog costume": {
+      "Frog mask": 6188,
+      "Royal frog blouse": 6186,
+      "Royal frog tunic": 6184,
+      "Royal frog skirt": 6187,
+      "Royal frog leggings": 6185
+    },
+    "Shade robes": {
+      "Shade robe top": 546,
+      "Shade robe": 548
+    },
+    "Zombie outfit": {
+      "Zombie mask": 7594,
+      "Zombie shirt": 7592,
+      "Zombie trousers": 7593,
+      "Zombie gloves": 7595,
+      "Zombie boots": 7596
+    }
+  },
+  "POH Magic Wardrobe": {
+    "Ancestral robes": {
+      "Ancestral hat": 21018,
+      "Ancestral robe top": 21021,
+      "Ancestral robe bottom": 21024
+    },
+    "Ancestral robes (Twisted)": {
+      "Twisted ancestral hat": 24664,
+      "Twisted ancestral robe top": 24666,
+      "Twisted ancestral robe bottom": 24668
+    },
+    "Ancient ceremonial robes": {
+      "Ancient ceremonial mask": 26225,
+      "Ancient ceremonial top": 26221,
+      "Ancient ceremonial legs": 26223,
+      "Ancient ceremonial gloves": 26227,
+      "Ancient ceremonial boots": 26229
+    },
+    "Bloodbark armour": {
+      "Bloodbark helm": 25413,
+      "Bloodbark body": 25404,
+      "Bloodbark legs": 25416,
+      "Bloodbark gauntlets": 25407,
+      "Bloodbark boots": 25410
+    },
+    "Carpenter's outfit": {
+      "Carpenter's helmet": 24872,
+      "Carpenter's shirt": 24874,
+      "Carpenter's trousers": 24876,
+      "Carpenter's boots": 24878
+    },
+    "Crystal glider's kit": {
+      "Crystal glider's hat": 31760,
+      "Crystal glider's jacket": 31762,
+      "Crystal glider's trousers": 31764,
+      "Crystal glider's shoes": 31766
+    },
+    "Dagon'hai robes": {
+      "Dagon'hai hat": 24288,
+      "Dagon'hai robe top": 24291,
+      "Dagon'hai robe bottom": 24294
+    },
+    "Dark Squall robes": {
+      "Dark squall hood": 29566,
+      "Dark squall robe top": 29568,
+      "Dark squall robe bottom": 29570
+    },
+    "Elder chaos druid robes": {
+      "Elder chaos hood": 20595,
+      "Elder chaos top": 20517,
+      "Elder chaos robe": 20520
+    },
+    "Elder chaos druid robes (ornate)": {
+      "Elder chaos hood (or)": 27119,
+      "Elder chaos top (or)": 27115,
+      "Elder chaos robe (or)": 27117
+    },
+    "Evil Chicken Costume": {
+      "Evil chicken head": 20439,
+      "Evil chicken wings": 20436,
+      "Evil chicken legs": 20442,
+      "Evil chicken feet": 20433
+    },
+    "Ghostly robes": {
+      "Ghostly hood": 6109,
+      "Ghostly robe (top)": 6107,
+      "Ghostly robe (bottom)": 6108,
+      "Ghostly cloak": 6111,
+      "Ghostly gloves": 6110,
+      "Ghostly boots": 6106
+    },
+    "Infinity Robes (dark)": {
+      "Dark infinity hat": 12457,
+      "Dark infinity top": 12458,
+      "Dark infinity bottoms": 12459,
+      "Infinity gloves": 6922,
+      "Infinity boots": 6920
+    },
+    "Infinity Robes (light)": {
+      "Light infinity hat": 12419,
+      "Light infinity top": 12420,
+      "Light infinity bottoms": 12421,
+      "Infinity gloves": 6922,
+      "Infinity boots": 6920
+    },
+    "Infinity robes": {
+      "Infinity hat": 6918,
+      "Infinity top": 6916,
+      "Infinity bottoms": 6924,
+      "Infinity gloves": 6922,
+      "Infinity boots": 6920
+    },
+    "Lunar equipment": {
+      "Lunar helm": 9096,
+      "Lunar torso": 9097,
+      "Lunar legs": 9098,
+      "Lunar amulet": 9102,
+      "Lunar cape": 9101,
+      "Lunar gloves": 9099,
+      "Lunar ring": 9104,
+      "Lunar boots": 9100
+    },
+    "Moonclan robes": {
+      "Moonclan hat": 9069,
+      "Moonclan helm": 9068,
+      "Moonclan armour": 9070,
+      "Moonclan skirt": 9071,
+      "Moonclan cape": 9074,
+      "Moonclan gloves": 9072,
+      "Moonclan boots": 9073
+    },
+    "Mudskipper kit": {
+      "Mudskipper hat": 6665,
+      "Flippers": 6666
+    },
+    "Mystic Robes": {
+      "Mystic hat": 4089,
+      "Mystic robe top": 4091,
+      "Mystic robe bottom": 4093,
+      "Mystic gloves": 4095,
+      "Mystic boots": 4097
+    },
+    "Mystic Robes (Dark)": {
+      "Mystic hat (dark)": 4099,
+      "Mystic robe top (dark)": 4101,
+      "Mystic robe bottom (dark)": 4103,
+      "Mystic gloves (dark)": 4105,
+      "Mystic boots (dark)": 4107
+    },
+    "Mystic Robes (Dusk)": {
+      "Mystic hat (dusk)": 23047,
+      "Mystic robe top (dusk)": 23050,
+      "Mystic robe bottom (dusk)": 23053,
+      "Mystic gloves (dusk)": 23056,
+      "Mystic boots (dusk)": 23059
+    },
+    "Mystic Robes (Light)": {
+      "Mystic hat (light)": 4109,
+      "Mystic robe top (light)": 4111,
+      "Mystic robe bottom (light)": 4113,
+      "Mystic gloves (light)": 4115,
+      "Mystic boots (light)": 4117
+    },
+    "Mystic Robes (Shattered Relics)": {
+      "Mystic hat (or)": 26531,
+      "Mystic robe top (or)": 26533,
+      "Mystic robe bottom (or)": 26535,
+      "Mystic gloves (or)": 26537,
+      "Mystic boots (or)": 26539
+    },
+    "Naval Attire (black)": {
+      "Black tricorn hat": 8963,
+      "Black naval shirt": 8956,
+      "Black navy slacks": 8995
+    },
+    "Naval Attire (blue)": {
+      "Blue tricorn hat": 8959,
+      "Blue naval shirt": 8952,
+      "Blue navy slacks": 8991
+    },
+    "Naval Attire (brown)": {
+      "Brown tricorn hat": 8962,
+      "Brown naval shirt": 8955,
+      "Brown navy slacks": 8994
+    },
+    "Naval Attire (green)": {
+      "Green tricorn hat": 8960,
+      "Green naval shirt": 8953,
+      "Green navy slacks": 8992
+    },
+    "Naval Attire (grey)": {
+      "Grey tricorn hat": 8965,
+      "Grey naval shirt": 8958,
+      "Grey navy slacks": 8997
+    },
+    "Naval Attire (purple)": {
+      "Purple tricorn hat": 8964,
+      "Purple naval shirt": 8957,
+      "Purple navy slacks": 8996
+    },
+    "Naval Attire (red)": {
+      "Red tricorn hat": 8961,
+      "Red naval shirt": 8954,
+      "Red navy slacks": 8993
+    },
+    "Pheasant costume": {
+      "Pheasant hat": 28620,
+      "Pheasant legs": 28622,
+      "Pheasant boots": 28618,
+      "Pheasant cape": 28616
+    },
+    "Pyromancer outfit": {
+      "Pyromancer hood": 20708,
+      "Pyromancer garb": 20704,
+      "Pyromancer robe": 20706,
+      "Pyromancer boots": 20710
+    },
+    "Raiments of the Eye": {
+      "Hat of the Eye": 26850,
+      "Robe top of the Eye": 26852,
+      "Robe bottoms of the Eye": 26854,
+      "Boots of the Eye": 26856
+    },
+    "Raiments of the Eye (Blue)": {
+      "Hat of the Eye (blue)": 26870,
+      "Robe top of the Eye (blue)": 26872,
+      "Robe bottoms of the Eye (blue)": 26874,
+      "Boots of the Eye": 26856
+    },
+    "Raiments of the Eye (Green)": {
+      "Hat of the Eye (green)": 26864,
+      "Robe top of the Eye (green)": 26866,
+      "Robe bottoms of the Eye (green)": 26868,
+      "Boots of the Eye": 26856
+    },
+    "Raiments of the Eye (Red)": {
+      "Hat of the Eye (red)": 26858,
+      "Robe top of the Eye (red)": 26860,
+      "Robe bottoms of the Eye (red)": 26862,
+      "Boots of the Eye": 26856
+    },
+    "Robes of Ruin": {
+      "Hood of Ruin": 27428,
+      "Robe top of Ruin": 27430,
+      "Robe bottom of Ruin": 27432,
+      "Gloves of Ruin": 27434,
+      "Socks of Ruin": 27436,
+      "Cloak of Ruin": 27438
+    },
+    "Skeletal Outfit": {
+      "Skeletal helm": 6137,
+      "Skeletal top": 6139,
+      "Skeletal bottoms": 6141,
+      "Skeletal boots": 6147,
+      "Skeletal gloves": 6153
+    },
+    "Smiths' Uniform": {
+      "Smiths tunic": 27023,
+      "Smiths trousers": 27025,
+      "Smiths gloves": 27029,
+      "Smiths boots": 27027
+    },
+    "Splitbark armour": {
+      "Splitbark helm": 3385,
+      "Splitbark body": 3387,
+      "Splitbark legs": 3389,
+      "Splitbark gauntlets": 3391,
+      "Splitbark boots": 3393
+    },
+    "Storm cruiser's kit": {
+      "Storm cruiser's hat": 31736,
+      "Storm cruiser's coat": 31738,
+      "Storm cruiser's trousers": 31740,
+      "Storm cruiser's shoes": 31742
+    },
+    "Swamp cruiser's kit": {
+      "Swamp cruiser's hat": 31748,
+      "Swamp cruiser's jacket": 31750,
+      "Swamp cruiser's trousers": 31752,
+      "Swamp cruiser's shoes": 31754
+    },
+    "Swampbark armour": {
+      "Swampbark helm": 25398,
+      "Swampbark body": 25389,
+      "Swampbark legs": 25401,
+      "Swampbark gauntlets": 25392,
+      "Swampbark boots": 25395
+    },
+    "Twilight Emissary Robes": {
+      "Emissary hood": 29868,
+      "Emissary robe top": 29870,
+      "Emissary robe bottom": 29872,
+      "Emissary sandals": 29874
+    },
+    "Virtus robes": {
+      "Virtus mask": 26241,
+      "Virtus robe top": 26243,
+      "Virtus robe bottom": 26245
+    },
+    "Virtus robes (Echo)": {
+      "Echo virtus mask": 30437,
+      "Echo virtus robe top": 30439,
+      "Echo virtus robe bottom": 30441
+    },
+    "Zealot's Prayer Robes": {
+      "Zealot's helm": 25438,
+      "Zealot's robe top": 25434,
+      "Zealot's robe bottom": 25436,
+      "Zealot's boots": 25440
+    },
+    "Tribal outfit (brown)": {
+      "Villager hat (brown)": 6345,
+      "Tribal top (brown)": 6341,
+      "Villager robe (brown)": 6343,
+      "Villager armband (brown)": 6347,
+      "Villager sandals (brown)": 6349
+    },
+    "Tribal outfit (blue)": {
+      "Villager hat (blue)": 6355,
+      "Tribal top (blue)": 6351,
+      "Villager robe (blue)": 6353,
+      "Villager armband (blue)": 6359,
+      "Villager sandals (blue)": 6357
+    },
+    "Tribal outfit (yellow)": {
+      "Villager hat (yellow)": 6365,
+      "Tribal top (yellow)": 6361,
+      "Villager robe (yellow)": 6363,
+      "Villager armband (yellow)": 6369,
+      "Villager sandals (yellow)": 6367
+    },
+    "Tribal outfit (pink)": {
+      "Villager hat (pink)": 6375,
+      "Tribal top (pink)": 6371,
+      "Villager robe (pink)": 6373,
+      "Villager armband (pink)": 6379,
+      "Villager sandals (pink)": 6377
+    }
+  },
+  "POH Toy Box": {
+    "20th Anniversary Outfit": {
+      "20th anniversary hat": 25322,
+      "20th anniversary top": 25324,
+      "20th anniversary bottom": 25326,
+      "20th anniversary necklace": 25332,
+      "20th anniversary cape": 25334,
+      "20th anniversary gloves": 25330,
+      "20th anniversary boots": 25328
+    },
+    "25th Anniversary Outfit": {
+      "25th anniversary helmet": 33080,
+      "25th anniversary skeleton tabard": 33084,
+      "25th anniversary warrior tabard": 33082
+    },
+    "Antisanta Costume": {
+      "Antisanta mask": 12892,
+      "Antisanta jacket": 12893,
+      "Antisanta pantaloons": 12894,
+      "Antisanta gloves": 12895,
+      "Antisanta boots": 12896
+    },
+    "Bunny Outfit": {
+      "Bunny top": 13663,
+      "Bunny legs": 13664,
+      "Bunny paws": 13665,
+      "Bunny feet": 13182
+    },
+    "Chicken Suit": {
+      "Chicken head": 11021,
+      "Chicken wings": 11020,
+      "Chicken legs": 11022,
+      "Chicken feet": 11019
+    },
+    "Christmas Tree Suit": {
+      "Star-face": 22713,
+      "Tree top": 22715,
+      "Tree skirt": 22717,
+      "Candy cane": 22719
+    },
+    "Classic Imp Costume": {
+      "Classic imp hood": 30648,
+      "Classic imp tail": 30646
+    },
+    "Clown Suit": {
+      "Clown mask": 22689,
+      "Clown bow tie": 22692,
+      "Clown gown": 22695,
+      "Clown trousers": 22698,
+      "Clown shoes": 22701
+    },
+    "Cow Suit": {
+      "Cow mask": 11919,
+      "Cow top": 12956,
+      "Cow trousers": 12957,
+      "Cow gloves": 12958,
+      "Cow shoes": 12959
+    },
+    "Dog costume": {
+      "Dog disguise": 30487,
+      "Dog boots": 30491
+    },
+    "Easter Carrot Swords": {
+      "Carrot sword": 24537,
+      "'24-carat' sword": 24539
+    },
+    "Egg priest vestments": {
+      "Book of Egg": 29433,
+      "Egg priest robe top": 29439,
+      "Egg priest robe": 29437,
+      "Egg priest mitre": 29443,
+      "Egg priest necklace": 29441
+    },
+    "Eggshell Outfit": {
+      "Eggshell platebody": 22351,
+      "Eggshell platelegs": 22353
+    },
+    "Festive elf outfit": {
+      "Festive elf hat": 26312,
+      "Festive elf slippers": 26310
+    },
+    "Gnome Child Memorabilia": {
+      "Gnome child mask": 25336,
+      "Gnome child icon": 25319
+    },
+    "Grim Reaper outfit": {
+      "Grim reaper hood": 12845,
+      "Grim reaper top": 31229,
+      "Grim reaper bottoms": 31231,
+      "Grim reaper gloves": 31233
+    },
+    "Marionette": {
+      "Red marionette": 6867,
+      "Blue marionette": 6865,
+      "Green marionette": 6866
+    },
+    "Masked Killer": {
+      "Banshee mask": 20773,
+      "Banshee top": 20775,
+      "Banshee robe": 20777,
+      "Hunting knife": 20779
+    },
+    "Nutcracker Outfit": {
+      "Festive nutcracker hat": 27576,
+      "Festive nutcracker top": 27572,
+      "Festive nutcracker trousers": 27574,
+      "Festive nutcracker boots": 27578,
+      "Festive nutcracker staff": 27580
+    },
+    "Pyjamas outfit": {
+      "Pyjama top": 35092,
+      "Pyjama bottoms": 35094
+    },
+    "Santa Costume": {
+      "Santa mask": 12887,
+      "Santa jacket": 12888,
+      "Santa pantaloons": 12889,
+      "Santa gloves": 12890,
+      "Santa boots": 12891
+    },
+    "Snow Imp Costume": {
+      "Snow imp costume head": 21841,
+      "Snow imp costume body": 21842,
+      "Snow imp costume legs": 21843,
+      "Snow imp costume tail": 21844,
+      "Snow imp costume gloves": 21845,
+      "Snow imp costume feet": 21846
+    },
+    "Spookier Costume": {
+      "Spookier hood": 24315,
+      "Spookier robe": 24317,
+      "Spookier skirt": 24319,
+      "Spookier gloves": 24321,
+      "Spookier boots": 24323
+    },
+    "Spooky Costume": {
+      "Spooky hood": 24300,
+      "Spooky robe": 24301,
+      "Spooky skirt": 24302,
+      "Spooky gloves": 24303,
+      "Spooky boots": 24304
+    },
+    "Spooky Outfit (skeleton)": {
+      "Skeleton mask": 9925,
+      "Skeleton shirt": 9924,
+      "Skeleton leggings": 9923,
+      "Skeleton gloves": 9922,
+      "Skeleton boots": 9921
+    },
+    "Toy Animals": {
+      "Tiger toy": 13215,
+      "Lion toy": 13216,
+      "Snow leopard toy": 13217,
+      "Amur leopard toy": 13218
+    },
+    "Undead Gravedigger": {
+      "Gravedigger mask": 13283,
+      "Gravedigger top": 13284,
+      "Gravedigger leggings": 13285,
+      "Gravedigger gloves": 13287,
+      "Gravedigger boots": 13286
+    },
+    "Vampyre outfit": {
+      "Vampyre monocle": 34740,
+      "Vampyre costume top": 34742,
+      "Vampyre costume bottom": 34744,
+      "Vampyre costume cape": 34746
+    },
+    "Witch Costume": {
+      "Witch hat": 27473,
+      "Witch top": 27475,
+      "Witch robes": 27477,
+      "Witch boots": 27479,
+      "Witch cape": 27481
+    },
+    "Woolly Hats": {
+      "Bobble hat": 6856,
+      "Jester hat": 6858,
+      "Tri-jester hat": 6860,
+      "Woolly hat": 6862
+    },
+    "Woolly Scarves": {
+      "Bobble scarf": 6857,
+      "Jester scarf": 6859,
+      "Tri-jester scarf": 6861,
+      "Woolly scarf": 6863
+    }
+  },
+  "POH Treasure Chest (Beginner)": {
+    "Sandwich lady outfit": {
+      "Sandwich lady hat": 23312,
+      "Sandwich lady top": 23315,
+      "Sandwich lady bottom": 23318
+    },
+    "Trimmed monk's robes": {
+      "Monk's robe top (t)": 23303,
+      "Monk's robe (t)": 23306
+    }
+  },
+  "POH Treasure Chest (Easy)": {
+    "Ancient vestment set": {
+      "Ancient mitre": 12203,
+      "Ancient robe top": 12193,
+      "Ancient robe legs": 12195,
+      "Ancient cloak": 12197,
+      "Ancient stole": 12201,
+      "Ancient crozier": 12199
+    },
+    "Armadyl vestment set": {
+      "Armadyl mitre": 12259,
+      "Armadyl robe top": 12253,
+      "Armadyl robe legs": 12255,
+      "Armadyl cloak": 12261,
+      "Armadyl stole": 12257,
+      "Armadyl crozier": 12263
+    },
+    "Bandos vestment set": {
+      "Bandos mitre": 12271,
+      "Bandos robe top": 12265,
+      "Bandos robe legs": 12267,
+      "Bandos cloak": 12273,
+      "Bandos stole": 12269,
+      "Bandos crozier": 12275
+    },
+    "Black armour (g)": {
+      "Black full helm (g)": 2595,
+      "Black platebody (g)": 2591,
+      "Black plateskirt (g)": 3473,
+      "Black platelegs (g)": 2593,
+      "Black kiteshield (g)": 2597
+    },
+    "Black armour (t)": {
+      "Black full helm (t)": 2587,
+      "Black platebody (t)": 2583,
+      "Black plateskirt (t)": 3472,
+      "Black platelegs (t)": 2585,
+      "Black kiteshield (t)": 2589
+    },
+    "Black wizard (g)": {
+      "Black wizard hat (g)": 12453,
+      "Black wizard robe (g)": 12449,
+      "Black skirt (g)": 12445
+    },
+    "Black wizard (t)": {
+      "Black wizard hat (t)": 12455,
+      "Black wizard robe (t)": 12451,
+      "Black skirt (t)": 12447
+    },
+    "Blue elegant": {
+      "Blue elegant shirt": 10408,
+      "Blue elegant blouse": 10428,
+      "Blue elegant skirt": 10430,
+      "Blue elegant legs": 10410
+    },
+    "Blue wizard (g)": {
+      "Blue wizard hat (g)": 7394,
+      "Blue wizard robe (g)": 7390,
+      "Blue skirt (g)": 7386
+    },
+    "Blue wizard (t)": {
+      "Blue wizard hat (t)": 7396,
+      "Blue wizard robe (t)": 7392,
+      "Blue skirt (t)": 7388
+    },
+    "Bronze armour (g)": {
+      "Bronze full helm (g)": 12211,
+      "Bronze platebody (g)": 12205,
+      "Bronze plateskirt (g)": 12209,
+      "Bronze platelegs (g)": 12207,
+      "Bronze kiteshield (g)": 12213
+    },
+    "Bronze armour (t)": {
+      "Bronze full helm (t)": 12221,
+      "Bronze platebody (t)": 12215,
+      "Bronze plateskirt (t)": 12219,
+      "Bronze platelegs (t)": 12217,
+      "Bronze kiteshield (t)": 12223
+    },
+    "Green elegant": {
+      "Green elegant shirt": 10412,
+      "Green elegant blouse": 10432,
+      "Green elegant skirt": 10434,
+      "Green elegant legs": 10414
+    },
+    "Guthix vestment set": {
+      "Guthix mitre": 10454,
+      "Guthix robe top": 10462,
+      "Guthix robe legs": 10466,
+      "Guthix cloak": 10448,
+      "Guthix stole": 10472,
+      "Guthix crozier": 10442
+    },
+    "Iron armour (g)": {
+      "Iron full helm (g)": 12241,
+      "Iron platebody (g)": 12235,
+      "Iron plateskirt (g)": 12239,
+      "Iron platelegs (g)": 12237,
+      "Iron kiteshield (g)": 12243
+    },
+    "Iron armour (t)": {
+      "Iron full helm (t)": 12231,
+      "Iron platebody (t)": 12225,
+      "Iron plateskirt (t)": 12229,
+      "Iron platelegs (t)": 12227,
+      "Iron kiteshield (t)": 12233
+    },
+    "Leather armour (gold)": {
+      "Leather body (g)": 23381,
+      "Leather chaps (g)": 23384
+    },
+    "Monk's robes (g)": {
+      "Monk's robe top (g)": 20199,
+      "Monk's robe (g)": 20202
+    },
+    "Red elegant": {
+      "Red elegant shirt": 10404,
+      "Red elegant blouse": 10424,
+      "Red elegant skirt": 10426,
+      "Red elegant legs": 10406
+    },
+    "Saradomin vestment set": {
+      "Saradomin mitre": 10452,
+      "Saradomin robe top": 10458,
+      "Saradomin robe legs": 10464,
+      "Saradomin cloak": 10446,
+      "Saradomin stole": 10470,
+      "Saradomin crozier": 10440
+    },
+    "Steel armour (g)": {
+      "Steel full helm (g)": 20178,
+      "Steel platebody (g)": 20169,
+      "Steel plateskirt (g)": 20175,
+      "Steel platelegs (g)": 20172,
+      "Steel kiteshield (g)": 20181
+    },
+    "Steel armour (t)": {
+      "Steel full helm (t)": 20193,
+      "Steel platebody (t)": 20184,
+      "Steel plateskirt (t)": 20190,
+      "Steel platelegs (t)": 20187,
+      "Steel kiteshield (t)": 20196
+    },
+    "Studded leather (g)": {
+      "Studded body (g)": 7362,
+      "Studded chaps (g)": 7366
+    },
+    "Studded leather (t)": {
+      "Studded body (t)": 7364,
+      "Studded chaps (t)": 7368
+    },
+    "Zamorak vestment set": {
+      "Zamorak mitre": 10456,
+      "Zamorak robe top": 10460,
+      "Zamorak robe legs": 10468,
+      "Zamorak cloak": 10450,
+      "Zamorak stole": 10474,
+      "Zamorak crozier": 10444
+    }
+  },
+  "POH Treasure Chest (Elite)": {
+    "Black d'hide gold-trimmed armour": {
+      "Black d'hide body (g)": 12381,
+      "Black d'hide chaps (g)": 12383
+    },
+    "Black d'hide trimmed armour": {
+      "Black d'hide body (t)": 12385,
+      "Black d'hide chaps (t)": 12387
+    },
+    "Dark tuxedo outfit": {
+      "Dark bow tie": 19970,
+      "Dark tuxedo jacket": 19958,
+      "Dark trousers": 19964,
+      "Dark tuxedo cuffs": 19961,
+      "Dark tuxedo shoes": 19967
+    },
+    "Dragon gold-trimmed armour": {
+      "Dragon full helm (g)": 12417,
+      "Dragon platebody (g)": 22242,
+      "Dragon chainbody (g)": 12414,
+      "Dragon plateskirt (g)": 12416,
+      "Dragon platelegs (g)": 12415,
+      "Dragon kiteshield (g)": 22244,
+      "Dragon sq shield (g)": 12418
+    },
+    "Gilded dragonhide armour": {
+      "Gilded coif": 23258,
+      "Gilded d'hide vambraces": 23261,
+      "Gilded d'hide body": 23264,
+      "Gilded d'hide chaps": 23267
+    },
+    "Light tuxedo outfit": {
+      "Light bow tie": 19985,
+      "Light tuxedo jacket": 19973,
+      "Light trousers": 19979,
+      "Light tuxedo cuffs": 19976,
+      "Light tuxedo shoes": 19982
+    },
+    "Musketeer outfit": {
+      "Musketeer hat": 12351,
+      "Musketeer tabard": 12441,
+      "Musketeer pants": 12443
+    },
+    "Ranger kit": {
+      "Rangers' tunic": 12596,
+      "Rangers' tights": 23249,
+      "Ranger gloves": 19994
+    },
+    "Royal outfit": {
+      "Royal crown": 12397,
+      "Royal gown top": 12393,
+      "Royal gown bottom": 12395,
+      "Royal sceptre": 12439
+    }
+  },
+  "POH Treasure Chest (Hard)": {
+    "Ancient armour": {
+      "Ancient full helm": 12466,
+      "Ancient platebody": 12460,
+      "Ancient plateskirt": 12464,
+      "Ancient platelegs": 12462,
+      "Ancient kiteshield": 12468
+    },
+    "Ancient blessed dragonhide armour": {
+      "Ancient coif": 12496,
+      "Ancient d'hide body": 12492,
+      "Ancient chaps": 12494,
+      "Ancient bracers": 12490,
+      "Ancient d'hide boots": 19921,
+      "Ancient d'hide shield": 23197
+    },
+    "Armadyl armour": {
+      "Armadyl full helm": 12476,
+      "Armadyl platebody": 12470,
+      "Armadyl plateskirt": 12474,
+      "Armadyl platelegs": 12472,
+      "Armadyl kiteshield": 12478
+    },
+    "Armadyl blessed dragonhide armour": {
+      "Armadyl coif": 12512,
+      "Armadyl d'hide body": 12508,
+      "Armadyl chaps": 12510,
+      "Armadyl bracers": 12506,
+      "Armadyl d'hide boots": 19930,
+      "Armadyl d'hide shield": 23200
+    },
+    "Bandos armour": {
+      "Bandos full helm": 12486,
+      "Bandos platebody": 12480,
+      "Bandos plateskirt": 12484,
+      "Bandos platelegs": 12482,
+      "Bandos kiteshield": 12488
+    },
+    "Bandos blessed dragonhide armour": {
+      "Bandos coif": 12504,
+      "Bandos d'hide body": 12500,
+      "Bandos chaps": 12502,
+      "Bandos bracers": 12498,
+      "Bandos d'hide boots": 19924,
+      "Bandos d'hide shield": 23203
+    },
+    "Blue d'hide gold-trimmed armour": {
+      "Blue d'hide body (g)": 7374,
+      "Blue d'hide chaps (g)": 7382
+    },
+    "Blue d'hide trimmed armour": {
+      "Blue d'hide body (t)": 7376,
+      "Blue d'hide chaps (t)": 7384
+    },
+    "Enchanted robes": {
+      "Enchanted hat": 7400,
+      "Enchanted top": 7399,
+      "Enchanted robe": 7398
+    },
+    "Gilded equipment": {
+      "Gilded full helm": 3486,
+      "Gilded platebody": 3481,
+      "Gilded plateskirt": 3485,
+      "Gilded platelegs": 3483,
+      "Gilded kiteshield": 3488
+    },
+    "Guthix armour": {
+      "Guthix full helm": 2673,
+      "Guthix platebody": 2669,
+      "Guthix plateskirt": 3480,
+      "Guthix platelegs": 2671,
+      "Guthix kiteshield": 2675
+    },
+    "Guthix blessed dragonhide armour": {
+      "Guthix coif": 10382,
+      "Guthix d'hide body": 10378,
+      "Guthix chaps": 10380,
+      "Guthix bracers": 10376,
+      "Guthix d'hide boots": 19927,
+      "Guthix d'hide shield": 23188
+    },
+    "Red d'hide gold-trimmed armour": {
+      "Red d'hide body (g)": 12327,
+      "Red d'hide chaps (g)": 12329
+    },
+    "Red d'hide trimmed armour": {
+      "Red d'hide body (t)": 12331,
+      "Red d'hide chaps (t)": 12333
+    },
+    "Rune gold-trimmed armour": {
+      "Rune full helm (g)": 2619,
+      "Rune platebody (g)": 2615,
+      "Rune plateskirt (g)": 3476,
+      "Rune platelegs (g)": 2617,
+      "Rune kiteshield (g)": 2621
+    },
+    "Rune trimmed armour": {
+      "Rune full helm (t)": 2627,
+      "Rune platebody (t)": 2623,
+      "Rune plateskirt (t)": 3477,
+      "Rune platelegs (t)": 2625,
+      "Rune kiteshield (t)": 2629
+    },
+    "Saradomin armour": {
+      "Saradomin full helm": 2665,
+      "Saradomin platebody": 2661,
+      "Saradomin plateskirt": 3479,
+      "Saradomin platelegs": 2663,
+      "Saradomin kiteshield": 2667
+    },
+    "Saradomin blessed dragonhide armour": {
+      "Saradomin coif": 10390,
+      "Saradomin d'hide body": 10386,
+      "Saradomin chaps": 10388,
+      "Saradomin bracers": 10384,
+      "Saradomin d'hide boots": 19933,
+      "Saradomin d'hide shield": 23191
+    },
+    "Zamorak armour": {
+      "Zamorak full helm": 2657,
+      "Zamorak platebody": 2653,
+      "Zamorak plateskirt": 3478,
+      "Zamorak platelegs": 2655,
+      "Zamorak kiteshield": 2659
+    },
+    "Zamorak blessed dragonhide armour": {
+      "Zamorak coif": 10374,
+      "Zamorak d'hide body": 10370,
+      "Zamorak chaps": 10372,
+      "Zamorak bracers": 10368,
+      "Zamorak d'hide boots": 19936,
+      "Zamorak d'hide shield": 23194
+    }
+  },
+  "POH Treasure Chest (Master)": {
+    "Ankou outfit": {
+      "Ankou mask": 20095,
+      "Ankou top": 20098,
+      "Ankou's leggings": 20104,
+      "Ankou gloves": 20101,
+      "Ankou socks": 20107
+    },
+    "Mummy outfit": {
+      "Mummy's head": 20080,
+      "Mummy's body": 20083,
+      "Mummy's legs": 20089,
+      "Mummy's hands": 20086,
+      "Mummy's feet": 20092
+    },
+    "Robes of darkness": {
+      "Hood of darkness": 20128,
+      "Robe top of darkness": 20131,
+      "Robe bottom of darkness": 20137,
+      "Gloves of darkness": 20134,
+      "Boots of darkness": 20140
+    },
+    "Samurai outfit": {
+      "Samurai kasa": 20035,
+      "Samurai shirt": 20038,
+      "Samurai greaves": 20044,
+      "Samurai gloves": 20041,
+      "Samurai boots": 20047
+    }
+  },
+  "POH Treasure Chest (Medium)": {
+    "Adamant gold-trimmed armour": {
+      "Adamant full helm (g)": 2613,
+      "Adamant platebody (g)": 2607,
+      "Adamant plateskirt (g)": 3475,
+      "Adamant platelegs (g)": 2609,
+      "Adamant kiteshield (g)": 2611
+    },
+    "Adamant trimmed armour": {
+      "Adamant full helm (t)": 2605,
+      "Adamant platebody (t)": 2599,
+      "Adamant plateskirt (t)": 3474,
+      "Adamant platelegs (t)": 2601,
+      "Adamant kiteshield (t)": 2603
+    },
+    "Crier outfit": {
+      "Crier hat": 12319,
+      "Crier coat": 20240,
+      "Crier bell": 20243
+    },
+    "Elegant clothes (black & white)": {
+      "Black elegant shirt": 10400,
+      "White elegant blouse": 10420,
+      "Black elegant legs": 10402,
+      "White elegant skirt": 10422
+    },
+    "Elegant clothes (gold)": {
+      "Gold elegant shirt": 12347,
+      "Gold elegant blouse": 12343,
+      "Gold elegant legs": 12349,
+      "Gold elegant skirt": 12345
+    },
+    "Elegant clothes (pink)": {
+      "Pink elegant shirt": 12315,
+      "Pink elegant blouse": 12339,
+      "Pink elegant legs": 12317,
+      "Pink elegant skirt": 12341
+    },
+    "Elegant clothes (purple)": {
+      "Purple elegant shirt": 10416,
+      "Purple elegant blouse": 10436,
+      "Purple elegant legs": 10418,
+      "Purple elegant skirt": 10438
+    },
+    "Green d'hide (gold)": {
+      "Green d'hide body (g)": 7370,
+      "Green d'hide chaps (g)": 7378
+    },
+    "Green d'hide (trim)": {
+      "Green d'hide body (t)": 7372,
+      "Green d'hide chaps (t)": 7380
+    },
+    "Mithril gold-trimmed armour": {
+      "Mithril full helm (g)": 12283,
+      "Mithril platebody (g)": 12277,
+      "Mithril plateskirt (g)": 12285,
+      "Mithril platelegs (g)": 12279,
+      "Mithril kiteshield (g)": 12281
+    },
+    "Mithril trimmed armour": {
+      "Mithril full helm (t)": 12293,
+      "Mithril platebody (t)": 12287,
+      "Mithril plateskirt (t)": 12295,
+      "Mithril platelegs (t)": 12289,
+      "Mithril kiteshield (t)": 12291
+    }
+  }
+}

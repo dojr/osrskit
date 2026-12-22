@@ -3,6 +3,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState, useRef, useEffect, useMemo } from "react";
 import {
   BookOpen,
+  Puzzle,
   Coins,
   Search,
   ChevronDown,
@@ -186,7 +187,7 @@ function Dashboard() {
         <div className="bar">
           <div className="brand">
             <img src="/vault.svg" alt="" />
-            Item Vault
+            OSRSKit
           </div>
           <div className="search">
             <Search />
@@ -244,10 +245,16 @@ function Dashboard() {
       <main>
         <div className="vault-links">
           <DeathWarnings values={values} />
-          <Link className="switch-view" to="/storage-log">
-            <Sprite id="22711" fallback={BookOpen} />
-            Storage Log
-          </Link>
+          <div className="kit-links">
+            <Link className="switch-view" to="/plugins">
+              <Puzzle size={20} />
+              Plugins
+            </Link>
+            <Link className="switch-view" to="/storage-log">
+              <Sprite id="22711" fallback={BookOpen} />
+              Storage Log
+            </Link>
+          </div>
         </div>
         <nav aria-label="Storage categories">
           {tabs.map((key) => {
