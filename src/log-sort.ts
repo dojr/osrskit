@@ -20,7 +20,12 @@ export type LogSort = keyof typeof labels;
 export const isRanking = (sort: LogSort) =>
   sort === "quantity" || sort === "value" || sort === "updated";
 
-export const itemValue = (item: Item) => (item.price ?? 0) * item.quantity;
+/** Which GP value to show and rank by. */
+export type Valuation = "price" | "alch";
+export const itemValue = (item: Item, by: Valuation) =>
+  (item[by] ?? 0) * item.quantity;
+export const totalValue = (items: Item[], by: Valuation) =>
+  items.reduce((total, item) => total + itemValue(item, by), 0);
 
 /** The sorts that can tell the current view's items apart. The first is the default. */
 export function sortOptions(view: "location" | "house" | "mixed") {
@@ -37,7 +42,7 @@ const byName = (a: Item, b: Item) =>
   alphabetical.compare(a.storage, b.storage);
 
 /** Ties keep a readable order: by name when ranking, otherwise as stored. */
-export function sortItems(items: Item[], sort: LogSort) {
+export function sortItems(items: Item[], sort: LogSort, by: Valuation) {
   switch (sort) {
     case "name":
       return items.toSorted(byName);
@@ -45,7 +50,7 @@ export function sortItems(items: Item[], sort: LogSort) {
       return items.toSorted((a, b) => b.quantity - a.quantity || byName(a, b));
     case "value":
       return items.toSorted(
-        (a, b) => itemValue(b) - itemValue(a) || byName(a, b),
+        (a, b) => itemValue(b, by) - itemValue(a, by) || byName(a, b),
       );
     case "updated":
       // "YYYY-MM-DD HH:MM UTC" sorts as text, and items without a time go last.
@@ -60,14 +65,13 @@ export function sortItems(items: Item[], sort: LogSort) {
 }
 
 /** Sorts costume sets, keeping stored sets, then loose items, then empty sets. */
-export function sortSets(sections: LogSection[], sort: LogSort) {
+export function sortSets(sections: LogSection[], sort: LogSort, by: Valuation) {
   if (sort === "stored") return sections;
   const group = ({ items, slots }: LogSection) =>
     slots ? (items.length ? 0 : 2) : 1;
   const missing = ({ slots = [] }: LogSection) =>
     slots.filter((piece) => "id" in piece).length / slots.length;
-  const value = ({ items }: LogSection) =>
-    items.reduce((total, item) => total + itemValue(item), 0);
+  const value = ({ items }: LogSection) => totalValue(items, by);
   return sections.toSorted(
     (a, b) =>
       group(a) - group(b) ||

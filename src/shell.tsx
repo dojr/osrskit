@@ -235,10 +235,12 @@ export function PaneHeading({
   title,
   stats,
   tools,
+  children,
 }: {
   title: string;
   stats: [string, ReactNode][];
   tools?: ReactNode;
+  children?: ReactNode;
 }) {
   return (
     <div className="pane-heading">
@@ -249,6 +251,7 @@ export function PaneHeading({
           {name}: <b>{value}</b>
         </div>
       ))}
+      {children}
     </div>
   );
 }

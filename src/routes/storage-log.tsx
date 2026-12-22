@@ -2,7 +2,7 @@ import { compareStashes, stashLabel, stashParts } from "../stash";
 import requirements from "../stash-requirements.json";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { memo, useMemo, useState, useRef, useEffect } from "react";
-import { ChevronDown } from "lucide-react";
+import { ArrowLeftRight, ChevronDown } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -40,6 +40,8 @@ import {
   sortItems,
   sortOptions,
   sortSets,
+  totalValue,
+  type Valuation,
 } from "../log-sort";
 import "../storage-log.css";
 
@@ -48,6 +50,7 @@ type LogSearch = {
   location?: string;
   overview?: string;
   sort?: string;
+  value?: "alch";
 };
 export const Route = createFileRoute("/storage-log")({
   validateSearch: (search: Record<string, unknown>): LogSearch => ({
@@ -55,6 +58,7 @@ export const Route = createFileRoute("/storage-log")({
     category: typeof search.category === "string" ? search.category : undefined,
     location: typeof search.location === "string" ? search.location : undefined,
     sort: typeof search.sort === "string" ? search.sort : undefined,
+    value: search.value === "alch" ? "alch" : undefined,
   }),
   head: () => ({ meta: [{ title: "Storage Log | OSRSKit" }] }),
   loader: () => loadSnapshot(),
@@ -116,12 +120,14 @@ function LogEntries({
   house,
   unfilled,
   empty,
+  by,
   now,
 }: {
   sections: LogSection[];
   house: boolean;
   unfilled: boolean;
   empty: boolean;
+  by: Valuation;
   /** Set when locations are mixed, to show the selected item's age. */
   now?: number;
 }) {
@@ -175,8 +181,10 @@ function LogEntries({
           <>
             <span>
               <b>{item.item_name}</b> × {fmt(item.quantity)}
-              {item.price && item.item_id !== "995"
-                ? " · " + fmt(itemValue(item)) + " GP"
+              {item[by] && item.item_id !== "995"
+                ? " · " +
+                  fmt(itemValue(item, by)) +
+                  (by === "alch" ? " GP high alch" : " GP")
                 : ""}
             </span>
             <span>
@@ -240,7 +248,11 @@ function StorageLog() {
     location: rawLocation,
     overview,
     sort: rawSort,
+    value,
   } = Route.useSearch();
+  // Carried between views.
+  const kept = { sort: rawSort, value };
+  const by: Valuation = value ?? "price";
   const navigate = Route.useNavigate();
   const [query, setQuery] = useState("");
   const groups = useMemo(() => {
@@ -296,8 +308,8 @@ function StorageLog() {
     options[0];
   const selectionSearch = (value: string): LogSearch =>
     active
-      ? { category: active, location: value, sort: rawSort }
-      : { overview: value || undefined, sort: rawSort };
+      ? { category: active, location: value, ...kept }
+      : { overview: value || undefined, ...kept };
   const menuLabel = active ? "Storage location" : "Category overview";
   const locationLink = useRef<HTMLAnchorElement>(null);
   useEffect(() => {
@@ -311,11 +323,11 @@ function StorageLog() {
   const sorts = sortOptions(house ? "house" : active ? "location" : "mixed");
   // The choice stays in the URL while browsing views that do not offer it.
   const sort = (sorts.find(({ value }) => value === rawSort) ?? sorts[0]).value;
-  const sorted = sortItems(selected.items, sort);
+  const sorted = sortItems(selected.items, sort, by);
   const sections: LogSection[] = unfilled
     ? [{ name: "", items: [], slots: stashRequirements.get(selected.value) }]
     : house
-      ? sortSets(houseSets(sorted, selected.value, rows), sort)
+      ? sortSets(houseSets(sorted, selected.value, rows), sort, by)
       : !active && !selected.value && !isRanking(sort)
         ? tabs.map((key) => ({
             name: categoryInfo(key)[0],
@@ -374,6 +386,8 @@ function StorageLog() {
     ]);
   }
 
+  const gp = (items: Item[]) => <b>{fmt(totalValue(items, by))} GP</b>;
+
   return (
     <Shell
       title="Storage Log - Magitek"
@@ -391,7 +405,7 @@ function StorageLog() {
             rows={rows}
             open={(search) => {
               setQuery("");
-              navigate({ search: { ...search, sort: rawSort } });
+              navigate({ search: { ...search, ...kept } });
             }}
           />
         </>
@@ -404,7 +418,7 @@ function StorageLog() {
             key={key ?? "all"}
             className={tabClass}
             to="/storage-log"
-            search={{ category: key, sort: rawSort }}
+            search={{ category: key, ...kept }}
             activeOptions={{ exact: true }}
             aria-current={active === key ? "page" : undefined}
             data-active={active === key || undefined}
@@ -491,13 +505,41 @@ function StorageLog() {
               </div>
             )
           }
-        />
+        >
+          <button
+            className="value-toggle"
+            title={
+              by === "alch"
+                ? "Show Grand Exchange value"
+                : "Show high alch value"
+            }
+            onClick={() =>
+              navigate({
+                search: (current) => ({
+                  ...current,
+                  value: by === "alch" ? undefined : "alch",
+                }),
+              })
+            }
+          >
+            {by === "alch" ? "High alch" : "GE value"}: {gp(entries)}
+            {active && locations.length > 1 && (
+              <>
+                {" "}
+                · All {categoryInfo(active)[0]}:{" "}
+                {gp(rows.filter((item) => item.category === active))}
+              </>
+            )}
+            <ArrowLeftRight aria-hidden />
+          </button>
+        </PaneHeading>
         <LogEntries
           key={JSON.stringify([active, selected.value, term, sort])}
           sections={visible}
           house={house}
           unfilled={unfilled}
           empty={empty}
+          by={by}
           now={active ? undefined : now}
         />
       </Panes>

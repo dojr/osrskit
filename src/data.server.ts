@@ -14,8 +14,9 @@ export type Item = {
   noted: string;
   quantity: number;
   updated: string;
-  /** GP each. Untradeable items have none. */
+  /** Guide price and high alch value, in GP each. Untradeable items have neither. */
   price?: number;
+  alch?: number;
 };
 // Some DWMS containers record names only. Keep inferred icons separate from
 // searchable item IDs and skip ambiguous names and noted variants.

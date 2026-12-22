@@ -259,6 +259,22 @@ button {
     display: none;
   }
 }
+.value-toggle {
+  text-align: left;
+}
+.value-toggle b {
+  white-space: nowrap;
+}
+.value-toggle svg {
+  display: inline;
+  width: calc(10 * var(--osrs-px));
+  height: calc(10 * var(--osrs-px));
+  margin-left: calc(4 * var(--osrs-px));
+}
+.value-toggle:is(:hover, :focus-visible) {
+  color: var(--osrs-white);
+  outline: none;
+}
 .pane-heading b {
   color: var(--osrs-yellow);
 }
