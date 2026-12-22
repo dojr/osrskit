@@ -2,6 +2,14 @@ import { compareStashes, stashLabel } from "../stash";
 import requirements from "../stash-requirements.json";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { memo, useMemo, useState, useRef, useEffect } from "react";
+import { ChevronDown } from "lucide-react";
+import { buttonVariants } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { ItemSlot } from "@/components/ui/item-slot";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import type { Item } from "../data.server";
@@ -162,6 +170,42 @@ function LogEntries({
   );
 }
 
+/** The GP total. Each balance in its menu opens the matching location. */
+function Balance({
+  rows,
+  open,
+}: {
+  rows: Item[];
+  open: (search: LogSearch) => void;
+}) {
+  const money = rows.filter(
+    (item) =>
+      item.category === "coins" ||
+      (item.category === "death" && item.item_id === "995"),
+  );
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        className={buttonVariants({ size: "sm" }) + " balance"}
+      >
+        {fmt(money.reduce((total, item) => total + item.quantity, 0))} GP
+        <ChevronDown />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        {money.map(({ category, storage, quantity }, i) => (
+          <DropdownMenuItem
+            key={i}
+            className="balance-row"
+            onClick={() => open({ category, location: storage })}
+          >
+            {storage} <b>{fmt(quantity)}</b>
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
 function StorageLog() {
   const { rows, values, modified } = Route.useLoaderData();
   const { category, location: rawLocation, overview } = Route.useSearch();
@@ -291,6 +335,15 @@ function StorageLog() {
           label="Search storage log"
           value={query}
           onChange={setQuery}
+        />
+      }
+      bar={
+        <Balance
+          rows={rows}
+          open={(search) => {
+            setQuery("");
+            navigate({ search });
+          }}
         />
       }
       alerts={<DeathWarnings values={values} />}

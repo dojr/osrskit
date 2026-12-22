@@ -57,6 +57,7 @@ function Plugins() {
   return (
     <Shell
       title="RuneLite Plugins"
+      closable
       className="plugins-page"
       search={
         snapshot.state === "ready" && (

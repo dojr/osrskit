@@ -47,17 +47,14 @@ button {
 }
 
 /* Item icons are 36 x 32 game pixels. */
-.osrs-item-slot img,
-.osrs-list-item-icon img,
-.osrs-window-menu img {
+.osrs-item-slot img {
   width: calc(36 * var(--osrs-px));
   height: calc(32 * var(--osrs-px));
   max-width: none;
   object-fit: contain;
   image-rendering: pixelated;
 }
-.osrs-item-slot svg,
-.osrs-list-item-icon svg {
+.osrs-item-slot svg {
   width: calc(18 * var(--osrs-px));
   height: calc(18 * var(--osrs-px));
 }
@@ -105,6 +102,14 @@ button {
 }
 .balance {
   margin-left: auto;
+}
+.balance-row {
+  display: flex;
+  justify-content: space-between;
+  gap: calc(16 * var(--osrs-px));
+}
+.balance-row b {
+  color: var(--osrs-yellow);
 }
 
 /* ---------- Death storage warnings ---------- */
@@ -172,10 +177,6 @@ button {
 .page-search .osrs-search-field-end button:hover {
   color: var(--osrs-white);
 }
-/* Keep a pressed tile red while the pointer is still on it. */
-.osrs-button-tile[aria-pressed="true"]:hover {
-  --osrs-frame-image: var(--osrs-frame-square-button-selected);
-}
 .osrs-tab b {
   color: var(--osrs-yellow);
   margin-left: calc(4 * var(--osrs-px));
@@ -196,9 +197,6 @@ button {
 .pane-list .osrs-list-item:focus-visible {
   color: var(--osrs-yellow);
 }
-.pane-list .osrs-list-item b {
-  color: var(--osrs-yellow);
-}
 .pane-picker {
   display: none;
 }
@@ -215,10 +213,6 @@ button {
   min-width: 0;
 }
 .pane-heading {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: calc(6 * var(--osrs-px));
   padding: calc(3 * var(--osrs-px)) calc(6 * var(--osrs-px));
   border-bottom: calc(2 * var(--osrs-px)) solid var(--line);
 }
@@ -238,78 +232,6 @@ button {
   gap: calc(8 * var(--osrs-px));
   padding: calc(16 * var(--osrs-px));
   text-align: center;
-}
-
-/* ---------- Item Vault ---------- */
-.vault-tools {
-  display: flex;
-  align-items: center;
-  gap: calc(4 * var(--osrs-px));
-  padding-top: calc(2 * var(--osrs-px));
-}
-.vault-tools .osrs-select-trigger {
-  width: calc(84 * var(--osrs-px));
-}
-.vault-tools .osrs-button-icon {
-  width: calc(24 * var(--osrs-px));
-  height: calc(24 * var(--osrs-px));
-}
-.vault-title {
-  display: flex;
-  align-items: center;
-  gap: calc(6 * var(--osrs-px));
-  width: 100%;
-  min-height: calc(36 * var(--osrs-px));
-  padding: 0 calc(6 * var(--osrs-px));
-  background: rgb(0 0 0 / 0.14);
-  color: var(--osrs-orange);
-  text-align: left;
-}
-.vault-title b {
-  color: var(--osrs-yellow);
-}
-.vault-title > :last-child:is(svg) {
-  margin-left: auto;
-}
-button.vault-title:is(:hover, :focus-visible) {
-  color: var(--osrs-white);
-  outline: none;
-}
-.vault-grid {
-  display: grid;
-  grid-template-columns: repeat(
-    auto-fill,
-    minmax(calc(74 * var(--osrs-px)), 1fr)
-  );
-  gap: calc(6 * var(--osrs-px)) calc(2 * var(--osrs-px));
-  padding: calc(6 * var(--osrs-px)) calc(4 * var(--osrs-px))
-    calc(10 * var(--osrs-px));
-}
-.vault-grid li {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: calc(2 * var(--osrs-px));
-  line-height: calc(12 * var(--osrs-px));
-  text-align: center;
-  overflow-wrap: anywhere;
-}
-.vault-rows .osrs-list-item:has(> .osrs-list-item-content) {
-  min-height: calc(36 * var(--osrs-px));
-  padding-block: calc(2 * var(--osrs-px));
-}
-.vault-rows b {
-  color: var(--osrs-yellow);
-  margin-left: auto;
-  white-space: nowrap;
-}
-.balance-row {
-  display: flex;
-  justify-content: space-between;
-  gap: calc(16 * var(--osrs-px));
-}
-.balance-row b {
-  color: var(--osrs-yellow);
 }
 
 /* ---------- Narrow windows ---------- */

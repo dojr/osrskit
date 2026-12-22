@@ -14,7 +14,6 @@ import { Shortcut } from "@/components/ui/shortcut";
 import { Window, WindowClose, WindowHeader } from "@/components/ui/window";
 
 const pages = [
-  { to: "/", label: "Item Vault" },
   { to: "/storage-log", label: "Storage Log" },
   { to: "/plugins", label: "Plugins" },
 ] as const;
@@ -26,7 +25,7 @@ export function Shell({
   bar,
   alerts,
   source,
-  closable = true,
+  closable,
   className,
   children,
 }: {
@@ -43,7 +42,7 @@ export function Shell({
   return (
     <div className={className ? "page " + className : "page"}>
       <header className="page-bar">
-        <Link to="/" className="brand osrs-text-bold">
+        <Link to="/storage-log" className="brand osrs-text-bold">
           <img src="/vault.svg" alt="" />
           OSRSKit
         </Link>
@@ -67,7 +66,9 @@ export function Shell({
           <WindowHeader
             start={search}
             end={
-              closable && <WindowClose onClick={() => navigate({ to: "/" })} />
+              closable && (
+                <WindowClose onClick={() => navigate({ to: "/storage-log" })} />
+              )
             }
           >
             {title}
@@ -200,23 +201,18 @@ export function Panes({
 export function PaneHeading({
   title,
   stats,
-  children,
 }: {
   title: string;
   stats: [string, ReactNode][];
-  children?: ReactNode;
 }) {
   return (
     <div className="pane-heading">
-      <div>
-        <h1 className="osrs-text-bold">{title}</h1>
-        {stats.map(([name, value]) => (
-          <div key={name} aria-live="polite">
-            {name}: <b>{value}</b>
-          </div>
-        ))}
-      </div>
-      {children}
+      <h1 className="osrs-text-bold">{title}</h1>
+      {stats.map(([name, value]) => (
+        <div key={name} aria-live="polite">
+          {name}: <b>{value}</b>
+        </div>
+      ))}
     </div>
   );
 }
