@@ -167,10 +167,12 @@ select,
 .search:focus-within {
   border-color: var(--gold);
 }
+.search input:focus-visible {
+  outline: none;
+}
 input {
   width: 100%;
   min-width: 0;
-  outline: none;
   cursor: text;
   color: white;
 }
@@ -780,4 +782,9 @@ strong.large {
 }
 .switch-view:hover {
   filter: brightness(1.2);
+}
+.kit-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
 }

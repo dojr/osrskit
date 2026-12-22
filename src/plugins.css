@@ -1,0 +1,85 @@
+.plugins-page {
+  max-width: 850px;
+  padding-block: 4vh;
+}
+.plugins-page h1,
+.plugin-tools,
+.plugins-page li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+}
+.plugins-page h1 {
+  color: var(--gold);
+  font-size: 29px;
+  background: var(--grain), #342d24;
+  box-shadow: var(--raised);
+}
+.plugin-tools,
+.plugins-page li {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.plugins-page .list {
+  display: block;
+}
+.plugins-page .list li {
+  justify-content: space-between;
+  min-height: 42px;
+  padding: 8px 14px;
+}
+.plugin-tools .search {
+  order: 0;
+  min-width: min(210px, 100%);
+  max-width: none;
+}
+.plugin-tools button[aria-pressed="true"] {
+  background: var(--selected);
+  box-shadow: var(--highlight);
+}
+.plugins-page li:nth-child(odd) {
+  background: #211b1555;
+}
+.plugins-page li span,
+.plugins-page p {
+  color: var(--muted);
+}
+.plugins-page li .enabled {
+  color: #80ed55;
+}
+.plugin-wait,
+.plugins-page p {
+  text-align: center;
+}
+.plugin-wait {
+  padding: 36px 12px;
+}
+.plugin-wait h2 {
+  display: block;
+  background: none;
+  border: none;
+  box-shadow: none;
+  font-size: 26px;
+  margin-top: 8px;
+}
+.plugin-wait code {
+  display: inline-block;
+  background: #221e18;
+  box-shadow: var(--sunken);
+  font-size: 14px;
+  padding: 12px;
+  color: var(--cream);
+}
+@media (max-width: 600px) {
+  .plugin-tools {
+    padding: 10px 4px;
+  }
+  .plugin-tools button {
+    padding: 7px;
+    font-size: 16px;
+  }
+  .plugins-page h1 {
+    font-size: 23px;
+  }
+}

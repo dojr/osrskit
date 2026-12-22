@@ -1,3 +1,5 @@
+import { stashLabel } from "./stash";
+import { dwmsIcons } from "./dwms-icons";
 import { deathValues } from "./prices.server";
 import { readFile, stat } from "node:fs/promises";
 import { parse } from "csv-parse/sync";
@@ -14,9 +16,12 @@ export type Item = {
 // Some DWMS containers record names only. Keep inferred icons separate from
 // searchable item IDs and skip ambiguous names and noted variants.
 async function fillIcons(rows: Item[]) {
-  const missing = new Set(
-    rows.filter((r) => !r.item_id).map((r) => r.item_name.toLowerCase()),
-  );
+  const missing = new Set<string>();
+  for (const row of rows) {
+    if (row.item_id) continue;
+    row.iconId = dwmsIcons.get(row.item_name);
+    if (!row.iconId) missing.add(row.item_name.toLowerCase());
+  }
   if (!missing.size) return;
   const cache = await readFile(".cache/runelite-items.json", "utf8");
   const {
@@ -32,7 +37,7 @@ async function fillIcons(rows: Item[]) {
   }
   for (const row of rows) {
     const icon = icons.get(row.item_name.toLowerCase());
-    if (!row.item_id && icon) row.iconId = icon;
+    if (!row.item_id && !row.iconId && icon) row.iconId = icon;
   }
 }
 
@@ -55,6 +60,9 @@ export async function snapshot() {
     )
   )
     throw Error("Invalid snapshot");
+  for (const row of rows) {
+    if (row.category === "stash") row.storage = stashLabel(row.storage);
+  }
   // The optional sync cache may be absent or mid-refresh.
   await fillIcons(rows).catch(() => {});
   return {
