@@ -26,7 +26,6 @@ export function Shell({
   title,
   search,
   bar,
-  alerts,
   source,
   closable,
   className,
@@ -34,8 +33,8 @@ export function Shell({
 }: {
   title: string;
   search?: ReactNode;
+  /** Shown at the right end of the site bar. */
   bar?: ReactNode;
-  alerts?: ReactNode;
   source?: ReactNode;
   closable?: boolean;
   className?: string;
@@ -61,9 +60,8 @@ export function Shell({
             </Link>
           ))}
         </nav>
-        {bar}
+        {bar && <div className="bar-end">{bar}</div>}
       </header>
-      {alerts}
       <main>
         <Window className="page-window">
           <WindowHeader

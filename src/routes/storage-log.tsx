@@ -385,15 +385,17 @@ function StorageLog() {
         />
       }
       bar={
-        <Balance
-          rows={rows}
-          open={(search) => {
-            setQuery("");
-            navigate({ search: { ...search, sort: rawSort } });
-          }}
-        />
+        <>
+          <DeathWarnings values={values} />
+          <Balance
+            rows={rows}
+            open={(search) => {
+              setQuery("");
+              navigate({ search: { ...search, sort: rawSort } });
+            }}
+          />
+        </>
       }
-      alerts={<DeathWarnings values={values} />}
       source={"DWMS snapshot · " + modified}
     >
       <nav className="osrs-tabs-list tab-row" aria-label="Storage categories">

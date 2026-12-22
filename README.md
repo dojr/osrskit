@@ -57,7 +57,7 @@ The site opens on the [Storage Log](http://localhost:5174/storage-log). On **All
 
 The GP total in the top right opens a list of balances. Select one to open its location.
 
-Each active death storage location has a separate warning. A + after the amount means some items had no price. Hover over a warning for its full GP estimate and excluded items. Estimates use coins at face value and RuneLite guide prices by item ID or unique matching name, including noted items. The server fetches the public price list without sending account data and caches it for an hour. If prices are unavailable, only coins can be valued.
+Each active death storage location has a separate warning. A + after the amount means some items had no price. It sits beside the GP total. Hover over a warning for the risk, its full GP estimate and excluded items. Estimates use coins at face value and RuneLite guide prices by item ID or unique matching name, including noted items. The server fetches the public price list without sending account data and caches it for an hour. If prices are unavailable, only coins can be valued.
 
 Each location shows when DWMS last updated it, or **Not recorded** when the CSV has no time for it. On **All**, the age appears with the item you select. The footer shows when the snapshot file itself last changed.
 

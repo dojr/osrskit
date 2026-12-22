@@ -10,6 +10,7 @@ import {
   Trophy,
   Box,
   Package,
+  TriangleAlert,
   type LucideIcon,
 } from "lucide-react";
 import { snapshot, type Item } from "./data.server";
@@ -131,9 +132,11 @@ export function DeathWarnings({
               .filter(Boolean)
               .join("\n")}
           >
+            <TriangleAlert aria-hidden />
             {label}
             <b>{estimate}</b>
-            <span>{risk}</span>
+            {/* In the hover text on wider screens, where the bar is tight. */}
+            <span className="min-[761px]:sr-only">{risk}</span>
           </div>
         );
       })}
