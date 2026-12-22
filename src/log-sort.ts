@@ -22,12 +22,12 @@ export const isRanking = (sort: LogSort) =>
 
 export const itemValue = (item: Item) => (item.price ?? 0) * item.quantity;
 
-/** The sorts that can tell the current view's items apart. Stored order comes first. */
+/** The sorts that can tell the current view's items apart. The first is the default. */
 export function sortOptions(view: "location" | "house" | "mixed") {
   const sorts: LogSort[] = {
-    location: ["stored", "name", "quantity", "value"] as const,
-    house: ["stored", "name", "complete", "value"] as const,
-    mixed: ["stored", "name", "quantity", "value", "updated"] as const,
+    location: ["name", "quantity", "value", "stored"] as const,
+    house: ["name", "complete", "value", "stored"] as const,
+    mixed: ["name", "quantity", "value", "updated", "stored"] as const,
   }[view].slice();
   return sorts.map((value) => ({ value, label: labels[value] }));
 }

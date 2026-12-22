@@ -481,7 +481,7 @@ function StorageLog() {
                     navigate({
                       search: (current) => ({
                         ...current,
-                        sort: value === "stored" ? undefined : value,
+                        sort: value === sorts[0].value ? undefined : value,
                       }),
                     })
                   }
