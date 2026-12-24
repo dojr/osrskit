@@ -1,4 +1,5 @@
-// Display icons for counters and stacks without an item ID.
+// Display icons for counters and stacks without an item ID. Tradeable items are
+// matched by name in prices.server.ts, so they only need listing as a fallback.
 // Representative minigame icons based on Thource's mappings.
 // https://github.com/Thource/dude-wheres-my-stuff/tree/main/src/main/java/dev/thource/runelite/dudewheresmystuff/minigames
 export const storageIcons = new Map<string, string>([
@@ -16,6 +17,7 @@ export const storageIcons = new Map<string, string>([
   ["Red spice doses", "7483"],
   ["Yellow spice doses", "7495"],
 
+  ["Aga paste", "30007"],
   ["Aga resin", "30007"],
   ["Alchemist pizzazz points", "617"],
   ["Attacker points", "10556"],
@@ -29,14 +31,28 @@ export const storageIcons = new Map<string, string>([
   ["Graveyard pizzazz points", "6883"],
   ["Healer points", "10559"],
   ["LMS points", "964"],
+  ["Lye paste", "30009"],
   ["Lye resin", "30009"],
+  ["Mox paste", "30005"],
   ["Mox resin", "30005"],
   ["NMZ reward points", "11154"],
   ["Pest Control points", "11673"],
+  ["Pieces of eight", "8951"],
   ["Queen kills", "12703"],
+  ["Reward permits", "25574"],
   ["Slayer reward points", "964"],
   ["Telekinetic pizzazz points", "563"],
   ["Tithe Farm points", "13353"],
+  ["Volcanic Mine points", "21622"],
+  ["Wintertodt reward pulls", "20714"],
+
+  // Charged weapons Eyatlalli can hold, which are untradeable.
+  ["Accursed sceptre", "27665"],
+  ["Craw's bow", "22550"],
+  ["Thammaron's sceptre", "22555"],
+  ["Ursine chainmace", "27660"],
+  ["Viggora's chainmace", "22545"],
+  ["Webweaver bow", "27655"],
 
   ["Bottomless compost bucket", "22994"],
   ["Buckets of sand", "1783"],

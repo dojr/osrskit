@@ -32,6 +32,14 @@
 .log-missing:is(:hover, :focus-visible) .osrs-item-slot > * {
   opacity: 0.6;
 }
+/* Stored, but it cannot be taken out. */
+.log-locked .osrs-item-slot > * {
+  filter: grayscale(1);
+  opacity: 0.5;
+}
+.log-locked:is(:hover, :focus-visible) .osrs-item-slot > * {
+  opacity: 0.75;
+}
 .log-set {
   display: grid;
   grid-template-columns: calc(130 * var(--osrs-px)) 1fr;
@@ -93,6 +101,20 @@
   column-gap: calc(10 * var(--osrs-px));
   font-family: var(--osrs-font-small);
 }
+/* Long details grow over the grid, so inspecting items does not resize it. */
+.log-detail-slot {
+  position: relative;
+  flex: none;
+  height: calc(23 * var(--osrs-px));
+}
+.log-detail-slot .log-detail {
+  position: absolute;
+  inset: auto 0 0;
+  /* Over the scrollbar's lower arrow. */
+  z-index: 2;
+  background: var(--osrs-texture-stone) var(--osrs-stone);
+  background-size: calc(88 * var(--osrs-px)) calc(60 * var(--osrs-px));
+}
 .log-detail {
   display: flex;
   flex-wrap: wrap;
@@ -117,6 +139,9 @@
     padding-bottom: 0;
   }
   /* Two lines, so inspecting items does not resize the grid. */
+  .log-detail-slot {
+    height: calc(38 * var(--osrs-px));
+  }
   .log-detail {
     align-content: center;
     min-height: calc(38 * var(--osrs-px));

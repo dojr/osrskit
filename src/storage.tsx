@@ -16,7 +16,8 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { ItemSlot } from "@/components/ui/item-slot";
-import { itemData } from "./favourites";
+import { itemData, itemKey } from "./favourites";
+import { deathsCoffer } from "./log-sort";
 import type { MissingPiece } from "./house-sets";
 import { snapshot, type Item } from "./data.server";
 
@@ -84,6 +85,37 @@ export function groupItems(rows: Item[]) {
   }
   return [...groups.values()];
 }
+
+/**
+ * Combines stacks of the same item, listing where each part is as the location.
+ * Death's Coffer stays separate, as its coins cannot be withdrawn.
+ */
+export function combineItems(rows: Item[]) {
+  const stacks = new Map<string, Item[]>();
+  for (const item of rows) {
+    const key =
+      (item.storage === deathsCoffer ? "coffer/" : "item/") + itemKey(item);
+    stacks.set(key, [...(stacks.get(key) ?? []), item]);
+  }
+  return [...stacks.values()].map((stack): Item => {
+    if (stack.length === 1) return stack[0];
+    const parts = stack.toSorted((a, b) => b.quantity - a.quantity);
+    return {
+      ...parts[0],
+      quantity: parts.reduce((total, { quantity }) => total + quantity, 0),
+      storage: parts
+        .map(({ storage, quantity }) => storage + " (" + fmt(quantity) + ")")
+        .join(", "),
+      // Ranked by its latest change. "YYYY-MM-DD HH:MM UTC" sorts as text.
+      updated:
+        parts
+          .map(({ updated }) => updated)
+          .sort()
+          .at(-1) ?? "",
+      parts,
+    };
+  });
+}
 export function Sprite({
   id,
   fallback: Fallback = Package,
@@ -116,13 +148,21 @@ export const ItemGrid = memo(function ItemGrid({
         const missing = "id" in item;
         const id = missing ? item.id : item.item_id || item.iconId;
         const n = missing ? 1 : item.quantity;
+        const locked = !missing && item.storage === deathsCoffer;
         const label = missing
           ? item.name + " · Missing"
-          : item.item_name + " × " + fmt(n) + " · " + item.storage;
+          : item.item_name +
+            " × " +
+            fmt(n) +
+            " · " +
+            item.storage +
+            (locked ? " (not withdrawable)" : "");
         return (
           <button
             key={i}
-            className={missing ? "log-missing" : undefined}
+            className={
+              missing ? "log-missing" : locked ? "log-locked" : undefined
+            }
             aria-label={label}
             title={label}
             {...itemData(item)}
