@@ -114,7 +114,7 @@ export function houseSets(
   const result: LogSection[] = [];
   const empty: LogSection[] = [];
   const names = new Set([...groups.keys(), ...(locations.get(location) ?? [])]);
-  // DWMS can put a cape on a hanger or file a set under Uncategorised.
+  // A cape may be on a hanger and sets may be under Uncategorised.
   const elsewhere = new Set(
     rows
       .filter((row) => row.category === "poh" && row.storage !== location)

@@ -1,4 +1,7 @@
-import { readFile } from "node:fs/promises";
+import { open } from "node:fs/promises";
+import { homedir } from "node:os";
+import { join } from "node:path";
+import { storageIcons } from "./storage-icons";
 import { stashLabel } from "./stash";
 import type { Item, StorageInfo } from "./data.server";
 
@@ -32,7 +35,6 @@ type Export = {
     /** False until the plugin has seen inside the container. */
     observed: boolean;
     updatedAt?: string;
-    /** Set while the record is one the plugin copied from DWMS. */
     imported?: boolean;
     items: {
       id: number;
@@ -46,11 +48,28 @@ type Export = {
   }[];
 };
 
-/** Reads the export into the same rows as the DWMS snapshot. */
-export async function readOsrskit(file: string) {
-  const { version, character, containers }: Export = JSON.parse(
-    await readFile(file, "utf8"),
+/** Read the contents and timestamp from the same export, even during a save. */
+export async function readOsrskit() {
+  const file = await open(
+    join(homedir(), ".runelite", "plugin-data", "osrskit", "storage.json"),
+    "r",
   );
+  try {
+    const { mtime } = await file.stat();
+    return {
+      ...parseStorage(JSON.parse(await file.readFile("utf8"))),
+      modified: formatTimestamp(mtime.toISOString()),
+    };
+  } finally {
+    await file.close();
+  }
+}
+
+function formatTimestamp(iso: string) {
+  return iso.slice(0, 16).replace("T", " ") + " UTC";
+}
+
+function parseStorage({ version, character, containers }: Export) {
   if (version !== 1 || !Array.isArray(containers))
     throw Error("Unsupported storage.json");
   const rows: Item[] = [];
@@ -71,10 +90,7 @@ export async function readOsrskit(file: string) {
       numbered && name !== numbered
         ? numbered + " · " + name
         : stashLabel(name);
-    // The same format as DWMS, "YYYY-MM-DD HH:MM UTC".
-    const updated = updatedAt
-      ? updatedAt.slice(0, 16).replace("T", " ") + " UTC"
-      : "";
+    const updated = updatedAt ? formatTimestamp(updatedAt) : "";
     const info = { category, name: storage, observed, updated, imported };
     storages.push(info);
     if (boat) boats.push({ ...boat, storage: info });
@@ -85,6 +101,7 @@ export async function readOsrskit(file: string) {
         // Points and other counters have no item, which is exported as 0.
         item_id: item.id > 0 ? String(item.id) : "",
         item_name: item.name,
+        iconId: item.id > 0 ? undefined : storageIcons.get(item.name),
         noted: item.noted ? "True" : "False",
         quantity: item.quantity,
         tab: item.tab,

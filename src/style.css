@@ -290,8 +290,7 @@ button {
 .value-toggle b {
   white-space: nowrap;
 }
-.value-toggle svg,
-.source-switch svg {
+.value-toggle svg {
   display: inline;
   width: calc(10 * var(--osrs-px));
   height: calc(10 * var(--osrs-px));
@@ -301,8 +300,7 @@ button {
   filter: drop-shadow(var(--osrs-px) var(--osrs-px) 0 #000);
 }
 .value-toggle:is(:hover, :focus-visible),
-.value-toggle:is(:hover, :focus-visible) svg,
-.source-switch:is(:hover, :focus-visible) svg {
+.value-toggle:is(:hover, :focus-visible) svg {
   color: var(--osrs-white);
   outline: none;
 }

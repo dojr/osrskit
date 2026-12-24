@@ -18,7 +18,6 @@ const pages = [
   { to: "/storage-log", label: "Storage Log" },
   { to: "/ships", label: "Ships" },
   { to: "/loot", label: "Loot" },
-  { to: "/plugins", label: "Plugins" },
 ] as const;
 
 /** The site bar and the riveted game window every page is drawn in. */
