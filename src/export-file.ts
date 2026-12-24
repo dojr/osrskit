@@ -1,9 +1,6 @@
-import { open } from "node:fs/promises";
-import { homedir } from "node:os";
-import { join } from "node:path";
 import { storageIcons } from "./storage-icons";
 import { stashLabel } from "./stash";
-import type { Item, StorageInfo } from "./data.server";
+import type { Item, StorageInfo } from "./data";
 
 /** A boat's fittings, by name. Parts it does not have are left out. */
 export type Boat = {
@@ -48,28 +45,13 @@ type Export = {
   }[];
 };
 
-/** Read the contents and timestamp from the same export, even during a save. */
-export async function readOsrskit() {
-  const file = await open(
-    join(homedir(), ".runelite", "plugin-data", "osrskit", "storage.json"),
-    "r",
-  );
-  try {
-    const { mtime } = await file.stat();
-    return {
-      ...parseStorage(JSON.parse(await file.readFile("utf8"))),
-      modified: formatTimestamp(mtime.toISOString()),
-    };
-  } finally {
-    await file.close();
-  }
-}
-
-function formatTimestamp(iso: string) {
+export function formatTimestamp(iso: string) {
   return iso.slice(0, 16).replace("T", " ") + " UTC";
 }
 
-function parseStorage({ version, character, containers }: Export) {
+/** Reads the plugin's storage.json. Throws if the text is anything else. */
+export function parseExport(text: string) {
+  const { version, character, containers }: Export = JSON.parse(text);
   if (version !== 1 || !Array.isArray(containers))
     throw Error("Unsupported storage.json");
   const rows: Item[] = [];
@@ -109,5 +91,19 @@ function parseStorage({ version, character, containers }: Export) {
         updated,
       });
   }
-  return { character, rows, storages, boats };
+  if (
+    rows.some(
+      ({ category, storage, item_name, quantity }) =>
+        ![category, storage, item_name].every(
+          (text) => typeof text === "string" && text,
+        ) || !Number.isSafeInteger(quantity),
+    )
+  )
+    throw Error("Invalid storage.json");
+  return {
+    character,
+    rows,
+    storages,
+    boats,
+  };
 }

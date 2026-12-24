@@ -1,0 +1,86 @@
+import { useNavigate } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import { dropFile, rejectFolder, startLinkedFile } from "./linked-file";
+import { findLoot } from "./loot-files";
+import { addLoot } from "./loot-state";
+
+const hasFiles = (event: DragEvent) =>
+  event.dataTransfer?.types.includes("Files");
+const mayBeLoot = (entry: FileSystemEntry) =>
+  entry.isDirectory || /\.(log|properties)$/.test(entry.name);
+
+/**
+ * Opens an export and adds loot, whichever were dropped. Returns the page that
+ * shows them. Files that are neither are explained on the page they are for.
+ */
+async function openDrop(transfer: DataTransfer, page: string) {
+  const onLoot = page === "/loot";
+  // Everything is asked for before anything is awaited, as the list is only
+  // there during the event.
+  const dropped = [...transfer.items].flatMap((item) => {
+    const entry = item.webkitGetAsEntry();
+    return entry ? { item, entry } : [];
+  });
+  const exported =
+    dropped.find(({ entry }) => entry.isFile && /\.json$/i.test(entry.name)) ??
+    (onLoot ? undefined : dropped.find(({ entry }) => !mayBeLoot(entry)));
+  if (exported) void dropFile(exported.item);
+  const others = dropped.filter((drop) => drop !== exported);
+  const looking = findLoot(others.map(({ entry }) => entry));
+  if (onLoot && (others.length || !exported)) {
+    void addLoot(looking);
+    return page;
+  }
+  const loot = await looking.catch(() => []);
+  if (loot.length) {
+    void addLoot(loot);
+    return "/loot";
+  }
+  if (!exported) rejectFolder();
+  return page === "/ships" ? page : "/storage-log";
+}
+
+/** Lets an export or loot be dropped anywhere, on every page. */
+export function FileDrop() {
+  const [over, setOver] = useState(false);
+  const navigate = useNavigate();
+  useEffect(() => {
+    void startLinkedFile();
+    const events = new AbortController();
+    const listen = (
+      type: "dragover" | "dragleave" | "drop",
+      listener: (event: DragEvent) => void,
+    ) => addEventListener(type, listener, { signal: events.signal });
+    listen("dragover", (event) => {
+      if (!hasFiles(event)) return;
+      event.preventDefault();
+      event.dataTransfer!.dropEffect = "copy";
+      setOver(true);
+    });
+    listen("dragleave", (event) => {
+      // Only when leaving the window, not when moving between elements.
+      if (!event.relatedTarget) setOver(false);
+    });
+    listen("drop", async (event) => {
+      setOver(false);
+      if (!hasFiles(event)) return;
+      event.preventDefault();
+      const page = location.pathname;
+      const to = await openDrop(event.dataTransfer!, page);
+      // Unless another page was opened while looking through a folder.
+      if (to !== page && page === location.pathname) void navigate({ to });
+    });
+    return () => events.abort();
+  }, [navigate]);
+  return (
+    over && (
+      <div className="file-drop">
+        <div className="alert pile">
+          {location.pathname === "/loot"
+            ? "Drop to add your loot"
+            : "Drop storage.json or your loot"}
+        </div>
+      </div>
+    )
+  );
+}

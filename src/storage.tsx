@@ -1,4 +1,3 @@
-import { createServerFn } from "@tanstack/react-start";
 import { memo, useState } from "react";
 import {
   Backpack,
@@ -19,20 +18,7 @@ import { ItemSlot } from "@/components/ui/item-slot";
 import { itemData, itemKey } from "./favourites";
 import { deathsCoffer } from "./log-sort";
 import type { MissingPiece } from "./house-sets";
-import { snapshot, type Item } from "./data.server";
-
-export const loadSnapshot = createServerFn({ method: "GET" }).handler(() =>
-  snapshot(),
-);
-
-export function StorageError() {
-  return (
-    <div className="empty" role="alert">
-      Could not read ~/.runelite/plugin-data/osrskit/storage.json. Enable
-      OSRSKit in RuneLite, log in, then reload this page.
-    </div>
-  );
-}
+import type { Item, Snapshot } from "./data";
 
 type Category = [string, LucideIcon];
 const categories: Record<string, Category> = {
@@ -55,20 +41,6 @@ const compact = new Intl.NumberFormat("en-US", {
   maximumFractionDigits: 1,
 });
 export const fmt = (n: number) => n.toLocaleString("en-US");
-
-const relative = new Intl.RelativeTimeFormat("en");
-/** Time since a "YYYY-MM-DD HH:MM UTC" stamp, or "" if it is not one. */
-export function age(updated: string, now: number) {
-  const time = Date.parse(updated.replace(" UTC", "Z").replace(" ", "T"));
-  if (Number.isNaN(time)) return "";
-  const hours = Math.floor((now - time) / 3_600_000);
-  if (hours < 1) return "less than an hour ago";
-  if (hours < 48) return relative.format(-hours, "hour");
-  const days = Math.floor(hours / 24);
-  return days < 60
-    ? relative.format(-days, "day")
-    : relative.format(-Math.floor(days / 30.44), "month");
-}
 
 type Storage = { category: string; name: string; items: Item[] };
 export function groupItems(rows: Item[]) {
@@ -116,6 +88,26 @@ export function combineItems(rows: Item[]) {
     };
   });
 }
+
+/**
+ * The inspected item as it is now, since the export may have changed since it
+ * was picked. Nothing if it is no longer listed.
+ */
+export function currentItem(
+  picked: Item | MissingPiece | undefined,
+  listed: (Item | MissingPiece)[],
+) {
+  if (!picked || listed.includes(picked)) return picked;
+  return listed.find((item) => {
+    if (itemKey(item) !== itemKey(picked)) return false;
+    if ("id" in item || "id" in picked) return "id" in item && "id" in picked;
+    // Combined stacks name every location, with quantities that change.
+    return item.parts
+      ? picked.parts !== undefined
+      : item.storage === picked.storage;
+  });
+}
+
 export function Sprite({
   id,
   fallback: Fallback = Package,
@@ -233,11 +225,7 @@ export const PotionList = memo(function PotionList({
   );
 });
 
-export function DeathWarnings({
-  values,
-}: {
-  values: Awaited<ReturnType<typeof snapshot>>["values"];
-}) {
+export function DeathWarnings({ values }: { values: Snapshot["values"] }) {
   const locations = Object.entries(values);
   if (!locations.length) return null;
   return (

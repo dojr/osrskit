@@ -1,5 +1,4 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { createServerFn } from "@tanstack/react-start";
 import { ArrowLeftRight, ChevronDown } from "lucide-react";
 import {
   memo,
@@ -19,7 +18,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import type { Item } from "../data.server";
+import type { Item } from "../data";
 import { ItemMenu } from "../favourites";
 import type { MissingPiece } from "../house-sets";
 import {
@@ -30,7 +29,7 @@ import {
   type Valuation,
 } from "../log-sort";
 import { decodeKill, logTime } from "../loot-data";
-import { chosenFiles, droppedFiles, type LootFile } from "../loot-files";
+import { chosenFiles } from "../loot-files";
 import {
   killBars,
   lootEntry,
@@ -43,15 +42,15 @@ import {
   type LootTab,
 } from "../loot-sources";
 import {
-  clearLoot,
-  importLoot,
-  loadKills,
-  loadLoot,
-  nameCharacter,
-  type ImportResult,
-  type Loot,
-} from "../loot-store";
-import { itemInfo, type ItemInfo } from "../prices.server";
+  addLoot,
+  dismissStatus,
+  forgetLoot,
+  openLoot,
+  saveName,
+  useLoot,
+} from "../loot-state";
+import { loadKills, type Loot } from "../loot-store";
+import { loadItems, type ItemList } from "../prices";
 import {
   OptionSelect,
   PageSearch,
@@ -63,10 +62,6 @@ import {
 import { fmt, ItemGrid } from "../storage";
 import "../storage-log.css";
 import "../loot.css";
-
-const loadItemInfo = createServerFn({ method: "GET" }).handler(() =>
-  itemInfo(),
-);
 
 type LootSearch = {
   character?: string;
@@ -120,31 +115,8 @@ function characterLabel(key: string, names: Loot["characters"]) {
   return name + (mode ? " (" + mode + ")" : "");
 }
 
-const plural = (n: number, one: string) =>
-  fmt(n) + " " + one + (n === 1 ? "" : "s");
-function resultText(result: ImportResult) {
-  const { kills, logs, tracked, skipped, unknown } = result;
-  const added = [
-    logs &&
-      plural(kills, "new kill") + " from " + plural(logs, "Loot Logger file"),
-    tracked && "Loot Tracker totals for " + plural(tracked, "source"),
-  ].filter(Boolean);
-  const parts = [
-    added.length ? "Added " + added.join(" and ") + "." : "No loot found.",
-  ];
-  if (unknown)
-    parts.push(
-      "Skipped " +
-        plural(unknown, "file") +
-        " outside a character's folder. Drop the whole loots folder instead.",
-    );
-  if (skipped)
-    parts.push("Skipped " + plural(skipped, "unreadable line") + ".");
-  return parts.join(" ");
-}
-
 /** Buttons for picking files, for when they cannot be dragged. */
-function useFilePickers(add: (files: LootFile[]) => void) {
+function useFilePickers() {
   const folder = useRef<HTMLInputElement>(null);
   const profile = useRef<HTMLInputElement>(null);
   const input = (ref: typeof folder, label: string, props: object) => (
@@ -155,7 +127,7 @@ function useFilePickers(add: (files: LootFile[]) => void) {
       aria-label={label}
       onChange={(event) => {
         const { files } = event.target;
-        if (files?.length) add(chosenFiles(files));
+        if (files?.length) void addLoot(chosenFiles(files));
         // So the same files can be picked again.
         event.target.value = "";
       }}
@@ -176,39 +148,40 @@ function useFilePickers(add: (files: LootFile[]) => void) {
 
 function Welcome({ children }: { children: ReactNode }) {
   return (
-    <ScrollArea className="loot-welcome">
-      <div>
-        <h1 className="osrs-text-bold">Drop your loot here</h1>
-        <p>
-          Drag in your RuneLite loot to browse it by boss, monster and item. Use
-          either source, or both for the fullest record.
-        </p>
-        <dl>
-          <dt>Loot Logger</dt>
-          <dd>
-            Every kill with its date and drops.
-            <code>.runelite/loots</code>
-          </dd>
-          <dt>Loot Tracker</dt>
-          <dd>
-            Totals for each monster, and your character names.
-            <code>.runelite/profiles2/$rsprofile--1.properties</code>
-          </dd>
-        </dl>
-        <p>
-          You can also drop the whole <b>.runelite</b> folder. Only those two
-          are read.
-        </p>
-        {children}
-        <p className="loot-hint">
-          On a Mac, press ⌘⇧G in Finder and enter <b>~/.runelite</b>. On
-          Windows, enter <b>%userprofile%\.runelite</b> in File Explorer.
-        </p>
-        <p className="loot-hint">
-          Your loot stays in this browser. Nothing is uploaded.
-        </p>
-      </div>
-    </ScrollArea>
+    <div className="loot-welcome">
+      <h1 className="osrs-text-bold">Drop your loot here</h1>
+      <p>
+        Drag in your RuneLite loot to browse it by boss, monster and item. Use
+        either source, or both for the fullest record.
+      </p>
+      <dl>
+        <dt>Loot Logger</dt>
+        <dd>
+          Every kill with its date and drops.
+          <code>.runelite/loots</code>
+        </dd>
+        <dt>Loot Tracker</dt>
+        <dd>
+          Totals for each monster, and your character names.
+          <code>.runelite/profiles2/$rsprofile--1.properties</code>
+        </dd>
+      </dl>
+      <p>
+        You can also drop the whole <b>.runelite</b> folder. Only those two are
+        read.
+      </p>
+      {children}
+      <p className="loot-hint">
+        On a Mac, press ⌘⇧G in Finder and enter <b>~/.runelite</b>. On Windows,
+        enter <b>%userprofile%\.runelite</b> in File Explorer.
+      </p>
+      <p className="loot-hint">
+        Your loot stays in this browser and isn't uploaded.
+      </p>
+      <Link to="/faq" className="loot-help">
+        Need help? Read the FAQ
+      </Link>
+    </div>
   );
 }
 
@@ -476,91 +449,29 @@ function LootView({
   );
 }
 
-type Status = { text: string; busy?: boolean };
+/** Names and prices, asked for again each minute until all are available. */
+function useItemList() {
+  const [list, setList] = useState<ItemList>();
+  const complete = list?.complete ?? false;
+  useEffect(() => {
+    if (complete) return;
+    const load = () => void loadItems().then(setList);
+    load();
+    const timer = setInterval(load, 60_000);
+    return () => clearInterval(timer);
+  }, [complete]);
+  return list;
+}
 
 function LootPage() {
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
-  const [loot, setLoot] = useState<Loot>();
-  const [info, setInfo] = useState<Record<string, ItemInfo>>();
-  const [status, setStatus] = useState<Status>();
-  const [dragging, setDragging] = useState(false);
+  const { loot, status } = useLoot();
+  const list = useItemList();
   const [query, setQuery] = useState("");
-  const busy = useRef(false);
+  useEffect(() => void openLoot(), []);
 
-  const failed = (error: unknown) => {
-    console.error(error);
-    setStatus({ text: "This browser could not open or save your loot." });
-  };
-  useEffect(() => {
-    loadLoot().then(setLoot, (error) => {
-      failed(error);
-      setLoot({ sources: [], characters: {}, items: {} });
-    });
-    loadItemInfo()
-      .then((items) => setInfo(JSON.parse(items)))
-      // Names from the logs still show, without values.
-      .catch(() => setInfo({}));
-  }, []);
-
-  /** Runs one import at a time. `find` starts reading a drop straight away. */
-  const add = useCallback(async (find: Promise<LootFile[]> | LootFile[]) => {
-    if (busy.current) return;
-    busy.current = true;
-    setStatus({ text: "Looking for loot…", busy: true });
-    try {
-      const files = await find;
-      const result = await importLoot(files, (read) => {
-        // Often enough to follow, without drawing for every small file.
-        if (read % 25 === 0)
-          setStatus({
-            text: "Reading file " + fmt(read + 1) + " of " + fmt(files.length),
-            busy: true,
-          });
-      });
-      setLoot(await loadLoot());
-      setStatus({ text: resultText(result) });
-    } catch (error) {
-      failed(error);
-    } finally {
-      busy.current = false;
-    }
-  }, []);
-
-  useEffect(() => {
-    const hasFiles = (event: DragEvent) =>
-      event.dataTransfer?.types.includes("Files") ?? false;
-    // Entering a child fires before leaving its parent, so count both.
-    let depth = 0;
-    const enter = (event: DragEvent) => {
-      if (hasFiles(event)) setDragging(++depth > 0);
-    };
-    const leave = (event: DragEvent) => {
-      if (hasFiles(event)) setDragging(--depth > 0);
-    };
-    const over = (event: DragEvent) => {
-      if (hasFiles(event)) event.preventDefault();
-    };
-    const drop = (event: DragEvent) => {
-      depth = 0;
-      setDragging(false);
-      if (!hasFiles(event)) return;
-      event.preventDefault();
-      add(droppedFiles(event.dataTransfer!));
-    };
-    addEventListener("dragenter", enter);
-    addEventListener("dragleave", leave);
-    addEventListener("dragover", over);
-    addEventListener("drop", drop);
-    return () => {
-      removeEventListener("dragenter", enter);
-      removeEventListener("dragleave", leave);
-      removeEventListener("dragover", over);
-      removeEventListener("drop", drop);
-    };
-  }, [add]);
-
-  const { inputs, pickFolder, pickProfile } = useFilePickers(add);
+  const { inputs, pickFolder, pickProfile } = useFilePickers();
 
   const characters = useMemo(() => {
     const last = new Map<string, number>();
@@ -575,8 +486,8 @@ function LootPage() {
     characters.find((key) => key === search.character) ?? characters[0];
 
   const find = useCallback<FindItem>(
-    (id) => info?.[id] ?? [loot?.items[id] ?? "Item " + id],
-    [info, loot],
+    (id) => list?.find(id, loot?.items[id]) ?? ["Item " + id],
+    [list, loot],
   );
   const everything = useMemo(
     () =>
@@ -586,33 +497,27 @@ function LootPage() {
     [loot, character, find],
   );
 
-  const overlay = dragging && (
-    <div className="loot-drop">
-      <div className="osrs-text-bold">Drop to add your loot</div>
-    </div>
-  );
   const notice = status && (
     <div className="loot-notice" role="status">
       <span>{status.text}</span>
       {!status.busy && (
-        <Button size="sm" onClick={() => setStatus(undefined)}>
+        <Button size="sm" onClick={dismissStatus}>
           Close
         </Button>
       )}
     </div>
   );
 
-  if (!loot || !info)
+  if (!loot || !list)
     return (
       <Shell title="Loot" closable>
         {notice}
         <div className="empty">Loading…</div>
-        {overlay}
       </Shell>
     );
   if (!character)
     return (
-      <Shell title="Loot" closable>
+      <Shell title="Loot" closable className="page-fitted">
         {inputs}
         {notice}
         <Welcome>
@@ -625,7 +530,6 @@ function LootPage() {
             </Button>
           </div>
         </Welcome>
-        {overlay}
       </Shell>
     );
 
@@ -778,14 +682,7 @@ function LootPage() {
                       "Remove all loot from this browser? Your RuneLite files are not changed.",
                     )
                   )
-                    clearLoot()
-                      .then(loadLoot)
-                      .then((empty) => {
-                        setLoot(empty);
-                        setStatus(undefined);
-                        navigate({ search: {} });
-                      })
-                      .catch(failed);
+                    void forgetLoot().then(() => navigate({ search: {} }));
                 }}
               >
                 Clear saved loot
@@ -794,17 +691,18 @@ function LootPage() {
           </DropdownMenu>
         </>
       }
-      source="Saved in this browser only · Drop files on the page to add more"
+      footer={
+        <>
+          <span>Saved in this browser only</span>
+          <span>Drop newer files to update</span>
+          {!list.priced && <span>Prices unavailable, retrying</span>}
+        </>
+      }
     >
       {inputs}
       {notice}
       {!loot.characters[hash] && (
-        <NameForm
-          key={hash}
-          save={(name) =>
-            nameCharacter(hash, name).then(loadLoot).then(setLoot).catch(failed)
-          }
-        />
+        <NameForm key={hash} save={(name) => void saveName(hash, name)} />
       )}
       <nav className="osrs-tabs-list tab-row" aria-label="Loot categories">
         {[undefined, ...tabs].map((key) => (
@@ -925,7 +823,6 @@ function LootPage() {
           <div className="empty">No matching sources</div>
         )}
       </Panes>
-      {overlay}
     </Shell>
   );
 }

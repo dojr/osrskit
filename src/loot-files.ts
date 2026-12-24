@@ -43,13 +43,8 @@ async function walk(entry: FileSystemEntry): Promise<LootFile[]> {
 }
 
 /** Finds the loot in dropped files and folders. */
-export async function droppedFiles(transfer: DataTransfer) {
-  // The list is only there during the drop event, so it is read before waiting.
-  const entries = [...transfer.items].flatMap(
-    (item) => item.webkitGetAsEntry() ?? [],
-  );
-  return (await Promise.all(entries.map(walk))).flat();
-}
+export const findLoot = async (entries: FileSystemEntry[]) =>
+  (await Promise.all(entries.map(walk))).flat();
 
 /** Finds the loot in files or a folder picked with a file input. */
 export const chosenFiles = (files: FileList): LootFile[] =>

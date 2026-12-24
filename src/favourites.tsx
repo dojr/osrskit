@@ -5,7 +5,7 @@ import {
   ContextMenuItem,
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
-import type { Item } from "./data.server";
+import type { Item } from "./data";
 import type { MissingPiece } from "./house-sets";
 
 /** An item, wherever it is stored. The name is kept to show it when it is not. */

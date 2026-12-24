@@ -15,44 +15,28 @@
   width: calc(110 * var(--osrs-px));
 }
 
-/* ---------- Drop target ---------- */
-.loot-drop {
-  position: fixed;
-  inset: 0;
-  z-index: 60;
-  display: grid;
-  place-items: center;
-  /* Leaving the page is only noticed if nothing in here takes the drag. */
-  pointer-events: none;
-  background: rgb(0 0 0 / 0.7);
-}
-.loot-drop div {
-  padding: calc(24 * var(--osrs-px)) calc(40 * var(--osrs-px));
-  border: calc(2 * var(--osrs-px)) dashed var(--osrs-orange);
-  background: var(--osrs-stone);
-  color: var(--osrs-yellow);
-}
-
 /* ---------- Before any loot is added ---------- */
 .loot-welcome {
-  flex: 1;
-  min-height: 0;
-}
-.loot-welcome > div:first-child > div {
   display: flex;
   flex-direction: column;
   gap: calc(10 * var(--osrs-px));
   max-width: calc(400 * var(--osrs-px));
   margin: auto;
-  padding: calc(20 * var(--osrs-px)) calc(8 * var(--osrs-px));
+  padding: calc(14 * var(--osrs-px)) calc(12 * var(--osrs-px));
 }
 .loot-welcome p {
   text-wrap: pretty;
 }
-.loot-welcome :is(h1, .loot-buttons) {
+.loot-welcome :is(h1, .loot-buttons, .loot-help) {
   text-align: center;
 }
-.loot-welcome h1,
+.loot-help {
+  color: var(--osrs-white);
+  text-decoration: underline;
+}
+.loot-help:is(:hover, :focus-visible) {
+  color: var(--osrs-yellow);
+}
 .loot-welcome b {
   color: var(--osrs-yellow);
 }

@@ -1,4 +1,4 @@
-import type { Item } from "./data.server";
+import type { Item } from "./data";
 import type { LogSection } from "./house-sets";
 
 export const alphabetical = new Intl.Collator("en", {

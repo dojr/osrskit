@@ -11,7 +11,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import type { Item } from "../data.server";
+import type { Item, Snapshot } from "../data";
+import { ExportPage } from "../export-page";
 import {
   optionGroups,
   OptionSelect,
@@ -21,17 +22,16 @@ import {
   Shell,
   tabClass,
 } from "../shell";
+import { age, useNow } from "../time";
 import {
-  age,
   categoryInfo,
   combineItems,
+  currentItem,
   DeathWarnings,
   fmt,
   groupItems,
   ItemGrid,
-  loadSnapshot,
   PotionList,
-  StorageError,
 } from "../storage";
 import {
   ItemMenu,
@@ -77,13 +77,10 @@ export const Route = createFileRoute("/storage-log")({
     value: search.value === "alch" ? "alch" : undefined,
   }),
   head: () => ({ meta: [{ title: "Storage Log | OSRSKit" }] }),
-  loader: () => loadSnapshot(),
-  shouldReload: false,
-  component: StorageLog,
-  errorComponent: () => (
-    <Shell title="Storage Log">
-      <StorageError />
-    </Shell>
+  component: () => (
+    <ExportPage title="Storage Log">
+      {(data) => <StorageLog {...data} />}
+    </ExportPage>
   ),
 });
 
@@ -120,7 +117,11 @@ function LogEntries({
   /** Set when locations are mixed, to show the selected item's age. */
   now?: number;
 }) {
-  const [item, inspect] = useState<Item | MissingPiece>();
+  const [picked, inspect] = useState<Item | MissingPiece>();
+  const item = currentItem(
+    picked,
+    sections.flatMap(({ items, slots }) => slots ?? items),
+  );
   if (!sections.length)
     return <div className="empty">{empty ?? "No matching entries"}</div>;
   return (
@@ -262,9 +263,8 @@ type ViewOption = {
   place?: Place;
 };
 
-function StorageLog() {
-  const { character, rows, storages, values, modified, now } =
-    Route.useLoaderData();
+function StorageLog({ character, rows, storages, values }: Snapshot) {
+  const now = useNow();
   const {
     category,
     location: rawLocation,
@@ -559,7 +559,7 @@ function StorageLog() {
           />
         </>
       }
-      source={"Plugin export · " + modified}
+      fromExport
     >
       <nav className="osrs-tabs-list tab-row" aria-label="Storage categories">
         {[undefined, favouritesTab, ...tabs].map((key) => (

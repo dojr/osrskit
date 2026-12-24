@@ -1,7 +1,7 @@
-import type { Item } from "./data.server";
+import type { Item } from "./data";
 import { alphabetical, totalValue, type Valuation } from "./log-sort";
 import { combine, type Source } from "./loot-data";
-import type { ItemInfo } from "./prices.server";
+import type { ItemInfo } from "./prices";
 
 // Names as RuneLite gives them to loot, which can differ from the hiscores.
 // Raids, chests and other fights with bosses are not monsters to RuneLite.

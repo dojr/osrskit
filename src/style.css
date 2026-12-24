@@ -78,8 +78,18 @@ button {
   min-height: 0;
 }
 .page > footer {
-  text-align: center;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: calc(4 * var(--osrs-px)) calc(8 * var(--osrs-px));
   color: #c9c0ad;
+}
+.page > small {
+  font-size: inherit;
+  text-align: center;
+  text-wrap: balance;
+  color: #a89f8c;
 }
 .page-bar,
 .page-bar nav,
@@ -158,10 +168,77 @@ button {
   color: var(--osrs-white);
 }
 
+/* ---------- Linked file ---------- */
+.file-live {
+  color: var(--osrs-green);
+}
+.file-notice {
+  justify-content: center;
+}
+.file-notice span {
+  /* Next to the icon, however long it is. */
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.file-drop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  background: #0b0906d9;
+  box-shadow: inset 0 0 0 calc(2 * var(--osrs-px)) var(--osrs-yellow);
+  /* Its own drag events would look like leaving the window. */
+  pointer-events: none;
+}
+.open-file p {
+  text-wrap: balance;
+}
+.open-file > * {
+  max-width: calc(280 * var(--osrs-px));
+}
+.open-problem {
+  color: #ff5a3c;
+}
+.open-path {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(6 * var(--osrs-px));
+  margin-top: calc(8 * var(--osrs-px));
+}
+.open-path code {
+  font-family: inherit;
+  color: var(--osrs-white);
+  overflow-wrap: anywhere;
+}
+.open-private {
+  color: #c9c0ad;
+}
+.open-file a {
+  color: var(--osrs-white);
+  text-decoration: underline;
+}
+.open-file a:is(:hover, :focus-visible) {
+  color: var(--osrs-yellow);
+}
+
 /* ---------- Window ---------- */
 .page-window {
   flex: 1;
   min-width: 0;
+}
+/* Only as large as its content, in the middle of the page. */
+.page-fitted {
+  height: auto;
+  min-height: 100dvh;
+}
+.page-fitted > main {
+  align-items: safe center;
+  justify-content: center;
+}
+.page-fitted .page-window {
+  flex: 0 1 auto;
 }
 .window-content {
   display: flex;
@@ -333,9 +410,26 @@ button {
   }
 }
 @media (max-width: 760px) {
+  .page {
+    padding-inline: calc(2 * var(--osrs-px));
+  }
+  /* An export keeps most of the screen, and what is under it scrolls into view. */
+  .page:has(> footer) {
+    height: auto;
+  }
+  .page:has(> footer) > main {
+    flex: none;
+    height: max(85dvh, 480px);
+  }
+  .window-content {
+    padding-inline: var(--osrs-px);
+  }
   .page-bar nav {
     order: 1;
     flex-basis: 100%;
+  }
+  .page-bar nav .osrs-button {
+    padding-inline: calc(4 * var(--osrs-px));
   }
   /* The balance joins the logo's row and warnings get their own. */
   .bar-end {
@@ -343,6 +437,10 @@ button {
   }
   .balance {
     margin-left: auto;
+  }
+  /* The age alone, so that it fits on one line. */
+  .file-date {
+    display: none;
   }
   .alerts {
     order: 2;
