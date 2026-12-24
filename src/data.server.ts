@@ -19,6 +19,8 @@ export type Item = {
   tab?: number;
   /** Also listed under where it is really kept, so full lists skip this one. */
   copy?: boolean;
+  /** The stacks this one combines, when they are kept in several locations. */
+  parts?: Item[];
 };
 
 /** A storage that can be listed even with nothing in it. */

@@ -5,26 +5,27 @@ type Price = { id: number; name: string; price: number };
 function lookup(prices: Price[]) {
   const byId = new Map<string, number>();
   const byName = new Map<string, number | undefined>();
-  const idByName = new Map<string, string | undefined>();
+  const ids = new Map<string, string>();
   for (const { id, name, price } of prices) {
     const idStr = String(id);
     // Items sharing a name (e.g. charged/uncharged variants) still share a usable icon.
-    if (!idByName.has(name)) idByName.set(name, idStr);
+    if (!ids.has(name)) ids.set(name, idStr);
     if (!Number.isFinite(price) || price <= 0) continue;
     byId.set(idStr, price);
     // Notes and worn variants may have a separate ID but share a tradeable name.
     byName.set(name, byName.has(name) ? undefined : price);
   }
   return {
-    value: (item: Item) =>
+    price: (item: Item) =>
       item.item_id === "995"
         ? 1
         : (byId.get(item.item_id) ?? byName.get(item.item_name)),
-    iconId: (name: string) =>
-      idByName.get(name) ??
-      idByName.get(name + " (u)") ??
-      idByName.get(name + " (uncharged)") ??
-      idByName.get(name + " (empty)"),
+    /** An icon ID for this item name, falling back to uncharged/empty tradeable variants. */
+    id: (name: string) =>
+      ids.get(name) ??
+      ids.get(name + " (u)") ??
+      ids.get(name + " (uncharged)") ??
+      ids.get(name + " (empty)"),
   };
 }
 type Lookup = ReturnType<typeof lookup>;
@@ -81,15 +82,14 @@ function cached(load: () => Promise<Lookup>) {
 const getPrices = cached(loadPrices);
 const getAlchs = cached(loadAlchs);
 
-/** Sets each item's prices and fallback icon IDs where they are known. */
+/** Sets each item's prices, and an icon if it is only known by name. */
 export async function fillPrices(rows: Item[]) {
-  const [price, alch] = await Promise.all([getPrices(), getAlchs()]);
+  const [prices, alchs] = await Promise.all([getPrices(), getAlchs()]);
   for (const row of rows) {
-    row.price = price.value(row);
-    row.alch = alch.value(row);
-    if (!row.item_id && !row.iconId) {
-      row.iconId = price.iconId(row.item_name) ?? alch.iconId(row.item_name);
-    }
+    row.price = prices.price(row);
+    row.alch = alchs.price(row);
+    if (!row.item_id)
+      row.iconId ??= prices.id(row.item_name) ?? alchs.id(row.item_name);
   }
 }
 

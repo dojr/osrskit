@@ -10,20 +10,22 @@ import type { MissingPiece } from "./house-sets";
 
 /** An item, wherever it is stored. The name is kept to show it when it is not. */
 type Favourite = MissingPiece;
-type Saved = Record<string, Favourite[]>;
+/** Each character's favourites. */
+type Saved<T> = Record<string, T[]>;
 
 // Where favourites are kept: this browser, until the site has a database.
 // Only read, write and subscribe need to change to move them.
-const storageKey = "osrskit:favourites";
+const itemsKey = "osrskit:favourites";
+const placesKey = "osrskit:favourite-places";
 const listeners = new Set<() => void>();
-const read = () => {
+const read = (storageKey: string) => {
   try {
     return localStorage.getItem(storageKey) ?? "{}";
   } catch {
     return "{}";
   }
 };
-function write(saved: Saved) {
+function write<T>(storageKey: string, saved: Saved<T>) {
   localStorage.setItem(storageKey, JSON.stringify(saved));
   listeners.forEach((listener) => listener());
 }
@@ -36,7 +38,7 @@ function subscribe(listener: () => void) {
     removeEventListener("storage", listener);
   };
 }
-function parse(text: string): Saved {
+function parse<T>(text: string): Saved<T> {
   try {
     return JSON.parse(text) ?? {};
   } catch {
@@ -49,29 +51,61 @@ const favouriteKey = ({ id, name }: Favourite) => id || name;
 export const itemKey = (item: Item | MissingPiece) =>
   "id" in item ? favouriteKey(item) : item.item_id || item.item_name;
 
-/** A character's favourites, in the order they were added. */
-export function useFavourites(character = "") {
-  const text = useSyncExternalStore(subscribe, read, () => "{}");
+/** A character's favourites of one kind, in the order they were added. */
+function useSaved<T>(
+  storageKey: string,
+  character: string,
+  keyOf: (favourite: T) => string,
+) {
+  const text = useSyncExternalStore(
+    subscribe,
+    () => read(storageKey),
+    () => "{}",
+  );
   return useMemo(() => {
-    const list = parse(text)[character] ?? [];
-    const keys = new Set(list.map(favouriteKey));
+    const list = parse<T>(text)[character] ?? [];
+    const keys = new Set(list.map(keyOf));
     return {
       list,
-      has: (key: string) => keys.has(key),
-      toggle(item: Favourite) {
-        const key = favouriteKey(item);
-        const saved = parse(read());
+      has: (favourite: T) => keys.has(keyOf(favourite)),
+      toggle(favourite: T) {
+        const saved = parse<T>(read(storageKey));
         const current = saved[character] ?? [];
-        const others = current.filter((other) => favouriteKey(other) !== key);
-        write({
+        const others = current.filter(
+          (other) => keyOf(other) !== keyOf(favourite),
+        );
+        write(storageKey, {
           ...saved,
           [character]:
-            others.length < current.length ? others : [...current, item],
+            others.length < current.length ? others : [...current, favourite],
         });
       },
     };
-  }, [text, character]);
+  }, [storageKey, text, character, keyOf]);
 }
+
+export const useFavourites = (character = "") =>
+  useSaved(itemsKey, character, favouriteKey);
+
+/** A storage category, or one location in it. */
+export type Place = { category: string; name?: string };
+
+/** Boats are kept by number, as they can be renamed. */
+export const placeKey = ({ category, name }: Place) =>
+  name === undefined
+    ? category
+    : category + "/" + (category === "sailing" ? name.split(" · ")[0] : name);
+export function parsePlace(key: string): Place {
+  const at = key.indexOf("/");
+  return at < 0
+    ? { category: key }
+    : { category: key.slice(0, at), name: key.slice(at + 1) };
+}
+
+const samePlace = (key: string) => key;
+/** Favourite categories and locations, as their `placeKey`. */
+export const useFavouritePlaces = (character = "") =>
+  useSaved(placesKey, character, samePlace);
 
 /** What a right-click on an item needs to know. Goes on the item's button. */
 export const itemData = (item: Item | MissingPiece) => ({
@@ -79,25 +113,29 @@ export const itemData = (item: Item | MissingPiece) => ({
   "data-item-name": "id" in item ? item.name : item.item_name,
 });
 
-/** Gives the items inside it the in-game right-click menu. */
-export function ItemMenu({
-  character,
+/** What a right-click on a sidebar entry needs to know. */
+export const placeData = (key: string, label: string) => ({
+  "data-place": key,
+  "data-place-label": label,
+});
+
+/** The in-game right-click menu, for the elements `find` recognises. */
+function FavouriteMenu<T>({
+  find,
+  favourites,
   children,
 }: {
-  character?: string;
+  /** Reads what was clicked, if it can be a favourite. */
+  find: (element: Element) => { favourite: T; label: string } | undefined;
+  favourites: { has: (item: T) => boolean; toggle: (item: T) => void };
   children: ReactNode;
 }) {
-  const favourites = useFavourites(character);
-  const [target, setTarget] = useState<Favourite>();
+  const [target, setTarget] = useState<ReturnType<typeof find>>();
   const [open, setOpen] = useState(false);
-  const find = (element: EventTarget) => {
-    const button = (element as Element).closest<HTMLElement>(
-      "[data-item-name]",
-    );
-    const { itemId: id = "", itemName: name } = button?.dataset ?? {};
-    const item = name ? { id, name } : undefined;
-    setTarget(item);
-    return item;
+  const aim = (element: EventTarget) => {
+    const found = find(element as Element);
+    setTarget(found);
+    return found;
   };
   return (
     <ContextMenu
@@ -106,10 +144,10 @@ export function ItemMenu({
     >
       <ContextMenuTrigger
         // A long press opens the menu on touch screens.
-        onTouchStartCapture={(event) => find(event.target)}
+        onTouchStartCapture={(event) => aim(event.target)}
         onContextMenuCapture={(event) => {
-          // Between items, leave the browser's own menu alone.
-          if (!find(event.target)) event.stopPropagation();
+          // Anywhere else, leave the browser's own menu alone.
+          if (!aim(event.target)) event.stopPropagation();
         }}
       >
         {children}
@@ -117,10 +155,10 @@ export function ItemMenu({
       {target && (
         <ContextMenuContent>
           <ContextMenuItem
-            target={target.name}
-            onClick={() => favourites.toggle(target)}
+            target={target.label}
+            onClick={() => favourites.toggle(target.favourite)}
           >
-            {favourites.has(favouriteKey(target))
+            {favourites.has(target.favourite)
               ? "Remove from favourites"
               : "Add to favourites"}
           </ContextMenuItem>
@@ -128,5 +166,45 @@ export function ItemMenu({
         </ContextMenuContent>
       )}
     </ContextMenu>
+  );
+}
+
+function findItem(element: Element) {
+  const button = element.closest<HTMLElement>("[data-item-name]");
+  const { itemId: id = "", itemName: name } = button?.dataset ?? {};
+  return name ? { favourite: { id, name }, label: name } : undefined;
+}
+/** Gives the items inside it a menu to add them to the favourites. */
+export function ItemMenu({
+  character,
+  children,
+}: {
+  character?: string;
+  children: ReactNode;
+}) {
+  return (
+    <FavouriteMenu find={findItem} favourites={useFavourites(character)}>
+      {children}
+    </FavouriteMenu>
+  );
+}
+
+function findPlace(element: Element) {
+  const entry = element.closest<HTMLElement>("[data-place]");
+  const { place, placeLabel = "" } = entry?.dataset ?? {};
+  return place ? { favourite: place, label: placeLabel } : undefined;
+}
+/** The same for the categories and locations inside it. */
+export function PlaceMenu({
+  character,
+  children,
+}: {
+  character?: string;
+  children: ReactNode;
+}) {
+  return (
+    <FavouriteMenu find={findPlace} favourites={useFavouritePlaces(character)}>
+      {children}
+    </FavouriteMenu>
   );
 }
