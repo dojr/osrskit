@@ -24,6 +24,7 @@ import {
 import {
   age,
   categoryInfo,
+  combineItems,
   DeathWarnings,
   fmt,
   groupItems,
@@ -169,43 +170,46 @@ function LogEntries({
           })}
         </ItemMenu>
       </ScrollArea>
-      <div className="log-detail">
-        {item && "id" in item ? (
-          <>
-            <span>
-              <b>{item.name}</b> ·{" "}
-              {house
-                ? "Missing from this set"
-                : unfilled
-                  ? "Required for this STASH"
-                  : "Not stored anywhere"}
-            </span>
-            {house && <span>#{item.id}</span>}
-          </>
-        ) : item ? (
-          <>
-            <span>
-              <b>{item.item_name}</b> × {fmt(item.quantity)}
-              {item[by] && item.item_id !== "995"
-                ? " · " +
-                  fmt(itemValue(item, by)) +
-                  (by === "alch" ? " GP high alch" : " GP")
-                : ""}
-            </span>
-            <span>
-              {item.storage}
-              {item.storage === deathsCoffer && " (not withdrawable)"}
-              {item.item_id && " · #" + item.item_id}
-              {now !== undefined &&
-                item.updated &&
-                " · Updated " + (age(item.updated, now) || item.updated)}
-            </span>
-          </>
-        ) : unfilled ? (
-          "Select an item to see the STASH requirement."
-        ) : (
-          "Select an item to see its quantity and location."
-        )}
+      <div className="log-detail-slot">
+        <div className="log-detail">
+          {item && "id" in item ? (
+            <>
+              <span>
+                <b>{item.name}</b> ·{" "}
+                {house
+                  ? "Missing from this set"
+                  : unfilled
+                    ? "Required for this STASH"
+                    : "Not stored anywhere"}
+              </span>
+              {house && <span>#{item.id}</span>}
+            </>
+          ) : item ? (
+            <>
+              <span>
+                <b>{item.item_name}</b> × {fmt(item.quantity)}
+                {item[by] && item.item_id !== "995"
+                  ? " · " +
+                    fmt(itemValue(item, by)) +
+                    (by === "alch" ? " GP high alch" : " GP")
+                  : ""}
+              </span>
+              <span>
+                {item.storage}
+                {item.storage === deathsCoffer && " (not withdrawable)"}
+                {item.item_id && " · #" + item.item_id}
+                {now !== undefined &&
+                  !item.parts &&
+                  item.updated &&
+                  " · Updated " + (age(item.updated, now) || item.updated)}
+              </span>
+            </>
+          ) : unfilled ? (
+            "Select an item to see the STASH requirement."
+          ) : (
+            "Select an item to see its quantity and location."
+          )}
+        </div>
       </div>
     </>
   );
@@ -351,7 +355,7 @@ function StorageLog() {
     const all: ViewOption = {
       value: "",
       label: "All favorite items",
-      items: favouriteRows,
+      items: combineItems(favouriteRows),
     };
     return [
       // With only places added, open the first of those.
@@ -476,7 +480,11 @@ function StorageLog() {
     const fields =
       "id" in item
         ? [item.name, item.id]
-        : [item.item_name, item.item_id, item.storage];
+        : [
+            item.item_name,
+            item.item_id,
+            ...(item.parts ?? [item]).map((part) => part.storage),
+          ];
     return fields.some((text) => text.toLowerCase().includes(term));
   };
   const visible = sections
@@ -506,7 +514,13 @@ function StorageLog() {
   if (mixed)
     stats.push([
       "Locations",
-      fmt(new Set(entries.map((item) => item.storage)).size),
+      fmt(
+        new Set(
+          entries.flatMap((item) =>
+            (item.parts ?? [item]).map((part) => part.storage),
+          ),
+        ).size,
+      ),
     ]);
   if (visibleSets.length)
     stats.push([
