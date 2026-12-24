@@ -5,16 +5,22 @@ type Price = { id: number; name: string; price: number };
 function lookup(prices: Price[]) {
   const byId = new Map<string, number>();
   const byName = new Map<string, number | undefined>();
+  const ids = new Map<string, string | undefined>();
   for (const { id, name, price } of prices) {
+    ids.set(name, ids.has(name) ? undefined : String(id));
     if (!Number.isFinite(price) || price <= 0) continue;
     byId.set(String(id), price);
     // Notes and worn variants may have a separate ID but share a tradeable name.
     byName.set(name, byName.has(name) ? undefined : price);
   }
-  return (item: Item) =>
-    item.item_id === "995"
-      ? 1
-      : (byId.get(item.item_id) ?? byName.get(item.item_name));
+  return {
+    price: (item: Item) =>
+      item.item_id === "995"
+        ? 1
+        : (byId.get(item.item_id) ?? byName.get(item.item_name)),
+    /** The only item with this name. */
+    id: (name: string) => ids.get(name),
+  };
 }
 type Lookup = ReturnType<typeof lookup>;
 
@@ -70,12 +76,14 @@ function cached(load: () => Promise<Lookup>) {
 const getPrices = cached(loadPrices);
 const getAlchs = cached(loadAlchs);
 
-/** Sets each item's prices where they are known. */
+/** Sets each item's prices, and an icon if it is only known by name. */
 export async function fillPrices(rows: Item[]) {
-  const [price, alch] = await Promise.all([getPrices(), getAlchs()]);
+  const [prices, alchs] = await Promise.all([getPrices(), getAlchs()]);
   for (const row of rows) {
-    row.price = price(row);
-    row.alch = alch(row);
+    row.price = prices.price(row);
+    row.alch = alchs.price(row);
+    if (!row.item_id)
+      row.iconId ??= prices.id(row.item_name) ?? alchs.id(row.item_name);
   }
 }
 

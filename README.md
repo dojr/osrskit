@@ -59,7 +59,7 @@ Death storage reflects the last export and cannot confirm current in-game safety
 
 The log lists exported containers and all STASH units. **Empty** means the plugin looked inside and found nothing. **Nothing recorded** means the plugin has yet to see inside. Each location shows its last update time when available. **Imported** marks records that the plugin has yet to confirm in game. On **All**, the age appears with the selected item. The footer shows when the export file last changed.
 
-Entry counts describe current stacks and currencies. Item icons load from static.runelite.net. Counters and other entries without an item ID use representative icons from `src/storage-icons.ts`. These icons do not affect search results.
+Entry counts describe current stacks and currencies. Item icons load from static.runelite.net. Items the game only names, such as herbs in a herb sack, are matched by name against the public price lists. Counters and other entries without an item ID use representative icons from `src/storage-icons.ts`. These icons do not affect search results.
 
 STASH units are grouped by clue tier and labelled by location using [RuneLite object IDs](https://github.com/runelite/runelite/blob/master/runelite-client/src/main/java/net/runelite/client/plugins/cluescrolls/clues/emote/STASHUnit.java). Unrecognised units appear under **Other**. Units without recorded items have grey names and dimmed requirements. Select an icon to see the requirement. One sprite can represent several valid alternatives. Requirements and counter icons are based on [Thource's storage reference](https://github.com/Thource/dude-wheres-my-stuff) and the [OSRS Wiki STASH table](https://oldschool.runescape.wiki/w/STASH).
 
