@@ -1,4 +1,4 @@
-import type { Item } from "./data.server";
+import type { Item } from "./data";
 import sets from "./costume-sets.json";
 
 // Piece order follows the OSRS Wiki costume room furniture tables.

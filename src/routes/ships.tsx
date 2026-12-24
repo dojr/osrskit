@@ -1,35 +1,32 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { createServerFn } from "@tanstack/react-start";
 import { Sailboat } from "lucide-react";
 import { useState } from "react";
 import { ItemSlot } from "@/components/ui/item-slot";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { ships, type Item } from "../data.server";
+import type { Item, Snapshot } from "../data";
+import { ExportPage } from "../export-page";
 import type { MissingPiece } from "../house-sets";
 import { shipIcon } from "../ship-icons";
 import { OptionSelect, PaneHeading, Panes, Shell } from "../shell";
 import { ItemMenu } from "../favourites";
-import { age, fmt, ItemGrid, Sprite, StorageError } from "../storage";
+import { currentItem, fmt, ItemGrid, Sprite } from "../storage";
+import { age, useNow } from "../time";
 import "../storage-log.css";
 import "../ships.css";
-
-const loadShips = createServerFn({ method: "GET" }).handler(() => ships());
 
 export const Route = createFileRoute("/ships")({
   validateSearch: (search: Record<string, unknown>): { ship?: number } => ({
     ship: Number(search.ship) || undefined,
   }),
   head: () => ({ meta: [{ title: "Ships | OSRSKit" }] }),
-  loader: () => loadShips(),
-  component: Ships,
-  errorComponent: () => (
-    <Shell title="Ships" closable>
-      <StorageError />
-    </Shell>
+  component: () => (
+    <ExportPage title="Ships" closable>
+      {(data) => <Ships {...data} />}
+    </ExportPage>
   ),
 });
 
-type Ship = Awaited<ReturnType<typeof ships>>["ships"][number];
+type Ship = Snapshot["ships"][number];
 const shipName = (ship: Ship) => ship.name ?? "Boat " + ship.slot;
 
 /** Docks the plugin has no name for are exported by number. */
@@ -62,16 +59,10 @@ function Part({
   );
 }
 
-function ShipDetails({
-  character,
-  ship,
-  now,
-}: {
-  character?: string;
-  ship: Ship;
-  now: number;
-}) {
-  const [item, inspect] = useState<Item | MissingPiece>();
+function ShipDetails({ character, ship }: { character?: string; ship: Ship }) {
+  const [picked, inspect] = useState<Item | MissingPiece>();
+  const item = currentItem(picked, ship.cargo);
+  const now = useNow();
   const parts = (
     [
       ["Hull", ship.hull],
@@ -169,8 +160,7 @@ function ShipDetails({
   );
 }
 
-function Ships() {
-  const { character, ships, now, modified } = Route.useLoaderData();
+function Ships({ character, ships }: Snapshot) {
   const { ship: slot } = Route.useSearch();
   const navigate = Route.useNavigate();
   const selected = ships.find((ship) => ship.slot === slot) ?? ships[0];
@@ -178,7 +168,7 @@ function Ships() {
     <Shell
       title={"Ships" + (character ? " - " + character : "")}
       closable
-      source={"Plugin export · " + modified}
+      fromExport
     >
       {selected ? (
         <Panes
@@ -219,7 +209,6 @@ function Ships() {
             key={selected.slot}
             character={character}
             ship={selected}
-            now={now}
           />
         </Panes>
       ) : (

@@ -1,0 +1,306 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import type { ReactNode } from "react";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { canFollow, canLink, onPhone, useLinkedFile } from "../linked-file";
+import { Shell } from "../shell";
+import "../text-page.css";
+
+export const Route = createFileRoute("/faq")({
+  head: () => ({ meta: [{ title: "FAQ | OSRSKit" }] }),
+  component: Faq,
+});
+
+const browsers = [
+  {
+    id: "link",
+    name: "Chrome, Edge or Opera on a computer",
+    updates: "Yes",
+    reload:
+      "Carries on by itself. If the page says Paused, press Resume and pick Allow on every visit.",
+  },
+  {
+    id: "follow",
+    name: "Firefox on a computer",
+    updates: "Yes",
+    reload: "Choose the file again to carry on.",
+  },
+  {
+    id: "once",
+    name: "Safari, and all phones and tablets",
+    updates: "No",
+    reload: "Shows your last export. Open the file again to see changes.",
+  },
+];
+
+/** Which row is about this browser. Only call this once started. */
+function thisBrowser() {
+  if (onPhone() || !canFollow()) return "once";
+  return canLink() ? "link" : "follow";
+}
+
+function Browsers() {
+  const { status } = useLinkedFile();
+  const current = status === "starting" ? undefined : thisBrowser();
+  return (
+    <table className="faq-browsers">
+      <thead>
+        <tr>
+          <th scope="col">Browser</th>
+          <th scope="col">Updates by itself?</th>
+          <th scope="col">After you reload or come back</th>
+        </tr>
+      </thead>
+      <tbody>
+        {browsers.map(({ id, name, updates, reload }) => (
+          <tr key={id} className={id === current ? "faq-current" : undefined}>
+            <th scope="row">
+              {name}
+              {id === current && <span>You're using this</span>}
+            </th>
+            <td
+              data-label="Updates by itself?"
+              className={updates === "Yes" ? "faq-yes" : "faq-no"}
+            >
+              {updates}
+            </td>
+            <td data-label="After you reload or come back">{reload}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+const sections: { title: string; questions: [string, ReactNode][] }[] = [
+  {
+    title: "Getting started",
+    questions: [
+      [
+        "What is OSRSKit?",
+        <p>
+          It shows everything your Old School RuneScape character has stored, in
+          one place you can search: your bank, house, boats, STASH units and
+          more. A RuneLite plugin saves the list to a file on your computer, and
+          this website shows you that file.
+        </p>,
+      ],
+      [
+        "Is it made by Jagex or RuneLite?",
+        <p>
+          No. OSRSKit is an unofficial fan project, and neither of them endorses
+          it. The <Link to="/credits">Credits</Link> page lists whose work it's
+          built on.
+        </p>,
+      ],
+      [
+        "How do I set it up?",
+        <ol>
+          <li>
+            Turn on the OSRSKit plugin in RuneLite and log in to your character.
+          </li>
+          <li>Open your bank and any other storage you want to see here.</li>
+          <li>
+            Click the chest icon in RuneLite's sidebar and press{" "}
+            <b>Export now</b>, then <b>Open export folder</b>.
+          </li>
+          <li>
+            Drag <b>storage.json</b> from that folder onto this website.
+          </li>
+        </ol>,
+      ],
+      [
+        "I can't find the file. Where is it?",
+        <p>
+          It's in a hidden folder, so it's hard to find by browsing. Use{" "}
+          <b>Open export folder</b> in the plugin's sidebar panel. If the plugin
+          says nothing has been exported yet, log in to your character and press{" "}
+          <b>Export now</b>.
+        </p>,
+      ],
+    ],
+  },
+  {
+    title: "Browsers and updates",
+    questions: [
+      [
+        "Which browser should I use?",
+        <>
+          <p>
+            Every browser can open your file and shows the same things. The
+            difference is whether the page shows each new export by itself or
+            you have to open the file again. Chrome or Edge on a computer works
+            best.
+          </p>
+          <Browsers />
+        </>,
+      ],
+      [
+        "How quickly do changes show up?",
+        <p>
+          Press <b>Export now</b> in the plugin's sidebar panel. If your browser
+          updates by itself, the page changes a few seconds later. You can do
+          this every 30 seconds.
+        </p>,
+      ],
+      [
+        "Can it export by itself?",
+        <p>
+          Yes. Turn on <b>Export automatically</b> in the plugin's settings in
+          RuneLite. It then exports once an hour if anything has changed. It's
+          off unless you turn it on, and you can still press <b>Export now</b>{" "}
+          at any time.
+        </p>,
+      ],
+      [
+        "What do Live, Paused and Not live mean?",
+        <>
+          <p>They're at the bottom of the page once a file is open.</p>
+          <ul>
+            <li>
+              <b>Live</b>: each new export appears by itself.
+            </li>
+            <li>
+              <b>Paused</b>: new exports have stopped appearing. The message at
+              the top of the page tells you how to start them again.
+            </li>
+            <li>
+              <b>Not live</b>: this browser can't update by itself. Press{" "}
+              <b>Open latest</b> and choose the file again.
+            </li>
+          </ul>
+        </>,
+      ],
+      [
+        "Can I use it on my phone?",
+        <p>
+          Yes, but it won't update by itself, because the file is on your
+          computer. Send a copy of storage.json to your phone and open it here.
+          Send a new copy when you want to see changes.
+        </p>,
+      ],
+    ],
+  },
+  {
+    title: "Privacy and safety",
+    questions: [
+      [
+        "Is my file uploaded anywhere?",
+        <p>
+          No. Your browser reads the file on your own device, and it's never
+          sent to us. Item pictures are loaded from RuneLite's website, so it
+          can see which pictures your browser asks for, but not your character
+          name or how many you have.
+        </p>,
+      ],
+      [
+        "What's in the file?",
+        <p>
+          Your character's name, what you have stored and where, and your boats.
+          It never has your password, login details or bank PIN. Anyone you send
+          the file to can see what you own.
+        </p>,
+      ],
+      [
+        "Can this website change anything in my game?",
+        <p>
+          No. It only reads the file. It can't move items, log in or control
+          RuneLite.
+        </p>,
+      ],
+      [
+        "How do I remove my data from this browser?",
+        <p>
+          Press <b>Close file</b> at the bottom of the page. Your browser keeps
+          a copy so it's there when you come back, and this deletes it. The file
+          on your computer and your favourites stay. Do this if you're on a
+          shared computer.
+        </p>,
+      ],
+    ],
+  },
+  {
+    title: "Understanding what you see",
+    questions: [
+      [
+        "Why is something missing or out of date?",
+        <p>
+          This page shows your last export, so press <b>Export now</b> first. If
+          it's still wrong, open that storage in the game and export again. The
+          plugin can only record most storage when you open it.
+        </p>,
+      ],
+      [
+        "What do Empty, Nothing recorded and Imported mean?",
+        <ul>
+          <li>
+            <b>Empty</b>: the plugin looked inside and found nothing.
+          </li>
+          <li>
+            <b>Nothing recorded</b>: the plugin hasn't seen inside yet. You may
+            still have items there.
+          </li>
+          <li>
+            <b>Imported</b>: copied from the Dude, Where's My Stuff? plugin, and
+            not checked in the game yet.
+          </li>
+        </ul>,
+      ],
+      [
+        "Where do the values come from?",
+        <p>
+          Grand Exchange values are RuneLite's guide prices, and high alch
+          values are from the OSRS Wiki. Click a value to switch between them.
+          Untradeable items count as 0, so your real total may be higher.
+        </p>,
+      ],
+      [
+        "Can I rely on the death storage warnings?",
+        <p>
+          Only as a reminder. They show what was true at the last export, so
+          your items may already be gone or collected. Always check in the game.
+        </p>,
+      ],
+      [
+        "What if I play more than one character?",
+        <p>
+          The file holds one character at a time: the last one you exported. To
+          see another, log in to it and press <b>Export now</b>. Favourites are
+          kept separately for each character.
+        </p>,
+      ],
+      [
+        "How do I save favourites?",
+        <p>
+          Right-click an item, or press and hold it on a touch screen. Your
+          favourites are saved in this browser only, so they won't show up in
+          another one.
+        </p>,
+      ],
+    ],
+  },
+];
+
+function Faq() {
+  return (
+    <Shell title="Frequently Asked Questions" closable>
+      <ScrollArea className="pane-scroll">
+        <div className="text-page">
+          {sections.map(({ title, questions }) => (
+            <section key={title}>
+              <h2 className="osrs-text-bold">{title}</h2>
+              {questions.map(([question, answer]) => (
+                <article key={question}>
+                  <h3 className="osrs-text-bold">{question}</h3>
+                  {answer}
+                </article>
+              ))}
+            </section>
+          ))}
+          <p className="faq-end">
+            Ready? <Link to="/storage-log">Go to the Storage Log</Link>
+          </p>
+        </div>
+      </ScrollArea>
+    </Shell>
+  );
+}

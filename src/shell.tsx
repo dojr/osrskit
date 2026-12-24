@@ -13,19 +13,26 @@ import {
 } from "@/components/ui/select";
 import { Shortcut } from "@/components/ui/shortcut";
 import { Window, WindowClose, WindowHeader } from "@/components/ui/window";
+import { FileNotice, FileStatus } from "./file-status";
 
 const pages = [
   { to: "/storage-log", label: "Storage Log" },
   { to: "/ships", label: "Ships" },
   { to: "/loot", label: "Loot" },
+  { to: "/faq", label: "FAQ" },
+  { to: "/credits", label: "Credits" },
 ] as const;
+
+/** Jagex's Fan Content Policy requires this exact wording, in plain sight. */
+export const jagexNotice =
+  "Created using intellectual property belonging to Jagex Limited under the terms of Jagex's Fan Content Policy. This content is not endorsed by or affiliated with Jagex.";
 
 /** The site bar and the riveted game window every page is drawn in. */
 export function Shell({
   title,
   search,
   bar,
-  source,
+  fromExport,
   closable,
   className,
   children,
@@ -34,7 +41,8 @@ export function Shell({
   search?: ReactNode;
   /** Shown at the right end of the site bar. */
   bar?: ReactNode;
-  source?: ReactNode;
+  /** Set when the page shows the open export, to say how current it is. */
+  fromExport?: boolean;
   closable?: boolean;
   className?: string;
   children: ReactNode;
@@ -61,6 +69,7 @@ export function Shell({
         </nav>
         {bar && <div className="bar-end">{bar}</div>}
       </header>
+      {fromExport && <FileNotice />}
       <main>
         <Window className="page-window">
           <WindowHeader
@@ -76,7 +85,8 @@ export function Shell({
           <div className="window-content">{children}</div>
         </Window>
       </main>
-      {source && <footer>OSRSKit · {source}</footer>}
+      {fromExport && <FileStatus />}
+      <small>{jagexNotice}</small>
     </div>
   );
 }

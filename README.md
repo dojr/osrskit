@@ -1,6 +1,6 @@
 # OSRSKit
 
-A local RuneLite companion for browsing your stored items and ships.
+A RuneLite companion for browsing your stored items and ships.
 
 ## Run locally
 
@@ -11,17 +11,25 @@ npm ci
 npm run dev
 ```
 
-Open the [Storage Log](http://localhost:5174/storage-log) or use the address Vite prints. Keep the server local because anyone with access can see the account inventory. Run `npm run build` for the production build and TypeScript check, then `npm run preview` to preview it.
+Open the [Storage Log](http://localhost:5174/storage-log) or use the address Vite prints. Run `npm run build` for the production build and TypeScript check, then `npm run preview` to preview it.
 
 ## RuneLite companion
 
-Storage Log and Ships read the same local file directly from the RuneLite data directory on each page load.
+Storage Log and Ships show the file the plugin saves. Choose it on either page, or drop it anywhere on the site.
 
 ```text
 ~/.runelite/plugin-data/osrskit/storage.json
 ```
 
-Enable OSRSKit in RuneLite, log in and open the storage locations you want to record. Reload the page to see the latest export. The site never writes to the export. If the file is missing or unreadable, both pages show the expected path. Closing RuneLite leaves the last export in place.
+Enable OSRSKit in RuneLite, log in and open the storage locations you want to record. Then press **Export now** in the plugin's sidebar panel, or turn on **Export automatically** in its settings to export at most once an hour. Closing RuneLite leaves the last export in place.
+
+The browser reads the file itself. The site's server never receives it, and only provides public price lists. Item icons load from RuneLite's site by item ID. The site never writes to the export.
+
+- **Chrome, Edge and other Chromium browsers on a computer** follow the file. The page checks it every two seconds while it is visible, so it updates soon after the plugin saves. After reloading or reopening the site, the browser may ask before the file can be read again. Choose **Allow on every visit** to skip that.
+- **Firefox on a computer** follows the file too, but only until the page is reloaded or closed. Choose the file again to resume. This relies on Firefox reading the current contents of a file that was chosen earlier, which other browsers refuse and a later version might too.
+- **Safari and phones** cannot follow files. Open the file again to see changes.
+
+The browser keeps a copy of the last export in IndexedDB, so it is still there after a reload. **Close file** deletes it. The footer shows whether the page is live and how old the export is. `src/linked-file.ts` does all of this.
 
 The RuneLite companion lives in a separate project called `osrskit-plugin`. Use JDK 17 with `JAVA_HOME` set to your JDK directory. With the two projects in sibling folders, run these commands from the website root in a separate terminal while Vite is running.
 
@@ -36,6 +44,10 @@ This launches a separate RuneLite development client with OSRSKit loaded. It use
 ## Ships
 
 [Ships](http://localhost:5174/ships) shows each boat's port, hitpoints, facilities, parts and cargo hold. The cargo hold heading opens that boat in the Storage Log. Icons come from the game's own part and facility icon items, listed in `src/ship-icons.ts`.
+
+## FAQ
+
+[FAQ](http://localhost:5174/faq) explains the site to players, including how browsers differ, and marks the row for the visitor's own browser. Update `src/routes/faq.tsx` when any of that changes.
 
 ## Design
 
@@ -55,9 +67,9 @@ Right-click an item, or press and hold on a touch screen, to add it to **Favouri
 
 The GP total in the top right opens a list of balances. Select one to open its location. The total includes coins and coffers, active death storage coins and bank coins. Bank coins also appear as **Bank Coins** under Coins & coffers and count once in **All locations**. Accounts without a bank have no such entry. Carryable copies of coin stacks are excluded to avoid duplication.
 
-Death storage reflects the last export and cannot confirm current in-game safety. Each active death storage location has a separate warning. A + after the amount means some items had no price. It sits beside the GP total. Hover over a warning for the risk, its full GP estimate and excluded items. Estimates use coins at face value and RuneLite guide prices by item ID or unique matching name, including noted items. The server fetches the public price lists without sending account data and caches them for an hour. If prices are unavailable, only coins can be valued.
+Death storage reflects the last export and cannot confirm current in-game safety. Each active death storage location has a separate warning. A + after the amount means some items had no price. It sits beside the GP total. Hover over a warning for the risk, its full GP estimate and excluded items. Estimates use coins at face value and RuneLite guide prices by item ID or unique matching name, including noted items. The server fetches the public price lists and caches them for an hour, and the browser looks the items up in them. If prices are unavailable, only coins can be valued. The footer says so, and the page tries again every minute.
 
-The log lists exported containers and all STASH units. **Empty** means the plugin looked inside and found nothing. **Nothing recorded** means the plugin has yet to see inside. Each location shows its last update time when available. **Imported** marks records that the plugin has yet to confirm in game. On **All**, the age appears with the selected item. The footer shows when the export file last changed.
+The log lists exported containers and all STASH units. **Empty** means the plugin looked inside and found nothing. **Nothing recorded** means the plugin has yet to see inside. Each location shows its last update time when available. **Imported** marks records that the plugin has yet to confirm in game. On **All**, the age appears with the selected item. The footer shows when the plugin saved the export.
 
 Entry counts describe current stacks and currencies. Item icons load from static.runelite.net. Items the game only names, such as herbs in a herb sack, are matched by name against the public price lists. Counters and other entries without an item ID use representative icons from `src/storage-icons.ts`. These icons do not affect search results.
 
@@ -66,3 +78,9 @@ STASH units are grouped by clue tier and labelled by location using [RuneLite ob
 The House tab shows full and partial sets first, followed by loose items and then empty sets for that furniture. Complete sets have green names. Dimmed icons mark missing pieces in set order. Empty sets count toward the set total. They do not count toward the entry total. Search by set name, stored item or missing piece. Shared pieces appear once, with the variant that has the most matching items. These groups describe the snapshot and do not establish whether a set can be withdrawn in game.
 
 Set names and piece order in `src/costume-sets.json` are adapted from the [OSRS Wiki costume room](https://oldschool.runescape.wiki/w/Costume_room) furniture tables by OSRS Wiki contributors, under [CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/). The adapted data uses RuneLite names and groups some variants together.
+
+## Credits
+
+Created using intellectual property belonging to Jagex Limited under the terms of [Jagex's Fan Content Policy](https://legal.jagex.com/docs/policies/fan-content-policy). This content is not endorsed by or affiliated with Jagex.
+
+The policy requires that wording in plain sight, so `src/shell.tsx` shows it on every page. The [Credits](http://localhost:5174/credits) page names everyone whose work the site uses, including [OSRS UI](https://osrsui.com) by [Austin Robinson](https://github.com/austinmrobinson). `public/licenses.txt` has the licenses of copied and adapted code and data, so add to both when you use something new. `npm run build` lists the bundled packages' licenses in `package-licenses.txt`.

@@ -1,5 +1,5 @@
-import { readOsrskit } from "./osrskit-storage.server";
-import { deathValues, fillPrices } from "./prices.server";
+import { formatTimestamp, parseExport } from "./export-file";
+import { deathValues, fillPrices } from "./prices";
 
 export type Item = {
   category: string;
@@ -34,19 +34,11 @@ export type StorageInfo = {
   imported?: boolean;
 };
 
-export async function snapshot() {
-  const { character, rows, storages, modified } = await readOsrskit();
-  if (
-    rows.some(
-      (r) =>
-        !r.storage ||
-        !r.category ||
-        !r.item_name ||
-        !Number.isSafeInteger(r.quantity),
-    )
-  )
-    throw Error("Invalid snapshot");
-  await fillPrices(rows);
+/** What the pages show, from the text of a storage.json last changed then. */
+export async function readSnapshot(text: string, modified: number) {
+  const { character, rows, storages, boats } = parseExport(text);
+  const priced = await fillPrices(rows);
+  const cargo = rows.filter((row) => row.category === "sailing");
   // Bank coins also count as a balance. Ultimate Ironmen have no bank, so no rows.
   const bankCoins = rows
     .filter((row) => row.category === "bank" && row.item_id === "995")
@@ -62,24 +54,15 @@ export async function snapshot() {
     rows,
     storages,
     values: deathValues(rows),
-    // Ages are relative to this, so server and browser render the same text.
-    now: Date.now(),
-    modified,
-  };
-}
-
-/** The boats in the plugin export with what is in their cargo holds. */
-export async function ships() {
-  const { character, rows, boats, modified } = await readOsrskit();
-  const cargo = rows.filter((row) => row.category === "sailing");
-  await fillPrices(cargo);
-  return {
-    character,
+    /** False if a price list was unavailable, so values are too low. */
+    priced,
+    /** The boats with what is in their cargo holds. */
     ships: boats.map((boat) => ({
       ...boat,
       cargo: cargo.filter((row) => row.storage === boat.storage.name),
     })),
-    now: Date.now(),
-    modified,
+    // The export's own updatedAt is when the storage last changed instead.
+    saved: formatTimestamp(new Date(modified).toISOString()),
   };
 }
+export type Snapshot = Awaited<ReturnType<typeof readSnapshot>>;

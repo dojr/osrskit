@@ -11,6 +11,8 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as CollectionLogRouteImport } from './routes/collection-log'
+import { Route as CreditsRouteImport } from './routes/credits'
+import { Route as FaqRouteImport } from './routes/faq'
 import { Route as LootRouteImport } from './routes/loot'
 import { Route as ShipsRouteImport } from './routes/ships'
 import { Route as StorageLogRouteImport } from './routes/storage-log'
@@ -23,6 +25,16 @@ const IndexRoute = IndexRouteImport.update({
 const CollectionLogRoute = CollectionLogRouteImport.update({
   id: '/collection-log',
   path: '/collection-log',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CreditsRoute = CreditsRouteImport.update({
+  id: '/credits',
+  path: '/credits',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FaqRoute = FaqRouteImport.update({
+  id: '/faq',
+  path: '/faq',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LootRoute = LootRouteImport.update({
@@ -44,6 +56,8 @@ const StorageLogRoute = StorageLogRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/collection-log': typeof CollectionLogRoute
+  '/credits': typeof CreditsRoute
+  '/faq': typeof FaqRoute
   '/loot': typeof LootRoute
   '/ships': typeof ShipsRoute
   '/storage-log': typeof StorageLogRoute
@@ -51,6 +65,8 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/collection-log': typeof CollectionLogRoute
+  '/credits': typeof CreditsRoute
+  '/faq': typeof FaqRoute
   '/loot': typeof LootRoute
   '/ships': typeof ShipsRoute
   '/storage-log': typeof StorageLogRoute
@@ -59,21 +75,47 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/collection-log': typeof CollectionLogRoute
+  '/credits': typeof CreditsRoute
+  '/faq': typeof FaqRoute
   '/loot': typeof LootRoute
   '/ships': typeof ShipsRoute
   '/storage-log': typeof StorageLogRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/collection-log' | '/loot' | '/ships' | '/storage-log'
+  fullPaths:
+    | '/'
+    | '/collection-log'
+    | '/credits'
+    | '/faq'
+    | '/loot'
+    | '/ships'
+    | '/storage-log'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/collection-log' | '/loot' | '/ships' | '/storage-log'
-  id: '__root__' | '/' | '/collection-log' | '/loot' | '/ships' | '/storage-log'
+  to:
+    | '/'
+    | '/collection-log'
+    | '/credits'
+    | '/faq'
+    | '/loot'
+    | '/ships'
+    | '/storage-log'
+  id:
+    | '__root__'
+    | '/'
+    | '/collection-log'
+    | '/credits'
+    | '/faq'
+    | '/loot'
+    | '/ships'
+    | '/storage-log'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   CollectionLogRoute: typeof CollectionLogRoute
+  CreditsRoute: typeof CreditsRoute
+  FaqRoute: typeof FaqRoute
   LootRoute: typeof LootRoute
   ShipsRoute: typeof ShipsRoute
   StorageLogRoute: typeof StorageLogRoute
@@ -93,6 +135,20 @@ declare module '@tanstack/react-router' {
       path: '/collection-log'
       fullPath: '/collection-log'
       preLoaderRoute: typeof CollectionLogRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/credits': {
+      id: '/credits'
+      path: '/credits'
+      fullPath: '/credits'
+      preLoaderRoute: typeof CreditsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/faq': {
+      id: '/faq'
+      path: '/faq'
+      fullPath: '/faq'
+      preLoaderRoute: typeof FaqRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/loot': {
@@ -122,6 +178,8 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   CollectionLogRoute: CollectionLogRoute,
+  CreditsRoute: CreditsRoute,
+  FaqRoute: FaqRoute,
   LootRoute: LootRoute,
   ShipsRoute: ShipsRoute,
   StorageLogRoute: StorageLogRoute,
