@@ -48,6 +48,51 @@
 .log-set-complete h2 {
   color: var(--osrs-green);
 }
+.potion-title {
+  justify-content: space-between;
+  padding-inline: calc(6 * var(--osrs-px));
+  color: var(--osrs-orange);
+}
+.potion-title .potion-vials,
+.potion-count {
+  color: var(--osrs-white);
+}
+.potion-list {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+.potion-list button {
+  display: flex;
+  align-items: center;
+  gap: calc(4 * var(--osrs-px));
+  min-height: calc(36 * var(--osrs-px));
+  padding: calc(2 * var(--osrs-px)) calc(6 * var(--osrs-px));
+  text-align: left;
+  outline: none;
+}
+/* Rows alternate, as in the game. */
+.potion-list button:is(:nth-child(4n + 1), :nth-child(4n + 2)) {
+  background: rgb(255 255 255 / 0.06);
+}
+.potion-list button:is(:hover, :focus-visible) {
+  background: rgb(255 255 255 / 0.12);
+}
+.potion-list button:focus-visible {
+  box-shadow: inset 0 0 0 var(--osrs-px) var(--osrs-yellow);
+}
+.potion-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: calc(36 * var(--osrs-px));
+  height: calc(32 * var(--osrs-px));
+}
+.potion-count {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: calc(10 * var(--osrs-px));
+  font-family: var(--osrs-font-small);
+}
 .log-detail {
   display: flex;
   flex-wrap: wrap;

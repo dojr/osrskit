@@ -116,7 +116,7 @@ function Plugins() {
           </h2>
           <p>
             {snapshot.state === "waiting"
-              ? "In the osrskit-plugin project, run the command below and enable OSRSKit in RuneLite."
+              ? "In the osrskit-plugin project, run the command below and enable OSRS Kit in RuneLite."
               : "Check the local OSRSKit export. This page will retry automatically."}
           </p>
           {snapshot.state === "waiting" && (

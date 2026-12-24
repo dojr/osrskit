@@ -22,19 +22,26 @@ export const isRanking = (sort: LogSort) =>
 
 /** Which GP value to show and rank by. */
 export type Valuation = "price" | "alch";
+/** Its coins can only be spent on fees, so totals of what is owned skip them. */
+export const deathsCoffer = "Death's Coffer";
 export const itemValue = (item: Item, by: Valuation) =>
   (item[by] ?? 0) * item.quantity;
 export const totalValue = (items: Item[], by: Valuation) =>
   items.reduce((total, item) => total + itemValue(item, by), 0);
 
 /** The sorts that can tell the current view's items apart. The first is the default. */
-export function sortOptions(view: "location" | "house" | "mixed") {
+export function sortOptions(view: "location" | "bank" | "house" | "mixed") {
   const sorts: LogSort[] = {
     location: ["name", "quantity", "value", "stored"] as const,
+    // Arranged by its owner, so that comes first.
+    bank: ["stored", "name", "quantity", "value"] as const,
     house: ["name", "complete", "value", "stored"] as const,
     mixed: ["name", "quantity", "value", "updated", "stored"] as const,
   }[view].slice();
-  return sorts.map((value) => ({ value, label: labels[value] }));
+  return sorts.map((value) => ({
+    value,
+    label: view === "bank" && value === "stored" ? "Bank order" : labels[value],
+  }));
 }
 
 const byName = (a: Item, b: Item) =>
@@ -62,6 +69,33 @@ export function sortItems(items: Item[], sort: LogSort, by: Valuation) {
     default:
       return items;
   }
+}
+
+/** The bank as the game shows it, with the main tab first. */
+export function bankTabs(items: Item[]): LogSection[] {
+  return Array.from({ length: 10 }, (_, tab) => ({
+    name: tab ? "Tab " + tab : "Main tab",
+    items: items.filter((item) => item.tab === tab),
+  })).filter((section) => section.items.length);
+}
+
+export const potionStorage = "Potion Storage";
+/** Potion Storage as the game groups it, plus the vials it counts in each heading. */
+export function potionSections(items: Item[]): LogSection[] {
+  const group = ({ item_id, item_name, potion }: Item) =>
+    potion?.favourite
+      ? "Favourites"
+      : item_id === "229"
+        ? "Vials"
+        : item_name.endsWith("(unf)")
+          ? "Unfinished Potions"
+          : "Potions";
+  return ["Favourites", "Potions", "Unfinished Potions", "Vials"]
+    .map((name) => ({
+      name,
+      items: items.filter((item) => group(item) === name),
+    }))
+    .filter((section) => section.items.length);
 }
 
 /** Sorts costume sets, keeping stored sets, then loose items, then empty sets. */

@@ -47,7 +47,8 @@ button {
 }
 
 /* Item icons are 36 x 32 game pixels. */
-.osrs-item-slot img {
+.osrs-item-slot img,
+.potion-icon img {
   width: calc(36 * var(--osrs-px));
   height: calc(32 * var(--osrs-px));
   max-width: none;
@@ -240,6 +241,8 @@ button {
   min-width: 0;
 }
 .pane-heading {
+  /* Holds the floated tools when there are few lines beside them. */
+  display: flow-root;
   padding: calc(3 * var(--osrs-px)) calc(6 * var(--osrs-px));
   border-bottom: calc(2 * var(--osrs-px)) solid var(--line);
 }
@@ -247,15 +250,37 @@ button {
 .pane-tools {
   float: right;
   display: flex;
+  flex-direction: column;
+  width: calc(170 * var(--osrs-px));
+  gap: calc(3 * var(--osrs-px));
+  margin: calc(2 * var(--osrs-px)) 0 calc(2 * var(--osrs-px))
+    calc(6 * var(--osrs-px));
+}
+.pane-tools .page-search {
+  width: 100%;
+}
+.sort-row {
+  display: flex;
   align-items: center;
   gap: calc(5 * var(--osrs-px));
-  margin: calc(2 * var(--osrs-px)) 0 0 calc(6 * var(--osrs-px));
 }
-.pane-tools .osrs-select-trigger {
-  width: calc(124 * var(--osrs-px));
+.sort-row .osrs-select-trigger {
+  flex: 1;
 }
 @media (max-width: 760px) {
-  .pane-tools > span {
+  /* The search takes its own line, with the sort beside the name under it. */
+  .pane-tools {
+    display: contents;
+  }
+  .pane-tools .page-search {
+    margin-block: calc(2 * var(--osrs-px)) calc(5 * var(--osrs-px));
+  }
+  .sort-row {
+    float: right;
+    width: calc(124 * var(--osrs-px));
+    margin-left: calc(6 * var(--osrs-px));
+  }
+  .sort-row > span {
     display: none;
   }
 }
@@ -265,7 +290,8 @@ button {
 .value-toggle b {
   white-space: nowrap;
 }
-.value-toggle svg {
+.value-toggle svg,
+.source-switch svg {
   display: inline;
   width: calc(10 * var(--osrs-px));
   height: calc(10 * var(--osrs-px));
@@ -275,7 +301,8 @@ button {
   filter: drop-shadow(var(--osrs-px) var(--osrs-px) 0 #000);
 }
 .value-toggle:is(:hover, :focus-visible),
-.value-toggle:is(:hover, :focus-visible) svg {
+.value-toggle:is(:hover, :focus-visible) svg,
+.source-switch:is(:hover, :focus-visible) svg {
   color: var(--osrs-white);
   outline: none;
 }

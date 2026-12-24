@@ -1,0 +1,36 @@
+.ship-parts {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(min(100%, calc(200 * var(--osrs-px))), 1fr)
+  );
+  gap: calc(2 * var(--osrs-px)) calc(6 * var(--osrs-px));
+  padding: calc(6 * var(--osrs-px));
+}
+.ship-parts li {
+  display: flex;
+  align-items: center;
+  gap: calc(6 * var(--osrs-px));
+  min-width: 0;
+}
+.ship-parts .osrs-item-slot {
+  flex: none;
+}
+.ship-parts b {
+  color: var(--osrs-white);
+}
+.ship-parts small {
+  display: block;
+  font-size: inherit;
+  color: #c9c0ad;
+}
+.ship-empty {
+  padding: calc(6 * var(--osrs-px));
+  text-align: center;
+}
+.log-title a {
+  color: var(--osrs-orange);
+}
+.log-title a:is(:hover, :focus-visible) {
+  color: var(--osrs-white);
+}
