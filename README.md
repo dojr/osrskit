@@ -51,7 +51,7 @@ The site opens on the [Storage Log](http://localhost:5174/storage-log). On **All
 
 Each view shows the total value of its items. For a whole category, select it on the **All** tab. Click it to switch between Grand Exchange and high alch values. The choice also applies to the Value sort and the selected item, and stays in the URL. High alch values come from the [OSRS Wiki item list](https://prices.runescape.wiki/api/v1/osrs/mapping), which covers tradeable items. Untradeable items count as nothing in both totals.
 
-Right-click an item, or press and hold on a touch screen, to add it to **Favourites**. That tab lists each favourite wherever it is stored, with a location filter in the sidebar. Favourites that are not in the snapshot are listed as **Not stored**. They are kept per character in this browser's local storage, and `src/favourites.tsx` is the only file that knows that.
+Right-click an item, or press and hold on a touch screen, to add it to **Favourites**. That tab lists every favourite item under **All favorite items**, wherever it is stored. Items that are not in the snapshot are listed as **Not stored**. Right-click a category or location in the sidebar to add all of it, which gives it its own entry in the Favourites sidebar. They are kept per character in this browser's local storage, and `src/favourites.tsx` is the only file that knows that.
 
 The GP total in the top right opens a list of balances. Select one to open its location. The total includes coins and coffers, active death storage coins and bank coins. Bank coins also appear as **Bank Coins** under Coins & coffers and count once in **All locations**. Accounts without a bank have no such entry. Carryable copies of coin stacks are excluded to avoid duplication.
 

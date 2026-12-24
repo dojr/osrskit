@@ -32,7 +32,17 @@ import {
   PotionList,
   StorageError,
 } from "../storage";
-import { ItemMenu, itemKey, useFavourites } from "../favourites";
+import {
+  ItemMenu,
+  itemKey,
+  parsePlace,
+  placeData,
+  placeKey,
+  PlaceMenu,
+  useFavouritePlaces,
+  useFavourites,
+  type Place,
+} from "../favourites";
 import { houseSets, type LogSection, type MissingPiece } from "../house-sets";
 import {
   alphabetical,
@@ -239,6 +249,15 @@ function Balance({
 
 const favouritesTab = "favourites";
 
+type ViewOption = {
+  value: string;
+  label: string;
+  group?: string;
+  items: Item[];
+  /** What the option lists. The catch-alls are not a place. */
+  place?: Place;
+};
+
 function StorageLog() {
   const { character, rows, storages, values, modified, now } =
     Route.useLoaderData();
@@ -294,79 +313,128 @@ function StorageLog() {
     (a, b) => alphabetical.compare(categoryInfo(a)[0], categoryInfo(b)[0]),
   );
   const favourites = useFavourites(character);
+  const favouritePlaces = useFavouritePlaces(character);
+  const favouriteItems = new Set(favourites.list.map(itemKey));
   const favouriteRows = rows.filter(
-    (item) => !item.copy && favourites.has(itemKey(item)),
+    (item) => !item.copy && favouriteItems.has(itemKey(item)),
   );
   const favouriting = category === favouritesTab;
   const active =
     category && (favouriting || tabs.includes(category))
       ? category
       : groups.find((group) => group.name === location)?.category;
-  const stash = active === "stash";
-  const locations = favouriting
-    ? groupItems(favouriteRows)
-    : groups.filter((group) => group.category === active);
-  locations.sort((a, b) =>
-    stash
-      ? compareStashes(a.name, b.name)
-      : alphabetical.compare(a.name, b.name),
-  );
-  const options = active
-    ? locations.map(({ name, items }) => {
-        const [group, label] = stash ? stashParts(name) : [undefined, name];
-        return { value: name, label, group, items };
-      })
-    : [
-        {
-          value: "",
-          label: "All locations",
-          group: undefined,
-          items: rows.filter((item) => !item.copy),
-        },
-        ...tabs.map((key) => ({
-          value: key,
-          label: categoryInfo(key)[0],
-          group: undefined,
-          items: rows.filter((item) => item.category === key),
-        })),
-      ];
-  if (favouriting)
-    options.unshift({
-      value: "",
-      label: "All favourites",
-      group: undefined,
-      items: favouriteRows,
+  const categoryOption = (key: string): ViewOption => ({
+    value: key,
+    label: categoryInfo(key)[0],
+    items: rows.filter((item) => item.category === key),
+    place: { category: key },
+  });
+  function favouriteOptions(): ViewOption[] {
+    const byLabel = (a: ViewOption, b: ViewOption) =>
+      alphabetical.compare(a.label, b.label);
+    const places = favouritePlaces.list.map((key): ViewOption => {
+      const place = parsePlace(key);
+      if (place.name === undefined)
+        return { ...categoryOption(key), group: "Categories" };
+      // Kept when it is not in the export, so it can still be removed.
+      const { category, name, items } = groups.find(
+        (group) => placeKey(group) === key,
+      ) ?? { category: place.category, name: place.name, items: [] };
+      return {
+        value: key,
+        label: name,
+        group: "Locations",
+        items,
+        place: { category, name },
+      };
     });
-  const emptyLabel = (name: string) =>
-    favouriting
-      ? "No favourites yet"
-      : stash
-        ? "Unfilled"
-        : observed.has(name)
-          ? "Empty"
-          : "Nothing recorded";
+    const all: ViewOption = {
+      value: "",
+      label: "All favorite items",
+      items: favouriteRows,
+    };
+    return [
+      // With only places added, open the first of those.
+      ...(favourites.list.length || !places.length ? [all] : []),
+      ...places.filter(({ place }) => !place?.name).sort(byLabel),
+      ...places.filter(({ place }) => place?.name).sort(byLabel),
+    ];
+  }
+  function locationOptions(): ViewOption[] {
+    const stash = active === "stash";
+    return groups
+      .filter((group) => group.category === active)
+      .sort((a, b) =>
+        stash
+          ? compareStashes(a.name, b.name)
+          : alphabetical.compare(a.name, b.name),
+      )
+      .map(({ category, name, items }) => {
+        const [group, label] = stash ? stashParts(name) : [undefined, name];
+        return { value: name, label, group, items, place: { category, name } };
+      });
+  }
+  const options: ViewOption[] = favouriting
+    ? favouriteOptions()
+    : active
+      ? locationOptions()
+      : [
+          {
+            value: "",
+            label: "All locations",
+            items: rows.filter((item) => !item.copy),
+          },
+          ...tabs.map(categoryOption),
+        ];
+  const emptyLabel = ({ value, place }: ViewOption) =>
+    favouriting && !value
+      ? favourites.list.length
+        ? "Not stored"
+        : "No favourites yet"
+      : place?.name === undefined
+        ? "Nothing recorded"
+        : place.category === "stash"
+          ? "Unfilled"
+          : observed.has(place.name)
+            ? "Empty"
+            : "Nothing recorded";
   const selected =
     options.find(
-      (option) => option.value === (active ? (location ?? "") : overview),
+      (option) =>
+        option.value ===
+        (favouriting
+          ? (rawLocation ?? "")
+          : active
+            ? (location ?? "")
+            : overview),
     ) ??
     options.find((option) => option.items.length) ??
     options[0];
+  // Set when a single location is selected, which may have its own layout.
+  const { category: kind, name: place } = selected.place?.name
+    ? selected.place
+    : {};
+  const stash = kind === "stash";
   const selectionSearch = (value: string): LogSearch =>
     active
       ? { category: active, location: value || undefined, ...kept }
       : { overview: value || undefined, ...kept };
-  const menuLabel = active ? "Storage location" : "Category overview";
+  const menuLabel = favouriting
+    ? "Favourites"
+    : active
+      ? "Storage location"
+      : "Category overview";
   const locationLink = useRef<HTMLAnchorElement>(null);
   useEffect(() => {
     locationLink.current?.scrollIntoView({ block: "nearest" });
   }, [active, selected.value]);
 
   const term = query.trim().toLowerCase();
-  const house = active === "poh";
+  const house = kind === "poh";
   // Listed by item, so locations are mixed until one is chosen.
-  const mixed = !active || (favouriting && !selected.value);
+  const mixed = !place;
   const notStored =
-    favouriting && mixed
+    favouriting && !selected.value
       ? favourites.list.filter(
           (piece) =>
             !favouriteRows.some((row) => itemKey(row) === itemKey(piece)),
@@ -375,18 +443,18 @@ function StorageLog() {
   const empty = !selected.items.length && !notStored.length;
   const unfilled = empty && stash;
   const sorts = sortOptions(
-    house ? "house" : active === "bank" ? "bank" : mixed ? "mixed" : "location",
+    house ? "house" : kind === "bank" ? "bank" : mixed ? "mixed" : "location",
   );
   // The choice stays in the URL while browsing views that do not offer it.
   const sort = (sorts.find(({ value }) => value === rawSort) ?? sorts[0]).value;
   const sorted = sortItems(selected.items, sort, by);
   // The game's own layout, in place of the usual grid.
   const potions =
-    active === "bank" && selected.value === potionStorage && sort === "stored";
+    kind === "bank" && place === potionStorage && sort === "stored";
   const sections: LogSection[] = unfilled
-    ? [{ name: "", items: [], slots: stashRequirements.get(selected.value) }]
+    ? [{ name: "", items: [], slots: stashRequirements.get(place ?? "") }]
     : house
-      ? sortSets(houseSets(sorted, selected.value, rows), sort, by)
+      ? sortSets(houseSets(sorted, place ?? "", rows), sort, by)
       : !active && !selected.value && !isRanking(sort)
         ? tabs.map((key) => ({
             name: categoryInfo(key)[0],
@@ -394,7 +462,7 @@ function StorageLog() {
           }))
         : potions
           ? potionSections(sorted)
-          : active === "bank" &&
+          : kind === "bank" &&
               sort === "stored" &&
               sorted.some((item) => item.tab)
             ? bankTabs(sorted)
@@ -426,17 +494,15 @@ function StorageLog() {
     section.slots?.every((piece) => !("id" in piece)),
   );
   const stats: [string, string][] = [
-    empty
-      ? ["Status", emptyLabel(selected.value)]
-      : ["Entries", fmt(entries.length)],
+    empty ? ["Status", emptyLabel(selected)] : ["Entries", fmt(entries.length)],
   ];
-  if (stash)
+  if (stash) {
+    const units = groups.filter((group) => group.category === "stash");
     stats.push([
       "Units filled",
-      locations.filter((group) => group.items.length).length +
-        "/" +
-        locations.length,
+      units.filter((unit) => unit.items.length).length + "/" + units.length,
     ]);
+  }
   if (mixed)
     stats.push([
       "Locations",
@@ -447,20 +513,19 @@ function StorageLog() {
       "Sets complete",
       completedSets.length + "/" + visibleSets.length,
     ]);
-  const coffer = active && selected.value === deathsCoffer;
+  const coffer = place === deathsCoffer;
   if (coffer)
     stats.push(["Not withdrawable", "Only pays death fees and boss instances"]);
   const owned = coffer
     ? entries
     : entries.filter((item) => item.storage !== deathsCoffer);
-  if (!mixed && (!empty || observed.has(selected.value))) {
+  if (place && (!empty || observed.has(place))) {
     // A storage is stamped as a whole, so all of its items agree.
-    const updated =
-      selected.items[0]?.updated ?? observed.get(selected.value) ?? "";
+    const updated = selected.items[0]?.updated ?? observed.get(place) ?? "";
     // Non-breaking, so narrow screens wrap before the age and not inside it.
     const since = age(updated, now).replaceAll(" ", " ");
     stats.push([
-      imported.has(selected.value) ? "Imported" : "Last updated",
+      imported.has(place) ? "Imported" : "Last updated",
       updated ? updated + (since && " (" + since + ")") : "Not recorded",
     ]);
   }
@@ -501,39 +566,46 @@ function StorageLog() {
       <Panes
         label={menuLabel}
         list={
-          <div className="osrs-list" key={active ?? "all"}>
-            {optionGroups(options).map(([group, items]) => (
-              <section key={group ?? ""}>
-                {group && <h2>{group}</h2>}
-                {items.map((option) => (
-                  <Link
-                    key={option.value}
-                    className={
-                      option.items.length
-                        ? "osrs-list-item"
-                        : "osrs-list-item muted"
-                    }
-                    title={
-                      option.items.length ? undefined : emptyLabel(option.value)
-                    }
-                    aria-label={
-                      option.items.length
-                        ? undefined
-                        : option.label + " · " + emptyLabel(option.value)
-                    }
-                    to="/storage-log"
-                    search={selectionSearch(option.value)}
-                    activeOptions={{ exact: true }}
-                    aria-current={option === selected ? "page" : undefined}
-                    data-selected={option === selected || undefined}
-                    ref={option === selected ? locationLink : undefined}
-                  >
-                    {option.label}
-                  </Link>
-                ))}
-              </section>
-            ))}
-          </div>
+          <PlaceMenu character={character}>
+            <div className="osrs-list" key={active ?? "all"}>
+              {optionGroups(options).map(([group, items]) => (
+                <section key={group ?? ""}>
+                  {group && <h2>{group}</h2>}
+                  {items.map((option) => (
+                    <Link
+                      key={option.value}
+                      {...(option.place &&
+                        placeData(
+                          placeKey(option.place),
+                          option.place.name ?? option.label,
+                        ))}
+                      className={
+                        option.items.length
+                          ? "osrs-list-item"
+                          : "osrs-list-item muted"
+                      }
+                      title={
+                        option.items.length ? undefined : emptyLabel(option)
+                      }
+                      aria-label={
+                        option.items.length
+                          ? undefined
+                          : option.label + " · " + emptyLabel(option)
+                      }
+                      to="/storage-log"
+                      search={selectionSearch(option.value)}
+                      activeOptions={{ exact: true }}
+                      aria-current={option === selected ? "page" : undefined}
+                      data-selected={option === selected || undefined}
+                      ref={option === selected ? locationLink : undefined}
+                    >
+                      {option.label}
+                    </Link>
+                  ))}
+                </section>
+              ))}
+            </div>
+          </PlaceMenu>
         }
         picker={
           <OptionSelect
@@ -545,7 +617,7 @@ function StorageLog() {
                 option.label +
                 (option.items.length
                   ? ""
-                  : " (" + emptyLabel(option.value).toLowerCase() + ")"),
+                  : " (" + emptyLabel(option).toLowerCase() + ")"),
               group: option.group,
               muted: !option.items.length,
             }))}
@@ -555,7 +627,7 @@ function StorageLog() {
         }
       >
         <PaneHeading
-          title={active && !favouriting ? selected.value : selected.label}
+          title={place ?? selected.label}
           stats={stats}
           tools={
             <div className="pane-tools">
@@ -620,10 +692,10 @@ function StorageLog() {
               : undefined
           }
           empty={
-            favouriting && empty
-              ? "Right-click an item to add it to your favourites"
+            favouriting && !options.some((option) => option.place) && empty
+              ? "Right-click an item, category or location to add it to your favourites"
               : empty
-                ? emptyLabel(selected.value)
+                ? emptyLabel(selected)
                 : undefined
           }
           by={by}
