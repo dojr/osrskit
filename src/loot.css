@@ -1,0 +1,201 @@
+.loot-character {
+  min-width: calc(110 * var(--osrs-px));
+}
+.loot-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: calc(4 * var(--osrs-px)) calc(8 * var(--osrs-px));
+  min-height: calc(30 * var(--osrs-px));
+  padding: calc(2 * var(--osrs-px)) calc(6 * var(--osrs-px));
+  text-align: center;
+}
+.loot-notice .osrs-input {
+  width: calc(110 * var(--osrs-px));
+}
+
+/* ---------- Drop target ---------- */
+.loot-drop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  /* Leaving the page is only noticed if nothing in here takes the drag. */
+  pointer-events: none;
+  background: rgb(0 0 0 / 0.7);
+}
+.loot-drop div {
+  padding: calc(24 * var(--osrs-px)) calc(40 * var(--osrs-px));
+  border: calc(2 * var(--osrs-px)) dashed var(--osrs-orange);
+  background: var(--osrs-stone);
+  color: var(--osrs-yellow);
+}
+
+/* ---------- Before any loot is added ---------- */
+.loot-welcome {
+  flex: 1;
+  min-height: 0;
+}
+.loot-welcome > div:first-child > div {
+  display: flex;
+  flex-direction: column;
+  gap: calc(10 * var(--osrs-px));
+  max-width: calc(400 * var(--osrs-px));
+  margin: auto;
+  padding: calc(20 * var(--osrs-px)) calc(8 * var(--osrs-px));
+}
+.loot-welcome p {
+  text-wrap: pretty;
+}
+.loot-welcome :is(h1, .loot-buttons) {
+  text-align: center;
+}
+.loot-welcome h1,
+.loot-welcome b {
+  color: var(--osrs-yellow);
+}
+.loot-welcome dt {
+  color: var(--osrs-white);
+}
+.loot-welcome dd + dt {
+  margin-top: calc(6 * var(--osrs-px));
+}
+.loot-welcome code {
+  display: block;
+  overflow-wrap: anywhere;
+  font-family: inherit;
+  color: var(--osrs-yellow);
+}
+.loot-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: calc(6 * var(--osrs-px));
+}
+.loot-hint {
+  color: #c9c0ad;
+}
+
+/* ---------- Sources ---------- */
+.loot-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.loot-table :is(th, td) {
+  padding: calc(3 * var(--osrs-px)) calc(6 * var(--osrs-px));
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.loot-table :is(th, td):first-child {
+  text-align: left;
+}
+.loot-table th {
+  position: sticky;
+  top: 0;
+  /* Over the links that cover the rows. */
+  z-index: 1;
+  font-weight: inherit;
+  color: var(--osrs-white);
+  background: linear-gradient(rgb(0 0 0 / 0.25) 0 0), var(--osrs-stone);
+}
+.loot-table td {
+  color: var(--osrs-yellow);
+}
+.loot-table td:last-child {
+  white-space: nowrap;
+  color: #c9c0ad;
+}
+.loot-table tbody tr {
+  /* So the name's link can cover the row. */
+  position: relative;
+}
+.loot-table tbody tr:nth-child(odd) {
+  background: rgb(255 255 255 / 0.06);
+}
+.loot-table tbody tr:is(:hover, :focus-within) {
+  background: rgb(255 255 255 / 0.12);
+}
+.loot-table a {
+  color: var(--osrs-orange);
+  outline: none;
+}
+.loot-table a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.loot-table a:focus-visible::after {
+  box-shadow: inset 0 0 0 var(--osrs-px) var(--osrs-yellow);
+}
+.loot-table tr:hover a {
+  color: var(--osrs-white);
+}
+
+/* ---------- A source's kills ---------- */
+.loot-chart {
+  padding: calc(6 * var(--osrs-px));
+}
+.loot-bars {
+  display: flex;
+  height: calc(60 * var(--osrs-px));
+  border-block: var(--osrs-px) solid rgb(255 255 255 / 0.12);
+}
+.loot-bars button {
+  display: flex;
+  flex: 1;
+  align-items: flex-end;
+  justify-content: center;
+  min-width: 0;
+  /* The gap between bars, which still belongs to one of them. */
+  padding-inline: calc(0.5 * var(--osrs-px));
+  outline: none;
+}
+.loot-bars span {
+  width: 100%;
+  max-width: calc(24 * var(--osrs-px));
+  background: var(--osrs-orange);
+}
+.loot-bars button:is(:hover, :focus-visible) {
+  background: rgb(255 255 255 / 0.1);
+}
+.loot-bars button:is(:hover, :focus-visible) span {
+  background: var(--osrs-yellow);
+}
+.loot-chart-ends {
+  display: flex;
+  justify-content: space-between;
+}
+.loot-chart > :is(.loot-chart-most, .loot-chart-ends) {
+  color: #c9c0ad;
+}
+.loot-none,
+.loot-more {
+  padding: calc(6 * var(--osrs-px));
+  text-align: center;
+}
+.log-set small {
+  display: block;
+  font-size: inherit;
+  color: #c9c0ad;
+}
+
+@media (max-width: 760px) {
+  /* Shares the logo's row with the menu, however long the name is. */
+  .loot-character {
+    flex: 1 1 calc(60 * var(--osrs-px));
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  .loot-table :is(th, td) {
+    padding-inline: calc(4 * var(--osrs-px));
+  }
+  .loot-table td:first-child {
+    overflow-wrap: anywhere;
+  }
+  .loot-table :is(th, td):last-child {
+    display: none;
+  }
+}

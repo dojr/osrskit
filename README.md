@@ -37,6 +37,20 @@ This launches a separate RuneLite development client with OSRSKit loaded. It use
 
 [Ships](http://localhost:5174/ships) shows each boat's port, hitpoints, facilities, parts and cargo hold. The cargo hold heading opens that boat in the Storage Log. Icons come from the game's own part and facility icon items, listed in `src/ship-icons.ts`.
 
+## Loot
+
+[Loot](http://localhost:5174/loot) shows what every boss, monster, clue and chest gave you. Drop your RuneLite loot anywhere on the page, or pick it with **Loot files**. It takes any of these, together or one at a time.
+
+- `~/.runelite/loots` from the [Loot Logger](https://runelite.net/plugin-hub/show/loot-logger) plugin has every kill with its date and drops.
+- `~/.runelite/profiles2/$rsprofile--1.properties` has the totals of RuneLite's own Loot Tracker, and your character names. It also has other plugins' data. The page only keeps the loot and names.
+- `~/.runelite` has both. The page only looks in those two folders.
+
+Files are read in the browser and the loot is kept there, in IndexedDB. Nothing is sent to the server. Drop newer files to update it, or folders from other computers to add them. Loot Logger does not sync between computers. Kills that are already saved are not counted again, so the same files can be dropped any number of times.
+
+Loot Logger records what Loot Tracker sends it, so the two are never added together. Each source shows the higher count, and the higher quantity of each item. Kills that only Loot Tracker counted have no dates and are left out of the chart and **Latest loot**. Loot Tracker forgets a source after a year without loot from it, but the page keeps the highest total it was given. Values use current prices, not the price on the day.
+
+`src/loot-data.ts` reads and combines the files, `src/loot-store.ts` saves them and `src/loot-sources.ts` sorts sources into tabs. New bosses need adding to the list there, or they are listed under **Monsters**. Run `npm test` to test how files are read and combined.
+
 ## Design
 
 The interface is built with [OSRS UI](https://osrsui.com) and follows its [Collection Log recipe](https://osrsui.com/recipes/collection-log). `src/components/ui`, `src/lib` and `src/styles/osrs.css` come from its shadcn registry. Add a component with `npx shadcn@latest add https://osrsui.com/r/<name>.json`. Keep local changes in `src/style.css` so components can be reinstalled.

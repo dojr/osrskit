@@ -16,10 +16,8 @@ function lookup(prices: Price[]) {
     byName.set(name, byName.has(name) ? undefined : price);
   }
   return {
-    price: (item: Item) =>
-      item.item_id === "995"
-        ? 1
-        : (byId.get(item.item_id) ?? byName.get(item.item_name)),
+    price: (id: string, name: string) =>
+      id === "995" ? 1 : (byId.get(id) ?? byName.get(name)),
     /** An icon ID for this item name, falling back to uncharged/empty tradeable variants. */
     id: (name: string) =>
       ids.get(name) ??
@@ -64,30 +62,42 @@ async function loadAlchs() {
   );
 }
 
-/** Keeps a result for an hour, or retries after a minute. Coins always count. */
-function cached(load: () => Promise<Lookup>) {
-  let result: Promise<Lookup>;
+/** Every item's name by ID, noted and untradeable ones included. */
+async function loadNames(): Promise<Record<string, string>> {
+  const response = await fetch(
+    "https://static.runelite.net/cache/item/names.json",
+    { signal: AbortSignal.timeout(5000) },
+  );
+  if (!response.ok) throw new Error("Item names unavailable");
+  return response.json();
+}
+
+/** Keeps a result for an hour, or retries after a minute. */
+function cached<T>(load: () => Promise<T>, fallback: () => T) {
+  let result: Promise<T>;
   let expires = 0;
   return () => {
     if (Date.now() >= expires) {
       expires = Date.now() + 60 * 60_000;
       result = load().catch(() => {
         expires = Date.now() + 60_000;
-        return lookup([]);
+        return fallback();
       });
     }
     return result;
   };
 }
-const getPrices = cached(loadPrices);
-const getAlchs = cached(loadAlchs);
+// Coins always count, even with nothing loaded.
+const getPrices = cached(loadPrices, () => lookup([]));
+const getAlchs = cached(loadAlchs, () => lookup([]));
+const getNames = cached(loadNames, (): Record<string, string> => ({}));
 
 /** Sets each item's prices, and an icon if it is only known by name. */
 export async function fillPrices(rows: Item[]) {
   const [prices, alchs] = await Promise.all([getPrices(), getAlchs()]);
   for (const row of rows) {
-    row.price = prices.price(row);
-    row.alch = alchs.price(row);
+    row.price = prices.price(row.item_id, row.item_name);
+    row.alch = alchs.price(row.item_id, row.item_name);
     if (!row.item_id)
       row.iconId ??= prices.id(row.item_name) ?? alchs.id(row.item_name);
   }
@@ -102,4 +112,22 @@ export function deathValues(rows: Item[]) {
     else value.unpriced.push(item.item_name);
   }
   return values;
+}
+
+/** An item's name, guide price and high alch value. */
+export type ItemInfo = [name: string, price?: number, alch?: number];
+/**
+ * Every item, as JSON. Loot is only known to the browser, so it gets the whole
+ * list instead of asking for the items it needs.
+ */
+export async function itemInfo() {
+  const [names, prices, alchs] = await Promise.all([
+    getNames(),
+    getPrices(),
+    getAlchs(),
+  ]);
+  const items: Record<string, ItemInfo> = {};
+  for (const [id, name] of Object.entries(names))
+    items[id] = [name, prices.price(id, name), alchs.price(id, name)];
+  return JSON.stringify(items);
 }
