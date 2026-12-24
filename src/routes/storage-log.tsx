@@ -30,6 +30,7 @@ import {
   ItemGrid,
   loadSnapshot,
   PotionList,
+  StorageError,
 } from "../storage";
 import { ItemMenu, itemKey, useFavourites } from "../favourites";
 import { houseSets, type LogSection, type MissingPiece } from "../house-sets";
@@ -55,7 +56,6 @@ type LogSearch = {
   overview?: string;
   sort?: string;
   value?: "alch";
-  source?: "osrskit";
 };
 export const Route = createFileRoute("/storage-log")({
   validateSearch: (search: Record<string, unknown>): LogSearch => ({
@@ -64,51 +64,19 @@ export const Route = createFileRoute("/storage-log")({
     location: typeof search.location === "string" ? search.location : undefined,
     sort: typeof search.sort === "string" ? search.sort : undefined,
     value: search.value === "alch" ? "alch" : undefined,
-    source: search.source === "osrskit" ? "osrskit" : undefined,
   }),
   head: () => ({ meta: [{ title: "Storage Log | OSRSKit" }] }),
-  loaderDeps: ({ search }) => ({ source: search.source }),
-  loader: ({ deps }) => loadSnapshot({ data: deps.source }),
+  loader: () => loadSnapshot(),
   shouldReload: false,
   component: StorageLog,
-  errorComponent: SnapshotError,
+  errorComponent: () => (
+    <Shell title="Storage Log">
+      <StorageError />
+    </Shell>
+  ),
 });
 
-/** Test switch between the DWMS snapshot and the companion plugin's own export. */
-function SourceSwitch() {
-  const { source } = Route.useSearch();
-  return (
-    <Link
-      className={buttonVariants({ size: "sm" }) + " source-switch"}
-      title={source ? "Show DWMS snapshot" : "Show plugin export"}
-      to="/storage-log"
-      search={(current) => ({
-        ...current,
-        source: source ? undefined : "osrskit",
-      })}
-    >
-      {source ? "Plugin" : "DWMS"}
-      <ArrowLeftRight aria-hidden />
-    </Link>
-  );
-}
-
-function SnapshotError() {
-  const { source } = Route.useSearch();
-  return (
-    <Shell title="Storage snapshot" bar={<SourceSwitch />}>
-      <div className="empty" role="alert">
-        Could not load the snapshot. Place a valid{" "}
-        {source
-          ? "plugin export at data/storage.json"
-          : "DWMS CSV at data/dwms-items.csv"}{" "}
-        and reload.
-      </div>
-    </Shell>
-  );
-}
-
-// DWMS supplies a representative icon for requirements with alternatives.
+// A single icon can represent several alternatives.
 const stashRequirements = new Map(
   Object.entries(requirements).map(([unit, pieces]) => [
     stashLabel("STASH #" + unit),
@@ -280,10 +248,9 @@ function StorageLog() {
     overview,
     sort: rawSort,
     value,
-    source,
   } = Route.useSearch();
   // Carried between views.
-  const kept = { sort: rawSort, value, source };
+  const kept = { sort: rawSort, value };
   const by: Valuation = value ?? "price";
   const navigate = Route.useNavigate();
   const [query, setQuery] = useState("");
@@ -304,8 +271,7 @@ function StorageLog() {
     }
     return groups;
   }, [rows, storages]);
-  // Links may predate a boat's name or a STASH unit's label, or come from the
-  // other source, which may not know the name.
+  // Links may predate a boat's name or a STASH unit's label.
   const location =
     rawLocation &&
     (groups.find(
@@ -494,7 +460,7 @@ function StorageLog() {
     // Non-breaking, so narrow screens wrap before the age and not inside it.
     const since = age(updated, now).replaceAll(" ", " ");
     stats.push([
-      imported.has(selected.value) ? "Imported from DWMS" : "Last updated",
+      imported.has(selected.value) ? "Imported" : "Last updated",
       updated ? updated + (since && " (" + since + ")") : "Not recorded",
     ]);
   }
@@ -505,7 +471,6 @@ function StorageLog() {
       bar={
         <>
           <DeathWarnings values={values} />
-          <SourceSwitch />
           <Balance
             rows={rows}
             open={(search) => {
@@ -515,11 +480,7 @@ function StorageLog() {
           />
         </>
       }
-      source={
-        <>
-          {source ? "Plugin export" : "DWMS snapshot"} · {modified}
-        </>
-      }
+      source={"Plugin export · " + modified}
     >
       <nav className="osrs-tabs-list tab-row" aria-label="Storage categories">
         {[undefined, favouritesTab, ...tabs].map((key) => (
@@ -646,7 +607,7 @@ function StorageLog() {
           </button>
         </PaneHeading>
         <LogEntries
-          key={JSON.stringify([source, active, selected.value, term, sort])}
+          key={JSON.stringify([active, selected.value, term, sort])}
           character={character}
           sections={visible}
           house={house}

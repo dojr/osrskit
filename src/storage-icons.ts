@@ -1,7 +1,7 @@
-// Display only. DWMS exports some stacks by name, including labels shared
-// by multiple item variants. Minigame counters use the plugin's own sprites:
+// Display icons for counters and stacks without an item ID.
+// Representative minigame icons based on Thource's mappings.
 // https://github.com/Thource/dude-wheres-my-stuff/tree/main/src/main/java/dev/thource/runelite/dudewheresmystuff/minigames
-export const dwmsIcons = new Map<string, string>([
+export const storageIcons = new Map<string, string>([
   ["Bow strings (Bow string spool)", "1777"],
   ["Butterfly net", "10010"],
   ["Prayer potion(1)", "143"],

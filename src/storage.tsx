@@ -18,13 +18,20 @@ import {
 import { ItemSlot } from "@/components/ui/item-slot";
 import { itemData } from "./favourites";
 import type { MissingPiece } from "./house-sets";
-import { snapshot, type Item, type Source } from "./data.server";
+import { snapshot, type Item } from "./data.server";
 
-export const loadSnapshot = createServerFn({ method: "GET" })
-  .validator((source: unknown): Source =>
-    source === "osrskit" ? "osrskit" : "dwms",
-  )
-  .handler(({ data }) => snapshot(data));
+export const loadSnapshot = createServerFn({ method: "GET" }).handler(() =>
+  snapshot(),
+);
+
+export function StorageError() {
+  return (
+    <div className="empty" role="alert">
+      Could not read ~/.runelite/plugin-data/osrskit/storage.json. Enable
+      OSRSKit in RuneLite, log in, then reload this page.
+    </div>
+  );
+}
 
 type Category = [string, LucideIcon];
 const categories: Record<string, Category> = {
@@ -49,7 +56,7 @@ const compact = new Intl.NumberFormat("en-US", {
 export const fmt = (n: number) => n.toLocaleString("en-US");
 
 const relative = new Intl.RelativeTimeFormat("en");
-/** Time since a DWMS "YYYY-MM-DD HH:MM UTC" stamp, or "" if it is not one. */
+/** Time since a "YYYY-MM-DD HH:MM UTC" stamp, or "" if it is not one. */
 export function age(updated: string, now: number) {
   const time = Date.parse(updated.replace(" UTC", "Z").replace(" ", "T"));
   if (Number.isNaN(time)) return "";

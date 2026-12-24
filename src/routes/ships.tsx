@@ -9,7 +9,7 @@ import type { MissingPiece } from "../house-sets";
 import { shipIcon } from "../ship-icons";
 import { OptionSelect, PaneHeading, Panes, Shell } from "../shell";
 import { ItemMenu } from "../favourites";
-import { age, fmt, ItemGrid, Sprite } from "../storage";
+import { age, fmt, ItemGrid, Sprite, StorageError } from "../storage";
 import "../storage-log.css";
 import "../ships.css";
 
@@ -24,10 +24,7 @@ export const Route = createFileRoute("/ships")({
   component: Ships,
   errorComponent: () => (
     <Shell title="Ships" closable>
-      <div className="empty" role="alert">
-        Could not load your ships. Place a valid plugin export at
-        data/storage.json and reload.
-      </div>
+      <StorageError />
     </Shell>
   ),
 });
@@ -132,7 +129,6 @@ function ShipDetails({
             <Link
               to="/storage-log"
               search={{
-                source: "osrskit",
                 category: storage.category,
                 location: storage.name,
               }}
