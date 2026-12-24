@@ -1,7 +1,7 @@
 import { compareStashes, stashLabel, stashParts } from "../stash";
 import requirements from "../stash-requirements.json";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { memo, useMemo, useState, useRef, useEffect } from "react";
+import { useMemo, useState, useRef, useEffect } from "react";
 import { ArrowLeftRight, ChevronDown } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import {
@@ -10,7 +10,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { ItemSlot } from "@/components/ui/item-slot";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import type { Item } from "../data.server";
 import {
@@ -28,15 +27,20 @@ import {
   DeathWarnings,
   fmt,
   groupItems,
+  ItemGrid,
   loadSnapshot,
-  SnapshotError,
-  Sprite,
+  PotionList,
 } from "../storage";
+import { ItemMenu, itemKey, useFavourites } from "../favourites";
 import { houseSets, type LogSection, type MissingPiece } from "../house-sets";
 import {
   alphabetical,
+  bankTabs,
   isRanking,
+  deathsCoffer,
   itemValue,
+  potionSections,
+  potionStorage,
   sortItems,
   sortOptions,
   sortSets,
@@ -51,6 +55,7 @@ type LogSearch = {
   overview?: string;
   sort?: string;
   value?: "alch";
+  source?: "osrskit";
 };
 export const Route = createFileRoute("/storage-log")({
   validateSearch: (search: Record<string, unknown>): LogSearch => ({
@@ -59,13 +64,49 @@ export const Route = createFileRoute("/storage-log")({
     location: typeof search.location === "string" ? search.location : undefined,
     sort: typeof search.sort === "string" ? search.sort : undefined,
     value: search.value === "alch" ? "alch" : undefined,
+    source: search.source === "osrskit" ? "osrskit" : undefined,
   }),
   head: () => ({ meta: [{ title: "Storage Log | OSRSKit" }] }),
-  loader: () => loadSnapshot(),
+  loaderDeps: ({ search }) => ({ source: search.source }),
+  loader: ({ deps }) => loadSnapshot({ data: deps.source }),
   shouldReload: false,
   component: StorageLog,
   errorComponent: SnapshotError,
 });
+
+/** Test switch between the DWMS snapshot and the companion plugin's own export. */
+function SourceSwitch() {
+  const { source } = Route.useSearch();
+  return (
+    <Link
+      className={buttonVariants({ size: "sm" }) + " source-switch"}
+      title={source ? "Show DWMS snapshot" : "Show plugin export"}
+      to="/storage-log"
+      search={(current) => ({
+        ...current,
+        source: source ? undefined : "osrskit",
+      })}
+    >
+      {source ? "Plugin" : "DWMS"}
+      <ArrowLeftRight aria-hidden />
+    </Link>
+  );
+}
+
+function SnapshotError() {
+  const { source } = Route.useSearch();
+  return (
+    <Shell title="Storage snapshot" bar={<SourceSwitch />}>
+      <div className="empty" role="alert">
+        Could not load the snapshot. Place a valid{" "}
+        {source
+          ? "plugin export at data/storage.json"
+          : "DWMS CSV at data/dwms-items.csv"}{" "}
+        and reload.
+      </div>
+    </Shell>
+  );
+}
 
 // DWMS supplies a representative icon for requirements with alternatives.
 const stashRequirements = new Map(
@@ -75,105 +116,91 @@ const stashRequirements = new Map(
   ]),
 );
 
-// Keep the icon grid stable while inspecting different entries.
-const ItemGrid = memo(function ItemGrid({
-  items,
-  inspect,
-}: {
-  items: (Item | MissingPiece)[];
-  inspect: (item: Item | MissingPiece) => void;
-}) {
-  return (
-    <div className="log-grid">
-      {items.map((item, i) => {
-        const missing = "id" in item;
-        const id = missing ? item.id : item.item_id || item.iconId;
-        const n = missing ? 1 : item.quantity;
-        const label = missing
-          ? item.name + " · Missing"
-          : item.item_name + " × " + fmt(n) + " · " + item.storage;
-        return (
-          <button
-            key={i}
-            className={missing ? "log-missing" : undefined}
-            aria-label={label}
-            title={label}
-            onMouseEnter={() => inspect(item)}
-            onFocus={() => inspect(item)}
-            onClick={() => inspect(item)}
-          >
-            <ItemSlot quantity={n}>
-              <Sprite
-                id={id}
-                fallback={missing ? undefined : categoryInfo(item.category)[1]}
-              />
-            </ItemSlot>
-          </button>
-        );
-      })}
-    </div>
-  );
-});
-
 function LogEntries({
+  character,
   sections,
   house,
   unfilled,
+  counts,
+  vials,
   empty,
   by,
   now,
 }: {
+  character?: string;
   sections: LogSection[];
   house: boolean;
   unfilled: boolean;
-  empty: boolean;
+  /** Whether headings say how many items they have. */
+  counts: boolean;
+  /** Set to show Potion Storage as the game does. */
+  vials?: number;
+  /** What to say when nothing is stored, rather than filtered out. */
+  empty?: string;
   by: Valuation;
   /** Set when locations are mixed, to show the selected item's age. */
   now?: number;
 }) {
   const [item, inspect] = useState<Item | MissingPiece>();
   if (!sections.length)
-    return (
-      <div className="empty">
-        {empty ? "Nothing recorded" : "No matching entries"}
-      </div>
-    );
+    return <div className="empty">{empty ?? "No matching entries"}</div>;
   return (
     <>
       <ScrollArea className="pane-scroll">
-        {sections.map(({ name, items, slots }) => {
-          const grid = (
-            <ItemGrid key={name} items={slots ?? items} inspect={inspect} />
-          );
-          if (!name) return grid;
-          if (house) {
-            const complete = slots?.every((piece) => !("id" in piece));
+        <ItemMenu character={character}>
+          {sections.map(({ name, items, slots }) => {
+            if (vials !== undefined) {
+              // Counted in every heading, so only listed when searched for.
+              if (name === "Vials" && sections.length > 1) return null;
+              return (
+                <section key={name}>
+                  <h2 className="log-title potion-title osrs-text-bold">
+                    {name}
+                    <span>
+                      Vials: <span className="potion-vials">{fmt(vials)}</span>
+                    </span>
+                  </h2>
+                  <PotionList items={items} inspect={inspect} />
+                </section>
+              );
+            }
+            const grid = (
+              <ItemGrid key={name} items={slots ?? items} inspect={inspect} />
+            );
+            if (!name) return grid;
+            if (house) {
+              const complete = slots?.every((piece) => !("id" in piece));
+              return (
+                <section
+                  className={complete ? "log-set log-set-complete" : "log-set"}
+                  key={name}
+                >
+                  <h2 className={items.length ? undefined : "muted"}>{name}</h2>
+                  {grid}
+                </section>
+              );
+            }
             return (
-              <section
-                className={complete ? "log-set log-set-complete" : "log-set"}
-                key={name}
-              >
-                <h2 className={items.length ? undefined : "muted"}>{name}</h2>
+              <section key={name}>
+                <h2 className="log-title osrs-text-bold">
+                  {name} {counts && <b>{fmt(items.length)}</b>}
+                </h2>
                 {grid}
               </section>
             );
-          }
-          return (
-            <section key={name}>
-              <h2 className="log-title osrs-text-bold">
-                {name} <b>{fmt(items.length)}</b>
-              </h2>
-              {grid}
-            </section>
-          );
-        })}
+          })}
+        </ItemMenu>
       </ScrollArea>
       <div className="log-detail">
         {item && "id" in item ? (
           <>
             <span>
               <b>{item.name}</b> ·{" "}
-              {house ? "Missing from this set" : "Required for this STASH"}
+              {house
+                ? "Missing from this set"
+                : unfilled
+                  ? "Required for this STASH"
+                  : "Not stored anywhere"}
             </span>
             {house && <span>#{item.id}</span>}
           </>
@@ -189,6 +216,7 @@ function LogEntries({
             </span>
             <span>
               {item.storage}
+              {item.storage === deathsCoffer && " (not withdrawable)"}
               {item.item_id && " · #" + item.item_id}
               {now !== undefined &&
                 item.updated &&
@@ -215,7 +243,7 @@ function Balance({
 }) {
   const money = rows.filter(
     (item) =>
-      item.category === "coins" ||
+      (item.category === "coins" && item.storage !== deathsCoffer) ||
       (item.category === "death" && item.item_id === "995"),
   );
   return (
@@ -241,17 +269,21 @@ function Balance({
   );
 }
 
+const favouritesTab = "favourites";
+
 function StorageLog() {
-  const { rows, storages, values, modified, now } = Route.useLoaderData();
+  const { character, rows, storages, values, modified, now } =
+    Route.useLoaderData();
   const {
     category,
     location: rawLocation,
     overview,
     sort: rawSort,
     value,
+    source,
   } = Route.useSearch();
   // Carried between views.
-  const kept = { sort: rawSort, value };
+  const kept = { sort: rawSort, value, source };
   const by: Valuation = value ?? "price";
   const navigate = Route.useNavigate();
   const [query, setQuery] = useState("");
@@ -264,36 +296,67 @@ function StorageLog() {
       category: "stash",
       name,
     }));
-    for (const storage of [...storages, ...units])
-      if (!recorded.has(key(storage))) groups.push({ ...storage, items: [] });
+    // The plugin export lists empty STASH units itself, so skip repeats.
+    for (const storage of [...storages, ...units]) {
+      if (recorded.has(key(storage))) continue;
+      recorded.add(key(storage));
+      groups.push({ ...storage, items: [] });
+    }
     return groups;
   }, [rows, storages]);
-  // Links may predate a boat's name or a STASH unit's label.
+  // Links may predate a boat's name or a STASH unit's label, or come from the
+  // other source, which may not know the name.
   const location =
     rawLocation &&
-    (groups.find((group) => group.name.startsWith(rawLocation + " · "))?.name ??
+    (groups.find(
+      ({ name }) =>
+        name.startsWith(rawLocation + " · ") ||
+        rawLocation.startsWith(name + " · "),
+    )?.name ??
       stashLabel(rawLocation));
+  const observed = new Map(
+    storages
+      .filter((storage) => storage.observed)
+      .map((storage) => [storage.name, storage.updated]),
+  );
+  const imported = new Set(
+    storages
+      .filter((storage) => storage.imported)
+      .map((storage) => storage.name),
+  );
   const tabs = [...new Set(groups.map((group) => group.category))].sort(
     (a, b) => alphabetical.compare(categoryInfo(a)[0], categoryInfo(b)[0]),
   );
+  const favourites = useFavourites(character);
+  const favouriteRows = rows.filter(
+    (item) => !item.copy && favourites.has(itemKey(item)),
+  );
+  const favouriting = category === favouritesTab;
   const active =
-    category && tabs.includes(category)
+    category && (favouriting || tabs.includes(category))
       ? category
       : groups.find((group) => group.name === location)?.category;
-  const locations = groups.filter((group) => group.category === active);
+  const stash = active === "stash";
+  const locations = favouriting
+    ? groupItems(favouriteRows)
+    : groups.filter((group) => group.category === active);
   locations.sort((a, b) =>
-    active === "stash"
+    stash
       ? compareStashes(a.name, b.name)
       : alphabetical.compare(a.name, b.name),
   );
   const options = active
     ? locations.map(({ name, items }) => {
-        const [group, label] =
-          active === "stash" ? stashParts(name) : [undefined, name];
+        const [group, label] = stash ? stashParts(name) : [undefined, name];
         return { value: name, label, group, items };
       })
     : [
-        { value: "", label: "All locations", group: undefined, items: rows },
+        {
+          value: "",
+          label: "All locations",
+          group: undefined,
+          items: rows.filter((item) => !item.copy),
+        },
         ...tabs.map((key) => ({
           value: key,
           label: categoryInfo(key)[0],
@@ -301,14 +364,30 @@ function StorageLog() {
           items: rows.filter((item) => item.category === key),
         })),
       ];
-  const emptyLabel = active === "stash" ? "Unfilled" : "Nothing recorded";
+  if (favouriting)
+    options.unshift({
+      value: "",
+      label: "All favourites",
+      group: undefined,
+      items: favouriteRows,
+    });
+  const emptyLabel = (name: string) =>
+    favouriting
+      ? "No favourites yet"
+      : stash
+        ? "Unfilled"
+        : observed.has(name)
+          ? "Empty"
+          : "Nothing recorded";
   const selected =
-    options.find((option) => option.value === (active ? location : overview)) ??
+    options.find(
+      (option) => option.value === (active ? (location ?? "") : overview),
+    ) ??
     options.find((option) => option.items.length) ??
     options[0];
   const selectionSearch = (value: string): LogSearch =>
     active
-      ? { category: active, location: value, ...kept }
+      ? { category: active, location: value || undefined, ...kept }
       : { overview: value || undefined, ...kept };
   const menuLabel = active ? "Storage location" : "Category overview";
   const locationLink = useRef<HTMLAnchorElement>(null);
@@ -318,12 +397,26 @@ function StorageLog() {
 
   const term = query.trim().toLowerCase();
   const house = active === "poh";
-  const empty = !selected.items.length;
-  const unfilled = empty && active === "stash";
-  const sorts = sortOptions(house ? "house" : active ? "location" : "mixed");
+  // Listed by item, so locations are mixed until one is chosen.
+  const mixed = !active || (favouriting && !selected.value);
+  const notStored =
+    favouriting && mixed
+      ? favourites.list.filter(
+          (piece) =>
+            !favouriteRows.some((row) => itemKey(row) === itemKey(piece)),
+        )
+      : [];
+  const empty = !selected.items.length && !notStored.length;
+  const unfilled = empty && stash;
+  const sorts = sortOptions(
+    house ? "house" : active === "bank" ? "bank" : mixed ? "mixed" : "location",
+  );
   // The choice stays in the URL while browsing views that do not offer it.
   const sort = (sorts.find(({ value }) => value === rawSort) ?? sorts[0]).value;
   const sorted = sortItems(selected.items, sort, by);
+  // The game's own layout, in place of the usual grid.
+  const potions =
+    active === "bank" && selected.value === potionStorage && sort === "stored";
   const sections: LogSection[] = unfilled
     ? [{ name: "", items: [], slots: stashRequirements.get(selected.value) }]
     : house
@@ -333,7 +426,18 @@ function StorageLog() {
             name: categoryInfo(key)[0],
             items: sorted.filter((item) => item.category === key),
           }))
-        : [{ name: "", items: sorted }];
+        : potions
+          ? potionSections(sorted)
+          : active === "bank" &&
+              sort === "stored" &&
+              sorted.some((item) => item.tab)
+            ? bankTabs(sorted)
+            : [
+                { name: "", items: sorted },
+                ...(notStored.length
+                  ? [{ name: "Not stored", items: [], slots: notStored }]
+                  : []),
+              ];
   const matches = (item: Item | MissingPiece) => {
     const fields =
       "id" in item
@@ -356,16 +460,18 @@ function StorageLog() {
     section.slots?.every((piece) => !("id" in piece)),
   );
   const stats: [string, string][] = [
-    empty ? ["Status", emptyLabel] : ["Entries", fmt(entries.length)],
+    empty
+      ? ["Status", emptyLabel(selected.value)]
+      : ["Entries", fmt(entries.length)],
   ];
-  if (active === "stash")
+  if (stash)
     stats.push([
       "Units filled",
       locations.filter((group) => group.items.length).length +
         "/" +
         locations.length,
     ]);
-  if (!active)
+  if (mixed)
     stats.push([
       "Locations",
       fmt(new Set(entries.map((item) => item.storage)).size),
@@ -375,30 +481,31 @@ function StorageLog() {
       "Sets complete",
       completedSets.length + "/" + visibleSets.length,
     ]);
-  if (active && !empty) {
-    // DWMS stamps a storage as a whole, so all of its items agree.
-    const { updated } = selected.items[0];
+  const coffer = active && selected.value === deathsCoffer;
+  if (coffer)
+    stats.push(["Not withdrawable", "Only pays death fees and boss instances"]);
+  const owned = coffer
+    ? entries
+    : entries.filter((item) => item.storage !== deathsCoffer);
+  if (!mixed && (!empty || observed.has(selected.value))) {
+    // A storage is stamped as a whole, so all of its items agree.
+    const updated =
+      selected.items[0]?.updated ?? observed.get(selected.value) ?? "";
     // Non-breaking, so narrow screens wrap before the age and not inside it.
     const since = age(updated, now).replaceAll(" ", " ");
     stats.push([
-      "Last updated",
+      imported.has(selected.value) ? "Imported from DWMS" : "Last updated",
       updated ? updated + (since && " (" + since + ")") : "Not recorded",
     ]);
   }
 
   return (
     <Shell
-      title="Storage Log - Magitek"
-      search={
-        <PageSearch
-          label="Search storage log"
-          value={query}
-          onChange={setQuery}
-        />
-      }
+      title={"Storage Log" + (character ? " - " + character : "")}
       bar={
         <>
           <DeathWarnings values={values} />
+          <SourceSwitch />
           <Balance
             rows={rows}
             open={(search) => {
@@ -408,10 +515,14 @@ function StorageLog() {
           />
         </>
       }
-      source={"DWMS snapshot · " + modified}
+      source={
+        <>
+          {source ? "Plugin export" : "DWMS snapshot"} · {modified}
+        </>
+      }
     >
       <nav className="osrs-tabs-list tab-row" aria-label="Storage categories">
-        {[undefined, ...tabs].map((key) => (
+        {[undefined, favouritesTab, ...tabs].map((key) => (
           <Link
             key={key ?? "all"}
             className={tabClass}
@@ -441,11 +552,13 @@ function StorageLog() {
                         ? "osrs-list-item"
                         : "osrs-list-item muted"
                     }
-                    title={option.items.length ? undefined : emptyLabel}
+                    title={
+                      option.items.length ? undefined : emptyLabel(option.value)
+                    }
                     aria-label={
                       option.items.length
                         ? undefined
-                        : option.label + " · " + emptyLabel
+                        : option.label + " · " + emptyLabel(option.value)
                     }
                     to="/storage-log"
                     search={selectionSearch(option.value)}
@@ -471,7 +584,7 @@ function StorageLog() {
                 option.label +
                 (option.items.length
                   ? ""
-                  : " (" + emptyLabel.toLowerCase() + ")"),
+                  : " (" + emptyLabel(option.value).toLowerCase() + ")"),
               group: option.group,
               muted: !option.items.length,
             }))}
@@ -481,27 +594,34 @@ function StorageLog() {
         }
       >
         <PaneHeading
-          title={active ? selected.value : selected.label}
+          title={active && !favouriting ? selected.value : selected.label}
           stats={stats}
           tools={
-            !empty && (
-              <div className="pane-tools">
-                <span>Sort:</span>
-                <OptionSelect
-                  label="Sort by"
-                  options={sorts}
-                  value={sort}
-                  onChange={(value) =>
-                    navigate({
-                      search: (current) => ({
-                        ...current,
-                        sort: value === sorts[0].value ? undefined : value,
-                      }),
-                    })
-                  }
-                />
-              </div>
-            )
+            <div className="pane-tools">
+              <PageSearch
+                label="Search storage log"
+                value={query}
+                onChange={setQuery}
+              />
+              {!empty && (
+                <div className="sort-row">
+                  <span>Sort:</span>
+                  <OptionSelect
+                    label="Sort by"
+                    options={sorts}
+                    value={sort}
+                    onChange={(value) =>
+                      navigate({
+                        search: (current) => ({
+                          ...current,
+                          sort: value === sorts[0].value ? undefined : value,
+                        }),
+                      })
+                    }
+                  />
+                </div>
+              )}
+            </div>
           }
         >
           <button
@@ -521,18 +641,32 @@ function StorageLog() {
             }
           >
             {by === "alch" ? "High alch" : "GE value"}:{" "}
-            <b>{fmt(totalValue(entries, by))} GP</b>
+            <b>{fmt(totalValue(owned, by))} GP</b>
             <ArrowLeftRight aria-hidden />
           </button>
         </PaneHeading>
         <LogEntries
-          key={JSON.stringify([active, selected.value, term, sort])}
+          key={JSON.stringify([source, active, selected.value, term, sort])}
+          character={character}
           sections={visible}
           house={house}
           unfilled={unfilled}
-          empty={empty}
+          counts={!active}
+          vials={
+            potions
+              ? (selected.items.find((item) => item.item_id === "229")
+                  ?.quantity ?? 0)
+              : undefined
+          }
+          empty={
+            favouriting && empty
+              ? "Right-click an item to add it to your favourites"
+              : empty
+                ? emptyLabel(selected.value)
+                : undefined
+          }
           by={by}
-          now={active ? undefined : now}
+          now={mixed ? now : undefined}
         />
       </Panes>
     </Shell>

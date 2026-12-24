@@ -41,7 +41,21 @@ category,storage,item_id,item_name,noted,quantity,updated
 
 The local test copy is independent of the source account. To refresh it during testing, replace the file and reload the site. Delete the copy when the replacement data source is ready. The optional RuneLite item name cache goes at `.cache/runelite-items.json`. Both directories are ignored by Git. Keep these files out of public assets and commits.
 
-The displayed timestamp is the CSV modification time. Death storage reflects the snapshot and cannot confirm current in-game safety. The GP total counts the DWMS coins tab plus coins in active death storage. Carryable copies of coin stacks are excluded to avoid duplication.
+The displayed timestamp is the CSV modification time. Death storage reflects the snapshot and cannot confirm current in-game safety. The GP total counts the DWMS coins tab plus coins in active death storage and coins in the bank. Bank coins are also listed as **Bank Coins** under Coins & coffers, but only once in **All locations**. Accounts without a bank, such as Ultimate Ironmen, have no such entry. Carryable copies of coin stacks are excluded to avoid duplication.
+
+### OSRSKit export
+
+As a test, the Storage Log can also read the companion plugin's own `storage.json`. Copy or symlink it to `data/storage.json`, then use the DWMS / Plugin button in the top bar or add `?source=osrskit` to the URL. A symlink to the plugin's file shows its latest export on each reload.
+
+```sh
+ln -s ~/.runelite/plugin-data/osrskit/storage.json data/storage.json
+```
+
+Only containers in the export are listed, plus every STASH unit. **Empty** means the plugin looked inside and found nothing, and **Nothing recorded** means it has not seen inside yet. STASH units work as they do for DWMS.
+
+## Ships
+
+[Ships](http://localhost:5174/ships) shows each boat's port, hitpoints, facilities, parts and cargo hold. It always reads `data/storage.json`, as DWMS does not record fittings. The cargo hold heading opens that boat in the Storage Log. Icons come from the game's own part and facility icon items, listed in `src/ship-icons.ts`.
 
 ## Design
 
@@ -53,9 +67,11 @@ The interface is built with [OSRS UI](https://osrsui.com) and follows its [Colle
 
 The site opens on the [Storage Log](http://localhost:5174/storage-log). On **All**, choose **All locations** for the full log or select a category in the sidebar to see its items across every location. Locations are alphabetical, grouped by clue difficulty for STASH units. Each category tab opens its first location with something in it. Choose another location from the sidebar or mobile menu. Press `/` to search by name, ID or location within the current view. To search everything, start from **All locations** on the **All** tab. The grid shortens large stacks to K and M like the game does. Hover, focus or tap an icon for the exact quantity and storage location. You can bookmark the selected tab, location and sort.
 
-**Sort** reorders the current view and stays selected while you browse. **Name** is the default. **Stored order** follows the CSV, which lists items as DWMS recorded them. Both work everywhere, as does **Value**. Value is the whole stack, with unpriced items last. **Quantity** is available outside the House tab, and **Recently updated** on **All**. Quantity, Value and Recently updated rank everything in one list on **All locations** instead of grouping by category. On the House tab, sorting moves whole sets, **Most complete** puts sets with the fewest gaps first, and stored order follows each set's first stored piece.
+**Sort** reorders the current view and stays selected while you browse. **Name** is the default. **Stored order** follows the CSV, which lists items as DWMS recorded them. Both work everywhere, as does **Value**. The Bank tab starts in **Bank order** instead, which is the in-game order. The plugin export also splits the bank into its tabs, main tab first, and shows Potion Storage as the game does: favourites, potions, then unfinished potions, each as its fullest dose. It adds how many full potions the doses make. Value is the whole stack, with unpriced items last. **Quantity** is available outside the House tab, and **Recently updated** on **All**. Quantity, Value and Recently updated rank everything in one list on **All locations** instead of grouping by category. On the House tab, sorting moves whole sets, **Most complete** puts sets with the fewest gaps first, and stored order follows each set's first stored piece.
 
 Each view shows the total value of its items. For a whole category, select it on the **All** tab. Click it to switch between Grand Exchange and high alch values. The choice also applies to the Value sort and the selected item, and stays in the URL. High alch values come from the [OSRS Wiki item list](https://prices.runescape.wiki/api/v1/osrs/mapping), which covers tradeable items. Untradeable items count as nothing in both totals.
+
+Right-click an item, or press and hold on a touch screen, to add it to **Favourites**. That tab lists each favourite wherever it is stored, with a location filter in the sidebar. Favourites that are not in the snapshot are listed as **Not stored**. They are kept per character in this browser's local storage, and `src/favourites.tsx` is the only file that knows that.
 
 The GP total in the top right opens a list of balances. Select one to open its location.
 

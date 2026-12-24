@@ -1,37 +1,35 @@
 import { createServerFn } from "@tanstack/react-start";
-import { useState } from "react";
+import { memo, useState } from "react";
 import {
   Backpack,
   Coins,
   Skull,
+  Star,
   House,
   Sailboat,
   Globe,
+  Landmark,
   Trophy,
   Box,
   Package,
   TriangleAlert,
   type LucideIcon,
 } from "lucide-react";
-import { snapshot, type Item } from "./data.server";
-import { Shell } from "./shell";
+import { ItemSlot } from "@/components/ui/item-slot";
+import { itemData } from "./favourites";
+import type { MissingPiece } from "./house-sets";
+import { snapshot, type Item, type Source } from "./data.server";
 
-export const loadSnapshot = createServerFn({ method: "GET" }).handler(() =>
-  snapshot(),
-);
-export function SnapshotError() {
-  return (
-    <Shell title="Storage snapshot">
-      <div className="empty" role="alert">
-        Could not load the snapshot. Place a valid DWMS CSV at
-        data/dwms-items.csv and reload.
-      </div>
-    </Shell>
-  );
-}
+export const loadSnapshot = createServerFn({ method: "GET" })
+  .validator((source: unknown): Source =>
+    source === "osrskit" ? "osrskit" : "dwms",
+  )
+  .handler(({ data }) => snapshot(data));
 
 type Category = [string, LucideIcon];
 const categories: Record<string, Category> = {
+  favourites: ["Favourites", Star],
+  bank: ["Bank", Landmark],
   carryable: ["Carryable", Backpack],
   death: ["Death storage", Skull],
   coins: ["Coins & coffers", Coins],
@@ -97,6 +95,97 @@ export function Sprite({
     />
   );
 }
+// Keep the icon grid stable while inspecting different entries.
+export const ItemGrid = memo(function ItemGrid({
+  items,
+  inspect,
+}: {
+  items: (Item | MissingPiece)[];
+  inspect: (item: Item | MissingPiece) => void;
+}) {
+  return (
+    <div className="log-grid">
+      {items.map((item, i) => {
+        const missing = "id" in item;
+        const id = missing ? item.id : item.item_id || item.iconId;
+        const n = missing ? 1 : item.quantity;
+        const label = missing
+          ? item.name + " · Missing"
+          : item.item_name + " × " + fmt(n) + " · " + item.storage;
+        return (
+          <button
+            key={i}
+            className={missing ? "log-missing" : undefined}
+            aria-label={label}
+            title={label}
+            {...itemData(item)}
+            onMouseEnter={() => inspect(item)}
+            onFocus={() => inspect(item)}
+            onClick={() => inspect(item)}
+          >
+            <ItemSlot quantity={n}>
+              <Sprite
+                id={id}
+                fallback={missing ? undefined : categoryInfo(item.category)[1]}
+              />
+            </ItemSlot>
+          </button>
+        );
+      })}
+    </div>
+  );
+});
+
+/** Potion Storage's own list, with two potions to a row. */
+export const PotionList = memo(function PotionList({
+  items,
+  inspect,
+}: {
+  items: Item[];
+  inspect: (item: Item) => void;
+}) {
+  return (
+    <div className="potion-list">
+      {items.map((item) => {
+        // The game leaves a space before the dose, unlike the item's name.
+        const name = (item.potion?.name ?? item.item_name).replace(
+          /\s*(\(\d\))$/,
+          " $1",
+        );
+        // Unfinished potions and weapon poisons are not counted in doses.
+        const doses = Number(/\((\d)\)$/.exec(name)?.[1]);
+        return (
+          <button
+            key={item.item_id}
+            {...itemData(item)}
+            data-item-name={name}
+            onMouseEnter={() => inspect(item)}
+            onFocus={() => inspect(item)}
+            onClick={() => inspect(item)}
+          >
+            <span className="potion-icon">
+              <Sprite id={String(item.potion?.id ?? item.item_id)} />
+            </span>
+            <span>
+              {name}
+              <span className="potion-count">
+                <span>
+                  {doses ? "Doses" : "Quantity"}: {fmt(item.quantity)}
+                </span>
+                {doses > 1 && (
+                  <span title={"Full " + doses + "-dose potions"}>
+                    Potions: {fmt(Math.floor(item.quantity / doses))}
+                  </span>
+                )}
+              </span>
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+});
+
 export function DeathWarnings({
   values,
 }: {
