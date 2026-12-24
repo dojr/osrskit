@@ -56,7 +56,10 @@ export const storageIcons = new Map<string, string>([
 
   ["Bottomless compost bucket", "22994"],
   ["Buckets of sand", "1783"],
+  ["Compost", "6032"],
   ["Plant cure", "6036"],
   ["Secateurs / Magic secateurs", "5329"],
+  ["Supercompost", "6034"],
+  ["Ultracompost", "21483"],
   ["Watering can", "5331"],
 ]);
