@@ -189,6 +189,7 @@ button {
 /* ---------- Linked file ---------- */
 .file-live {
   color: var(--osrs-green);
+  cursor: help;
 }
 .file-notice {
   justify-content: center;

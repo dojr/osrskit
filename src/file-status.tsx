@@ -7,6 +7,11 @@ import {
   type ButtonProps,
 } from "@/components/ui/button";
 import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import {
   canLink,
   chooseAgain,
   chooseFile,
@@ -125,6 +130,9 @@ export function ShareStatus({ id }: { id: string }) {
   );
 }
 
+const liveHint =
+  "Updates after each export. That's about once an hour with Export automatically turned on in OSRSKit.";
+
 /** Whether the page updates itself, and how old what it shows is. */
 export function FileStatus() {
   const { data, link } = useLinkedFile();
@@ -132,9 +140,16 @@ export function FileStatus() {
   const live = link === "live";
   return (
     <footer>
-      <span className={live ? "file-live" : undefined}>
-        {live ? "Live" : link === "once" ? "Not live" : "Paused"}
-      </span>
+      {live ? (
+        <Tooltip>
+          <TooltipTrigger className="file-live" aria-description={liveHint}>
+            Live
+          </TooltipTrigger>
+          <TooltipContent>{liveHint}</TooltipContent>
+        </Tooltip>
+      ) : (
+        <span>{link === "once" ? "Not live" : "Paused"}</span>
+      )}
       <ExportAge saved={data.saved} />
       {data.prices?.complete === false && (
         <span>Prices unavailable, retrying</span>

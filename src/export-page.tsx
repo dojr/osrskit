@@ -8,12 +8,7 @@ import {
 import { CopyPath, localPath, pasteHint } from "./copy-path";
 import type { Snapshot } from "./data";
 import { ChooseFile } from "./file-status";
-import {
-  canFollow,
-  dismissProblem,
-  onPhone,
-  useLinkedFile,
-} from "./linked-file";
+import { dismissProblem, onPhone, useLinkedFile } from "./linked-file";
 import { useShare } from "./shares";
 import { Shell } from "./shell";
 
@@ -111,14 +106,12 @@ const Problem = () => {
 /** Where to find a plugin's file and how to open it, with a way back. */
 function PluginFile({
   title,
-  intro,
   finding,
   copying,
   path,
   back,
 }: {
   title: string;
-  intro: ReactNode;
   /** Where the file is, on the computer it was saved on. */
   finding: string;
   /** How to get there with the path instead. */
@@ -144,7 +137,6 @@ function PluginFile({
         <LeftArrowHoveredBtn />
       </button>
       <h1 className="osrs-text-bold">{title}</h1>
-      <p>{intro}</p>
       <ChooseFile disabled={opening}>
         {opening ? "Opening..." : "Choose file"}
       </ChooseFile>
@@ -174,14 +166,6 @@ function OpenFile() {
       {plugin === "osrskit" ? (
         <PluginFile
           title="Open your OSRSKit export"
-          intro={
-            <>
-              Choose or drop your storage.json.{" "}
-              {canFollow()
-                ? "The page updates whenever the plugin saves."
-                : "This browser can't follow it, so open it again to see changes."}
-            </>
-          }
           finding="To find it, press Open export folder in the plugin."
           copying={`Or copy this path and ${pasteHint("file")}`}
           path="~/.runelite/plugin-data/osrskit/storage.json"
@@ -190,7 +174,6 @@ function OpenFile() {
       ) : plugin === "dwms" ? (
         <PluginFile
           title="Open your DWMS export"
-          intro="Choose or drop your newest CSV. It doesn't include ships."
           finding="To make one, right-click your name in the plugin and press Export items to CSV."
           copying={`Then copy this path and ${pasteHint("file")} It's in the folder with your name.`}
           path="~/.runelite/plugin-data/dude-wheres-my-stuff"
