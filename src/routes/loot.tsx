@@ -18,6 +18,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { WindowClose } from "@/components/ui/window";
 import type { Item } from "../data";
 import { CopyPath, CopyPathItem, localPath, pasteHint } from "../copy-path";
 import { ItemMenu } from "../favourites";
@@ -39,6 +40,7 @@ import {
   lootItems,
   lootSorts,
   lootTabs,
+  sortClues,
   sortEntries,
   type FindItem,
   type LootEntry,
@@ -548,12 +550,10 @@ function LootPage() {
   );
 
   const notice = status && (
-    <div className="loot-notice" role="status">
+    <div className="loot-notice loot-status" role="status">
       <span>{status.text}</span>
       {!status.busy && (
-        <Button size="sm" onClick={dismissStatus}>
-          Close
-        </Button>
+        <WindowClose aria-label="Close message" onClick={dismissStatus} />
       )}
     </div>
   );
@@ -678,7 +678,10 @@ function LootPage() {
   const options = [
     { value: "", label: "Overview" },
     { value: allItems, label: "All items" },
-    ...shownEntries.map(({ id, name }) => ({ value: id, label: name })),
+    // The table beside it follows the chosen sort.
+    ...(tab === "clues" ? sortClues(shownEntries) : shownEntries).map(
+      ({ id, name }) => ({ value: id, label: name }),
+    ),
   ];
   const selected = entry?.id ?? (combined ? allItems : "");
   const select = (source: string) => {
@@ -696,7 +699,7 @@ function LootPage() {
         <>
           {characters.length > 1 && (
             <OptionSelect
-              className="loot-character"
+              className="character-select"
               label="Character"
               options={characters
                 .map((key) => ({
@@ -715,7 +718,7 @@ function LootPage() {
           )}
           <DropdownMenu>
             <DropdownMenuTrigger
-              className={buttonVariants({ size: "sm" }) + " balance"}
+              className={buttonVariants({ size: "sm" })}
               disabled={status?.busy}
             >
               Loot files

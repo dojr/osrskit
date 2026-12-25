@@ -1,16 +1,4 @@
-import { Menu } from "@base-ui/react/menu";
-import { Link } from "@tanstack/react-router";
-import { ChevronDown } from "lucide-react";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-
-const pages = [
-  { to: "/faq", label: "FAQ" },
-  { to: "/credits", label: "Credits" },
-] as const;
+import { Link, useSearch } from "@tanstack/react-router";
 
 /** public/vault.svg in two parts, so that its lid can open. */
 const Chest = () => (
@@ -52,27 +40,18 @@ const Chest = () => (
   </svg>
 );
 
-/** The site's chest, which opens into the pages that are about the site. */
-export function BrandMenu() {
+/** The site's chest, which opens when pointed at and leads to the front page. */
+export function Logo() {
+  // Someone's shared export stays open.
+  const { share } = useSearch({ strict: false });
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger className="brand osrs-text-bold">
-        <Chest />
-        OSRSKit
-        <ChevronDown className="brand-arrow" />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent className="brand-menu">
-        {pages.map(({ to, label }) => (
-          <Menu.LinkItem
-            key={to}
-            className="osrs-window-menu-item"
-            closeOnClick
-            render={<Link to={to} />}
-          >
-            {label}
-          </Menu.LinkItem>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <Link
+      to="/storage-log"
+      search={{ share }}
+      className="brand"
+      aria-label="OSRSKit"
+    >
+      <Chest />
+    </Link>
   );
 }

@@ -22,43 +22,46 @@ import {
   type OwnShare,
 } from "./shares";
 import { OptionSelect } from "./shell";
-import { duration, until, useNow } from "./time";
+import { duration, timeLeft, useNow } from "./time";
 
 function ShareRow({ share, now }: { share: OwnShare; now: number }) {
   const [deleting, setDeleting] = useState(false);
   const [failed, setFailed] = useState(false);
   const url = shareUrl(share);
+  const what = share.place ?? "Everything";
   return (
     <li>
-      <a href={url} target="_blank">
-        {url.replace(/^https?:\/\//, "")}
-      </a>
-      <b>{share.place ?? "Everything"}</b>
-      <span>
-        {share.character ?? "No name"} · Expires {until(share.expires, now)}
-      </span>
-      <div>
-        <CopyButton
-          size="sm"
-          variant="tile"
-          copy={() => navigator.clipboard.writeText(url)}
-        >
-          Copy link
-        </CopyButton>
-        <Button
-          size="sm"
-          variant="tile"
-          disabled={deleting}
-          onClick={async () => {
-            setDeleting(true);
-            setFailed(false);
-            await unshare(share).catch(() => setFailed(true));
-            setDeleting(false);
-          }}
-        >
-          {deleting ? "Deleting..." : "Delete link"}
-        </Button>
+      <div className="share-link">
+        <a href={url} target="_blank" title="Open the link">
+          {what}
+        </a>
+        <div>
+          {share.character && <span>{share.character}</span>}
+          <span>{timeLeft(share.expires, now)}</span>
+        </div>
       </div>
+      <CopyButton
+        size="sm"
+        variant="tile"
+        aria-label={"Copy link to " + what}
+        copy={() => navigator.clipboard.writeText(url)}
+      >
+        Copy
+      </CopyButton>
+      <Button
+        size="sm"
+        variant="tile"
+        aria-label={"Delete link to " + what}
+        disabled={deleting}
+        onClick={async () => {
+          setDeleting(true);
+          setFailed(false);
+          await unshare(share).catch(() => setFailed(true));
+          setDeleting(false);
+        }}
+      >
+        Delete
+      </Button>
       {failed && (
         <p className="open-problem" role="alert">
           Couldn't delete the link. Try again.
@@ -137,45 +140,44 @@ export function ShareButton({ place }: { place?: Place }) {
       >
         <ScrollArea className="share-body">
           <DialogDescription>
-            A link uploads a copy of{" "}
-            {place ? <b>{place.name}</b> : "your export"} as it is now. Later
-            exports don't change it. Anyone with the link can see{" "}
-            {place
-              ? "what's in it, but nothing else you have stored,"
-              : "everything you have stored, and your ships,"}{" "}
-            until it expires or you delete it.
+            Anyone with the link can see{" "}
+            {place ? (
+              <>
+                what's in <b>{place.name}</b> now, and nothing else.
+              </>
+            ) : (
+              "everything you have stored now, and your ships."
+            )}
           </DialogDescription>
           {preview ? (
             <SharePicture preview={preview} />
           ) : (
             <p role="status">Loading...</p>
           )}
-          <p>
-            Chats like Discord show this with the link, and may keep it after
-            the link stops working. Copying it as an image uploads nothing.
-          </p>
-          <div className="share-lifetime">
-            <span>Link works for:</span>
-            <OptionSelect
-              label="How long the link works"
-              options={lifetimes.map((minutes) => ({
-                value: String(minutes),
-                label: duration(minutes),
-              }))}
-              value={String(minutes)}
-              onChange={(value) => setMinutes(Number(value))}
-            />
-          </div>
-          {data?.character && (
-            <label>
-              <Checkbox.Root
-                className="osrs-checkbox osrs-sprite"
-                checked={named}
-                onCheckedChange={setNamed}
+          <div className="share-options">
+            <div>
+              <span>Expires after</span>
+              <OptionSelect
+                label="Link expires after"
+                options={lifetimes.map((minutes) => ({
+                  value: String(minutes),
+                  label: duration(minutes),
+                }))}
+                value={String(minutes)}
+                onChange={(value) => setMinutes(Number(value))}
               />
-              Show my character name ({data.character})
-            </label>
-          )}
+            </div>
+            {data?.character && (
+              <label>
+                Show my character name
+                <Checkbox.Root
+                  className="osrs-checkbox osrs-sprite"
+                  checked={named}
+                  onCheckedChange={setNamed}
+                />
+              </label>
+            )}
+          </div>
           <div className="share-actions">
             <Button disabled={creating} onClick={create}>
               {creating ? "Creating..." : "Create link"}
@@ -187,6 +189,9 @@ export function ShareButton({ place }: { place?: Place }) {
               Copy image
             </CopyButton>
           </div>
+          <p className="share-note">
+            Chats like Discord may keep the preview after the link expires.
+          </p>
           {failed && (
             <p className="open-problem" role="alert">
               Couldn't create the link. Wait a minute and try again.
