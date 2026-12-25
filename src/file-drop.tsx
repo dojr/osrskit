@@ -29,8 +29,8 @@ async function openDrop(transfer: DataTransfer, page: string) {
   // Folders can have either in them.
   const folders = dropped.filter(({ entry }) => entry.isDirectory);
   const opening = dropFiles([...files, ...folders].map(({ item }) => item));
-  const others = dropped.filter((drop) => !files.includes(drop));
-  const looking = findLoot(others.map(({ entry }) => entry));
+  // Backups of loot are JSON files too, which each of these tells apart.
+  const looking = findLoot(dropped.map(({ entry }) => entry));
   const opened = await opening;
   if (onLoot && !opened) {
     void addLoot(looking);

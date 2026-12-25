@@ -250,9 +250,27 @@ const sections: { title: string; questions: [string, ReactNode][] }[] = [
         <p>
           Loot Logger only has kills from when you installed it, on that
           computer. RuneLite's Loot Tracker forgets a monster after a year
-          without loot from it. When the two differ, this page shows the higher
-          number.
+          without loot from it, or when you reset it. Loot you added here before
+          that is kept, and new loot is added to it. When the two plugins
+          differ, this page shows the higher number.
         </p>,
+      ],
+      [
+        "Can I back up my loot or move it to another browser?",
+        <>
+          <p>
+            Yes. Open <b>Loot files</b> on the <Link to="/loot">Loot</Link> page
+            and press <b>Download backup</b>. It saves one file with the loot of
+            all your characters. To add it back, drop it onto this website in
+            any browser. It joins the loot that's already there, and nothing is
+            counted twice.
+          </p>
+          <p>
+            Keep the file to yourself. It has your character names and account
+            numbers, and may have your login name if you used Loot Logger years
+            ago.
+          </p>
+        </>,
       ],
     ],
   },
@@ -331,8 +349,9 @@ const sections: { title: string; questions: [string, ReactNode][] }[] = [
           it, press your character's name, or <b>Players</b>, at the top right
           of the Storage Log, then <b>Clear folder</b>. That closes every
           character. For loot, open <b>Loot files</b> on the Loot page and press{" "}
-          <b>Clear saved loot</b>. The files on your computer, your favourites
-          and any links you shared stay. Do this if you're on a shared computer.
+          <b>Clear saved loot</b>. Download a backup first if you want to keep
+          it. The files on your computer, your favourites and any links you
+          shared stay. Do this if you're on a shared computer.
         </p>,
       ],
     ],

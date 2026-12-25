@@ -1,6 +1,8 @@
 import { useSyncExternalStore } from "react";
+import { writeBackup } from "./loot-backup";
 import type { LootFile } from "./loot-files";
 import {
+  backUpLoot,
   clearLoot,
   importLoot,
   loadLoot,
@@ -41,15 +43,23 @@ const number = (n: number) => n.toLocaleString("en-US");
 const plural = (n: number, one: string) =>
   number(n) + " " + one + (n === 1 ? "" : "s");
 function resultText(result: ImportResult) {
-  const { kills, logs, tracked, skipped, unknown } = result;
+  const { kills, logs, backups, tracked, skipped, invalid, unknown } = result;
+  const from = [
+    logs && plural(logs, "Loot Logger file"),
+    backups && plural(backups, "backup"),
+  ].filter(Boolean);
   const added = [
-    logs &&
-      plural(kills, "new kill") + " from " + plural(logs, "Loot Logger file"),
+    from.length && plural(kills, "new kill") + " from " + from.join(" and "),
     tracked && "Loot Tracker totals for " + plural(tracked, "source"),
   ].filter(Boolean);
-  const parts = [
-    added.length ? "Added " + added.join(" and ") + "." : "No loot found.",
-  ];
+  const parts = added.map((what) => "Added " + what + ".");
+  if (!parts.length) parts.push("No loot found.");
+  if (invalid)
+    parts.push(
+      "Skipped " +
+        plural(invalid, "JSON file") +
+        " this page can't read. It only takes backups downloaded from here.",
+    );
   if (unknown)
     parts.push(
       "Skipped " +
@@ -108,6 +118,25 @@ export async function addLoot(find: Promise<LootFile[]> | LootFile[]) {
 
 export const saveName = (hash: string, name: string) =>
   nameCharacter(hash, name).then(openLoot, failed);
+
+/** Downloads all saved loot, for every character, as one file. */
+export async function downloadLoot() {
+  try {
+    const url = URL.createObjectURL(
+      new Blob([writeBackup(await backUpLoot())], { type: "application/json" }),
+    );
+    const link = document.createElement("a");
+    link.href = url;
+    // Sweden writes dates as 2026-12-24, in the local time zone.
+    link.download =
+      "osrskit-loot-" + new Date().toLocaleDateString("sv-SE") + ".json";
+    link.click();
+    // Some browsers only start reading it after the click.
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  } catch (error) {
+    failed(error);
+  }
+}
 
 /** Deletes all loot from this browser. */
 export const forgetLoot = () =>
