@@ -66,9 +66,12 @@ export function FileDrop() {
       if (!hasFiles(event)) return;
       event.preventDefault();
       const page = location.pathname;
+      const shared = new URLSearchParams(location.search).has("share");
       const to = await openDrop(event.dataTransfer!, page);
       // Unless another page was opened while looking through a folder.
-      if (to !== page && page === location.pathname) void navigate({ to });
+      if (page !== location.pathname) return;
+      // Someone's shared export makes way for what was dropped.
+      if (to !== page || shared) void navigate({ to });
     });
     return () => events.abort();
   }, [navigate]);

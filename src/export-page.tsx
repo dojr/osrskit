@@ -1,21 +1,68 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useSearch } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { CopyPath, localPath, pasteHint } from "./copy-path";
 import type { Snapshot } from "./data";
 import { ChooseFile } from "./file-status";
 import { canFollow, onPhone, useLinkedFile } from "./linked-file";
+import { useShare } from "./shares";
 import { Shell } from "./shell";
 
-/** A page about the open export, which asks for the file when there is none. */
-export function ExportPage({
-  title,
-  closable,
-  children,
-}: {
+/** Keeps shared exports out of search engines. */
+export const unlisted = { name: "robots", content: "noindex" };
+
+type PageProps = {
   title: string;
   closable?: boolean;
   children: (data: Snapshot) => ReactNode;
-}) {
+};
+
+/** A page about the shared export in the URL, or else about the open one. */
+export function ExportPage(props: PageProps) {
+  const { share } = useSearch({ strict: false });
+  return share ? (
+    <SharedPage key={share} id={share} {...props} />
+  ) : (
+    <LinkedPage {...props} />
+  );
+}
+
+function SharedPage({
+  id,
+  title,
+  closable,
+  children,
+}: PageProps & { id: string }) {
+  const { status, data } = useShare(id);
+  if (data) return children(data);
+  if (status === "loading")
+    return (
+      <Shell title={title} closable={closable}>
+        <div className="empty" role="status">
+          Loading...
+        </div>
+      </Shell>
+    );
+  return (
+    <Shell title={title} className="page-fitted">
+      <div className="empty open-file" role="alert">
+        <h1 className="osrs-text-bold">
+          {status === "gone"
+            ? "This link no longer works"
+            : "Couldn't open this link"}
+        </h1>
+        <p>
+          {status === "gone"
+            ? "Shared links only work for up to 24 hours, and whoever made one can delete it sooner. Ask for a new one."
+            : "Check your connection, then reload the page."}
+        </p>
+        <Link to="/storage-log">Open your own storage</Link>
+      </div>
+    </Shell>
+  );
+}
+
+/** Asks for the file when there is none. */
+function LinkedPage({ title, closable, children }: PageProps) {
   const { status, data } = useLinkedFile();
   if (data) return children(data);
   const reopening = status === "reopening";
@@ -77,7 +124,7 @@ function OpenFile() {
         </div>
       )}
       <p className="open-private">
-        Your export stays in this browser and isn't uploaded.
+        Your export stays in this browser unless you share it.
       </p>
       <Link to="/faq" className="faq-link">
         Need help? Read the FAQ

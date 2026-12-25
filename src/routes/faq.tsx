@@ -233,11 +233,32 @@ const sections: { title: string; questions: [string, ReactNode][] }[] = [
       [
         "Are my files uploaded anywhere?",
         <p>
-          No. Your browser reads your export and loot on your own device, and
-          they're never sent to us. Item pictures are loaded from RuneLite's
-          website, so it can see which pictures your browser asks for, but not
-          your character name or how many you have.
+          Only if you create a link to share, which uploads a copy of what you
+          share. Otherwise your browser reads your export and loot on your own
+          device, and they're never sent to us. Item pictures are loaded from
+          RuneLite's website, so it can see which pictures your browser asks
+          for, but not your character name or how many you have.
         </p>,
+      ],
+      [
+        "How do I share my storage with someone?",
+        <>
+          <p>
+            Open your export, press <b>Share all</b> at the bottom of the page,
+            then <b>Create link</b>. Anyone with the link can see everything in
+            that export, including your ships. To share just one place, such as
+            your deathbank, open it in the Storage Log and press{" "}
+            <b>Share this location</b> instead. Your loot and favourites aren't
+            included, and your character name is only shown if you tick the box.
+          </p>
+          <p>
+            The link shows your storage as it was when you made it. Make a new
+            one to share later changes. It works for 24 hours, or less if you
+            choose a shorter time. To stop it sooner, press <b>Share all</b> in
+            the same browser, then <b>Delete link</b>. That can take a minute to
+            work everywhere.
+          </p>
+        </>,
       ],
       [
         "What's in the export?",
@@ -260,8 +281,8 @@ const sections: { title: string; questions: [string, ReactNode][] }[] = [
           Your browser keeps a copy so it's there when you come back. To delete
           it, press <b>Close file</b> at the bottom of the Storage Log. For
           loot, open <b>Loot files</b> on the Loot page and press{" "}
-          <b>Clear saved loot</b>. The files on your computer and your
-          favourites stay. Do this if you're on a shared computer.
+          <b>Clear saved loot</b>. The files on your computer, your favourites
+          and any links you shared stay. Do this if you're on a shared computer.
         </p>,
       ],
     ],

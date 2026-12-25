@@ -33,7 +33,7 @@ Storage Log and Ships show the file the plugin saves. Choose it on either page, 
 
 Enable OSRSKit in RuneLite, log in and open the storage locations you want to record. Then press **Export now** in the plugin's sidebar panel, or turn on **Export automatically** in its settings to export at most once an hour. Closing RuneLite leaves the last export in place.
 
-The browser reads the file itself. The site's server never receives it, and only provides public price lists. Item icons load from RuneLite's site by item ID. The site never writes to the export.
+The browser reads the file itself. The site's server only receives it when it is [shared](#sharing), and otherwise only provides public price lists. Item icons load from RuneLite's site by item ID. The site never writes to the export.
 
 - **Chrome, Edge and other Chromium browsers on a computer** follow the file. The page checks it every two seconds while it is visible, so it updates soon after the plugin saves. After reloading or reopening the site, the browser may ask before the file can be read again. Choose **Allow on every visit** to skip that.
 - **Firefox on a computer** follows the file too, but only until the page is reloaded or closed. Choose the file again to resume. This relies on Firefox reading the current contents of a file that was chosen earlier, which other browsers refuse and a later version might too.
@@ -50,6 +50,16 @@ cd ../osrskit-plugin
 ```
 
 This launches a separate RuneLite development client with OSRSKit loaded. It uses the regular RuneLite data directory by default.
+
+## Sharing
+
+**Share all** in the footer uploads a copy of the open export and creates a link to it, such as `/storage-log?share=<id>`. The link opens the Storage Log and Ships as they were then, for anyone who has it. Later exports do not change it. The character's name is removed before uploading unless the box is ticked.
+
+**Share this location**, under the sort, does the same for the location being viewed. The browser cuts the export down to that container before uploading it, so nothing else leaves the computer. A boat's cargo hold is shared without the boat itself. The link then shows that location alone, without the tabs and sidebar. Locations with nothing in them have no button, and neither does **Bank Coins**, which is part of the bank.
+
+Shared exports are kept in a Workers KV namespace, the `SHARES` binding in `cloudflare.config.ts`, which the first deploy creates. KV deletes them after 24 hours, or sooner if a shorter time was chosen. The choices are `lifetimes` in `src/shares.ts`. The browser that created a link keeps a secret for it in local storage, which is the only way to delete it sooner. Deleting can take a minute to reach every Cloudflare location. The server only accepts valid exports up to 1 MB, and five new links a minute from one address. Local development keeps its own shares in `.cloudflare/state`.
+
+`src/shares.server.ts` stores the exports, `src/shares.ts` creates and opens links, and `src/share-dialog.tsx` is the dialog.
 
 ## Ships
 

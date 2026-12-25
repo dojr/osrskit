@@ -1,6 +1,7 @@
 import { storageIcons } from "./storage-icons";
 import { stashLabel } from "./stash";
 import type { Item, StorageInfo } from "./data";
+import type { Place } from "./favourites";
 
 /** A boat's fittings, by name. Parts it does not have are left out. */
 export type Boat = {
@@ -49,6 +50,43 @@ export function formatTimestamp(iso: string) {
   return iso.slice(0, 16).replace("T", " ") + " UTC";
 }
 
+/** What a container is called on the site. */
+function storageName({
+  name,
+  boat,
+}: Pick<Export["containers"][number], "name" | "boat">) {
+  // Boats are exported under their own name. Unnamed ones keep the numbered one.
+  const numbered = boat && "Sailing Boat " + boat.slot;
+  return numbered && name !== numbered
+    ? numbered + " · " + name
+    : stashLabel(name);
+}
+
+/** A copy of an export's text to share, without what was not asked for. */
+export function shareableExport(
+  text: string,
+  { named, place }: { named: boolean; place?: Place },
+) {
+  const { character, containers, ...rest }: Export = JSON.parse(text);
+  return JSON.stringify({
+    ...rest,
+    character: named ? character : undefined,
+    containers: place
+      ? containers
+          .filter(
+            (container) =>
+              container.category === place.category &&
+              storageName(container) === place.name,
+          )
+          // Only the cargo hold was asked for, not the boat and where it is.
+          .map(({ boat, ...container }) => ({
+            ...container,
+            name: storageName({ name: container.name, boat }),
+          }))
+      : containers,
+  });
+}
+
 /** Reads the plugin's storage.json. Throws if the text is anything else. */
 export function parseExport(text: string) {
   const { version, character, containers }: Export = JSON.parse(text);
@@ -57,21 +95,9 @@ export function parseExport(text: string) {
   const rows: Item[] = [];
   const storages: StorageInfo[] = [];
   const boats: (Boat & { storage: StorageInfo })[] = [];
-  for (const {
-    category,
-    name,
-    observed,
-    updatedAt,
-    imported,
-    items,
-    boat,
-  } of containers) {
-    // Boats are exported under their own name. Unnamed ones keep the numbered one.
-    const numbered = boat && "Sailing Boat " + boat.slot;
-    const storage =
-      numbered && name !== numbered
-        ? numbered + " · " + name
-        : stashLabel(name);
+  for (const container of containers) {
+    const { category, observed, updatedAt, imported, items, boat } = container;
+    const storage = storageName(container);
     const updated = updatedAt ? formatTimestamp(updatedAt) : "";
     const info = { category, name: storage, observed, updated, imported };
     storages.push(info);

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 
 const onWindows = () => navigator.userAgent.includes("Windows");
@@ -14,19 +14,30 @@ export function pasteHint(kind: string) {
 export const localPath = (path: string) =>
   onWindows() ? "%USERPROFILE%" + path.slice(1).replaceAll("/", "\\") : path;
 
-export function CopyPath({ path }: { path: string }) {
+/** Copies the text, and says so for a moment. */
+export function CopyButton({
+  text,
+  children,
+}: {
+  text: string;
+  children: ReactNode;
+}) {
   const [copied, setCopied] = useState(false);
   return (
     <Button
       size="sm"
       variant="tile"
       onClick={async () => {
-        await navigator.clipboard.writeText(path);
+        await navigator.clipboard.writeText(text);
         setCopied(true);
         setTimeout(() => setCopied(false), 2000);
       }}
     >
-      {copied ? "Copied" : "Copy path"}
+      {copied ? "Copied" : children}
     </Button>
   );
 }
+
+export const CopyPath = ({ path }: { path: string }) => (
+  <CopyButton text={path}>Copy path</CopyButton>
+);
