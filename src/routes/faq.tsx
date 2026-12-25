@@ -192,7 +192,8 @@ const sections: { title: string; questions: [string, ReactNode][] }[] = [
             </li>
             <li>
               <b>Not live</b>: this browser can't update by itself, or you
-              opened a CSV. Press <b>Open latest</b> and choose your newest
+              opened a CSV. Press your character's name, or <b>Players</b>, at
+              the top right, then <b>Open latest</b>, and choose your newest
               export.
             </li>
           </ul>
@@ -317,11 +318,12 @@ const sections: { title: string; questions: [string, ReactNode][] }[] = [
         "How do I remove my data from this browser?",
         <p>
           Your browser keeps a copy so it's there when you come back. To delete
-          it, press <b>Close file</b> at the bottom of the Storage Log, once for
-          each character you opened. For loot, open <b>Loot files</b> on the
-          Loot page and press <b>Clear saved loot</b>. The files on your
-          computer, your favourites and any links you shared stay. Do this if
-          you're on a shared computer.
+          it, press your character's name, or <b>Players</b>, at the top right
+          of the Storage Log, then <b>Close file</b>. Do that for each character
+          you opened. For loot, open <b>Loot files</b> on the Loot page and
+          press <b>Clear saved loot</b>. The files on your computer, your
+          favourites and any links you shared stay. Do this if you're on a
+          shared computer.
         </p>,
       ],
     ],

@@ -16,7 +16,6 @@ import {
   chooseAgain,
   chooseFiles,
   chooseFolder,
-  closeFile,
   dismissProblem,
   namePlayer,
   openFiles,
@@ -242,17 +241,6 @@ export function FileStatus() {
         <span>Prices unavailable, retrying</span>
       )}
       <ShareButton />
-      <ChooseFile variant="tile" size="sm" replace>
-        {link === "once" ? "Open latest" : "Change file"}
-      </ChooseFile>
-      <Button
-        variant="tile"
-        size="sm"
-        title="Also deletes this browser's copy. The file itself is kept."
-        onClick={closeFile}
-      >
-        Close file
-      </Button>
     </footer>
   );
 }

@@ -11,15 +11,19 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { FileInput, FolderInput, pickFiles, pickFolder } from "./file-status";
-import { onPhone, showPlayer, useLinkedFile } from "./linked-file";
+import { closeFile, onPhone, showPlayer, useLinkedFile } from "./linked-file";
 import { age, useNow } from "./time";
 
-/** Swaps between the characters whose files are open, and adds more. */
+/**
+ * Swaps between the characters whose files are open, adds more, and changes or
+ * closes the file of the one shown.
+ */
 export function PlayersMenu() {
-  const { players, player } = useLinkedFile();
+  const { players, player, link } = useLinkedFile();
   const now = useNow();
   const files = useRef<HTMLInputElement>(null);
   const folder = useRef<HTMLInputElement>(null);
+  const change = useRef<HTMLInputElement>(null);
   const shown = players.find(({ id }) => id === player);
   if (!shown) return null;
   return (
@@ -58,11 +62,22 @@ export function PlayersMenu() {
               Add folder
             </DropdownMenuItem>
           )}
+          <DropdownMenuSeparator />
+          <DropdownMenuItem onClick={() => pickFiles(change.current, true)}>
+            {link === "once" ? "Open latest" : "Change file"}
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            title="Also deletes this browser's copy. The file itself is kept."
+            onClick={() => void closeFile()}
+          >
+            Close file
+          </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
       {/* Outside the menu, which is gone once a file is picked. */}
       <FileInput ref={files} />
       <FolderInput ref={folder} />
+      <FileInput ref={change} replace />
     </>
   );
 }
