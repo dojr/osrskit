@@ -25,7 +25,7 @@ This builds the site and replaces the live one straight away. Merging does not d
 
 ## RuneLite companion
 
-Storage Log and Ships show the file the plugin saves. Pick the plugin on either page for a dialog with the path to copy and the file picker, or drop the file anywhere on the site.
+Storage Log and Ships show the file the plugin saves. Pick the plugin on either page to get the file picker and the path to copy, or drop the file anywhere on the site.
 
 ```text
 ~/.runelite/plugin-data/osrskit/storage.json

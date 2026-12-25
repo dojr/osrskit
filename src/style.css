@@ -225,7 +225,27 @@ button {
   justify-content: center;
   gap: calc(6 * var(--osrs-px));
 }
+.open-file {
+  position: relative;
+}
+.open-back {
+  position: absolute;
+  top: calc(4 * var(--osrs-px));
+  left: calc(4 * var(--osrs-px));
+  cursor: pointer;
+}
+.open-back:not(:hover, :focus-visible) > :last-child,
+.open-back:is(:hover, :focus-visible) > :first-child {
+  display: none;
+}
 .open-path {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(6 * var(--osrs-px));
+  margin-top: calc(8 * var(--osrs-px));
+}
+.open-path code {
   font-family: inherit;
   color: var(--osrs-white);
   overflow-wrap: anywhere;
