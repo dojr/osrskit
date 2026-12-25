@@ -23,7 +23,10 @@ import {
   refresh,
   useLinkedFile,
 } from "./linked-file";
+import { CopyButton } from "./copy-path";
+import type { Item } from "./data";
 import { copyFavourites } from "./favourites";
+import { gearscapeText } from "./gearscape";
 import { NameForm } from "./name-form";
 import { ShareButton } from "./share-dialog";
 import { useShare } from "./shares";
@@ -196,6 +199,28 @@ export function ShareStatus({ id }: { id: string }) {
   );
 }
 
+const gearscapeHint =
+  "Copies the items in all your storages. In GearScape's Best Setup, press Include, then the RuneLite icon, and paste.";
+
+/** Copies what the shown character has, to find their best setups with. */
+const GearscapeButton = ({ rows }: { rows: Item[] }) => (
+  <Tooltip>
+    <TooltipTrigger
+      aria-description={gearscapeHint}
+      render={
+        <CopyButton
+          size="sm"
+          variant="tile"
+          copy={() => navigator.clipboard.writeText(gearscapeText(rows))}
+        >
+          Copy for GearScape
+        </CopyButton>
+      }
+    />
+    <TooltipContent>{gearscapeHint}</TooltipContent>
+  </Tooltip>
+);
+
 const liveHint =
   "Updates after each export. That's about once an hour with Export automatically turned on in OSRSKit.";
 
@@ -221,6 +246,7 @@ export function FileStatus() {
         <span>Prices unavailable, retrying</span>
       )}
       <ShareButton />
+      <GearscapeButton rows={data.rows} />
     </footer>
   );
 }

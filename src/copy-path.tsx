@@ -39,7 +39,11 @@ export function CopyButton({
         setTimeout(() => setResult(undefined), 2000);
       }}
     >
-      {result ?? children}
+      {/* Kept under the result, so that the button stays as wide. */}
+      <span className="copy-label">
+        <span className={result && "invisible"}>{children}</span>
+        {result && <span>{result}</span>}
+      </span>
     </Button>
   );
 }

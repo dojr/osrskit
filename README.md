@@ -61,6 +61,10 @@ The CSV itself has no ships, character name, bank tabs, update times or empty lo
 
 It also reads a `dwms-items.csv` synced from the plugin's saved data by a script, with the columns `category,storage,item_id,item_name,noted,quantity,updated`. That one has update times, and the script overwrites the same file, so the page follows it like `storage.json`.
 
+### GearScape
+
+**Copy for GearScape** in the footer copies the shown character's items from every storage, to paste in the Best Setup calculator of [GearScape](https://gearscape.net/calculators/best) under **Include**, then the RuneLite icon. `src/gearscape.ts` writes them the way the RuneLite plugin Bank Memory copies a bank, as GearScape reads that without choosing anything else. The site sends nothing to GearScape itself.
+
 ### Plugin development
 
 The RuneLite companion lives in a separate project called `osrskit-plugin`. Use JDK 17 with `JAVA_HOME` set to your JDK directory. With the two projects in sibling folders, run these commands from the website root in a separate terminal while Vite is running.

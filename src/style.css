@@ -224,6 +224,13 @@ button {
 }
 
 /* ---------- Linked file ---------- */
+.copy-label {
+  display: inline-grid;
+  justify-items: center;
+}
+.copy-label > * {
+  grid-area: 1 / 1;
+}
 .file-live {
   color: var(--osrs-green);
   cursor: help;

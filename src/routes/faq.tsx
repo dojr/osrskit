@@ -401,6 +401,26 @@ const sections: { title: string; questions: [string, ReactNode][] }[] = [
         </>,
       ],
       [
+        "How do I find my best gear setups?",
+        <>
+          <p>
+            Press <b>Copy for GearScape</b> at the bottom of the page. It copies
+            the shown character's items from every storage, not only the bank.
+            Then open{" "}
+            <a href="https://gearscape.net/calculators/best" target="_blank">
+              GearScape's Best Setup
+            </a>
+            , press <b>Include</b>, then the RuneLite icon, paste and press{" "}
+            <b>Import</b>.
+          </p>
+          <p>
+            GearScape may still suggest items to buy. To only use what you have,
+            turn on the switch above its list. Clear the list before you import
+            another character, as it adds to what's there.
+          </p>
+        </>,
+      ],
+      [
         "How do I save favourites?",
         <p>
           Right-click an item, or press and hold it on a touch screen. Your
