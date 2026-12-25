@@ -1,10 +1,9 @@
 import { env } from "cloudflare:workers";
 import { getRequestHeader } from "@tanstack/react-start/server";
 import { parseExport } from "./export-file";
-import { formatQuantity } from "./lib/osrs";
 import { drawItems, readIcon } from "./share-image.server";
 import { lifetimes, type NewShare, type SharedExport } from "./shares";
-import { previewItems, type Preview } from "./share-preview";
+import { previewItems, quantityText, type Preview } from "./share-preview";
 
 // Several times what a character with everything recorded exports.
 const maxLength = 1_000_000;
@@ -62,9 +61,7 @@ export async function createShare({
         items: preview.items
           .slice(0, previewItems)
           .map(({ icon, quantity }) =>
-            quantity > 1
-              ? icon + " " + formatQuantity(quantity).text
-              : `${icon}`,
+            (icon + " " + quantityText(quantity)).trimEnd(),
           ),
       },
     } satisfies Details,
@@ -101,7 +98,8 @@ async function loadIcon(id: string) {
         cf: { cacheTtlByStatus: { "200-299": 24 * 60 * 60, "300-599": -1 } },
       } as RequestInit,
     );
-    if (response.ok) return readIcon(await response.bytes());
+    if (response.ok)
+      return readIcon(new Uint8Array(await response.arrayBuffer()));
   } catch {}
 }
 

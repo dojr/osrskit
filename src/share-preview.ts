@@ -1,4 +1,5 @@
 import type { Snapshot } from "./data";
+import { formatQuantity } from "./lib/osrs";
 import { deathsCoffer, itemValue } from "./log-sort";
 
 /** What chats such as Discord show with a link. */
@@ -11,6 +12,10 @@ export type Preview = {
 
 /** Four rows of eight, which stay readable at the size chats show them. */
 export const previewItems = 32;
+
+/** How a quantity is written on an icon. A single item has none. */
+export const quantityText = (quantity: number) =>
+  quantity > 1 ? formatQuantity(quantity).text : "";
 
 const compact = new Intl.NumberFormat("en-US", {
   notation: "compact",

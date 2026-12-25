@@ -245,24 +245,74 @@ button {
 .share-dialog {
   display: flex;
   flex-direction: column;
+  max-height: calc(100dvh - 2rem);
+  text-align: center;
+}
+.share-body {
+  display: flex;
+  min-height: 0;
+}
+/* Has room for the scrollbar on both sides, which keeps it below the title. */
+.share-body > [data-slot="scroll-area-viewport"] {
+  display: flex;
+  flex-direction: column;
   align-items: center;
   gap: calc(8 * var(--osrs-px));
-  text-align: center;
+  height: auto;
+  padding-inline: calc(17 * var(--osrs-px));
+}
+.share-body:not([data-has-overflow-y])
+  > :not([data-slot="scroll-area-viewport"]) {
+  display: none;
+}
+.share-body > * > * {
+  flex-shrink: 0;
 }
 /* Wide enough for a link's details on one line. */
 @media (min-width: 640px) {
   .share-dialog {
-    max-width: calc(320 * var(--osrs-px));
+    max-width: max(calc(320 * var(--osrs-px)), 430px);
   }
 }
-.share-dialog > :is(.osrs-interface-header, section) {
+.share-dialog section {
   width: 100%;
 }
 .share-dialog p {
   text-wrap: balance;
 }
-.share-dialog > .osrs-interface-header {
-  margin-bottom: calc(-4 * var(--osrs-px));
+.share-picture {
+  max-width: 100%;
+  padding: calc(6 * var(--osrs-px));
+  background: rgb(0 0 0 / 0.2);
+}
+.share-picture figcaption {
+  /* The picture's width, so that longer text does not make it wider. */
+  max-width: 358px;
+  margin: 0 auto calc(5 * var(--osrs-px));
+  color: var(--osrs-white);
+  text-wrap: balance;
+}
+.share-picture figcaption b {
+  display: block;
+  margin-bottom: calc(3 * var(--osrs-px));
+  color: var(--osrs-orange);
+}
+/* One pixel to a game pixel, whatever --osrs-px is, so that it fits. */
+.share-picture canvas {
+  max-width: 100%;
+}
+/* Phones have no width to spare, and the picture is wider than they are. */
+@media (max-width: 639px) {
+  .share-dialog {
+    max-width: calc(100% - 1rem);
+  }
+  .share-picture {
+    padding-inline: 0;
+  }
+}
+.share-actions {
+  display: flex;
+  gap: calc(6 * var(--osrs-px));
 }
 .share-dialog label,
 .share-lifetime {
@@ -286,7 +336,6 @@ button {
   color: var(--osrs-yellow);
 }
 .share-links {
-  max-height: 40dvh;
   margin-top: calc(4 * var(--osrs-px));
 }
 .share-links li {
