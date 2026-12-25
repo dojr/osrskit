@@ -22,6 +22,16 @@ const readEntries = (reader: FileSystemDirectoryReader) =>
 const readFile = (entry: FileSystemFileEntry) =>
   new Promise<File>((resolve, reject) => entry.file(resolve, reject));
 
+/** What is right in a folder. */
+export async function childEntries(folder: FileSystemDirectoryEntry) {
+  const reader = folder.createReader();
+  const entries: FileSystemEntry[] = [];
+  // Folders are read in batches, until an empty one.
+  for (let batch; (batch = await readEntries(reader)).length;)
+    entries.push(...batch);
+  return entries;
+}
+
 async function walk(entry: FileSystemEntry): Promise<LootFile[]> {
   if (entry.isFile)
     return isLoot(entry.fullPath)
@@ -32,11 +42,7 @@ async function walk(entry: FileSystemEntry): Promise<LootFile[]> {
           },
         ]
       : [];
-  const reader = (entry as FileSystemDirectoryEntry).createReader();
-  let entries: FileSystemEntry[] = [];
-  // Folders are read in batches, until an empty one.
-  for (let batch; (batch = await readEntries(reader)).length;)
-    entries.push(...batch);
+  let entries = await childEntries(entry as FileSystemDirectoryEntry);
   if (entries.some((child) => lootFolders.includes(child.name)))
     entries = entries.filter((child) => lootFolders.includes(child.name));
   return (await Promise.all(entries.map(walk))).flat();

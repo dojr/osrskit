@@ -190,7 +190,7 @@ function OpenFile() {
             </Button>
           </div>
           <Problem />
-          <p>Or drop the file anywhere on this page.</p>
+          <p>Or drop the file or its folder anywhere on this page.</p>
         </>
       )}
       <p className="open-private">

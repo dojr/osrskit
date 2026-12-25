@@ -25,7 +25,7 @@ This builds the site and replaces the live one straight away. Merging does not d
 
 ## RuneLite companion
 
-Storage Log and Ships show the file the plugin saves. Pick the plugin on either page to get the file picker and the path to copy, or drop the file anywhere on the site.
+Storage Log and Ships show the file the plugin saves. Pick the plugin on either page to get the file picker and the path to copy, or drop the file or its folder anywhere on the site.
 
 ```text
 ~/.runelite/plugin-data/osrskit/<character>/storage.json
@@ -43,9 +43,9 @@ The browser keeps a copy of the last export in IndexedDB, so it is still there a
 
 ### Several characters
 
-The button beside the GP total lists everyone whose export is open, to swap between them. **Add players** in it takes several files at once, and so does dropping them. The browser keeps one export for each character. Opening a newer one replaces it, and **Close file** only closes the character shown.
+The button beside the GP total lists everyone whose export is open, to swap between them. **Add players** in it opens more, and so does dropping files. Dropping the plugin's `osrskit` folder opens every character in it. Characters exported for the first time after that have to be added. The browser keeps one export for each character. Opening a newer one replaces it, and **Close file** only closes the character shown.
 
-The plugin saves each character's `storage.json` in a folder with their name. Leagues, Deadman and other special worlds have their own, such as `Iron Al (Deadman)`. Earlier versions saved every character to the same file, one at a time. When a followed file moves on to another character, the page keeps the last export of the one before. Someone new is shown straight away, while someone already in the list is only updated there. Files without a name, such as CSVs, are added as **Unnamed** and the page asks whose they are once there are several. **Open latest** and **Change file** replace the one shown instead. `src/players.ts` decides whose a file is, and `npm test` tests it.
+The plugin saves each character's `storage.json` in a folder with their name. Leagues, Deadman and other special worlds have their own, such as `Iron Al (Deadman)`, but the export itself has the same name as the main game's, so the page takes the two for one character. The page follows everyone's file, not only the one shown, so the list says how old each export is. Earlier versions of the plugin saved every character to the same `osrskit/storage.json`, which the page can still follow. When such a file moves on to another character, the page keeps the last export of the one before. Someone new is shown straight away, while someone already in the list is only updated there. Files without a name, such as CSVs, are added as **Unnamed** and the page asks whose they are once there are several. **Open latest** and **Change file** replace the one shown instead. `src/players.ts` decides whose a file is, and `npm test` tests it.
 
 ### Dude, Where's My Stuff?
 

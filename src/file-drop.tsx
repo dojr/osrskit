@@ -21,16 +21,18 @@ async function openDrop(transfer: DataTransfer, page: string) {
     const entry = item.webkitGetAsEntry();
     return entry ? { item, entry } : [];
   });
-  const exports = dropped.filter(
+  const files = dropped.filter(
     ({ entry }) => entry.isFile && /\.(json|csv)$/i.test(entry.name),
   );
-  if (!exports.length && !onLoot)
-    exports.push(...dropped.filter(({ entry }) => !mayBeLoot(entry)));
-  const exported = exports.length > 0;
-  if (exported) void dropFiles(exports.map(({ item }) => item));
-  const others = dropped.filter((drop) => !exports.includes(drop));
+  if (!files.length && !onLoot)
+    files.push(...dropped.filter(({ entry }) => !mayBeLoot(entry)));
+  // Folders can have either in them.
+  const folders = dropped.filter(({ entry }) => entry.isDirectory);
+  const opening = dropFiles([...files, ...folders].map(({ item }) => item));
+  const others = dropped.filter((drop) => !files.includes(drop));
   const looking = findLoot(others.map(({ entry }) => entry));
-  if (onLoot && (others.length || !exported)) {
+  const opened = await opening;
+  if (onLoot && !opened) {
     void addLoot(looking);
     return page;
   }
@@ -39,7 +41,7 @@ async function openDrop(transfer: DataTransfer, page: string) {
     void addLoot(loot);
     return "/loot";
   }
-  if (!exported) rejectFolder();
+  if (!opened) rejectFolder();
   return page === "/ships" ? page : "/storage-log";
 }
 

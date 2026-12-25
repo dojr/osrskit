@@ -334,7 +334,9 @@ const sections: { title: string; questions: [string, ReactNode][] }[] = [
         <p>
           The Storage Log shows your last export, so press <b>Export now</b>{" "}
           first. If it's still wrong, open that storage in the game and export
-          again. The plugin can only record most storage when you open it.
+          again. The plugin can only record most storage when you open it. Older
+          versions of the plugin saved to a different file, so if you've updated
+          it, press <b>Open export folder</b> and open the new file here once.
         </p>,
       ],
       [
@@ -375,14 +377,14 @@ const sections: { title: string; questions: [string, ReactNode][] }[] = [
           <p>
             Open a file for each, then swap between them with the button that
             has your character's name, at the top right of the Storage Log. To
-            open more, press <b>Add players</b> in it or drop several files at
-            once. Favourites are kept separately for each character.
+            open another, press <b>Add players</b> in it or drop their file.
+            Favourites are kept separately for each character.
           </p>
           <p>
-            The OSRSKit plugin saves each character's <b>storage.json</b> in a
-            folder with their name. Log in to each and press <b>Export now</b>,
-            then open their files here. A CSV doesn't say whose it is, so the
-            page asks you.
+            The OSRSKit plugin saves each character in a folder with their name.
+            To open them all at once, drag the <b>osrskit</b> folder that those
+            are in onto this website. A CSV doesn't say whose it is, so the page
+            asks you.
           </p>
         </>,
       ],

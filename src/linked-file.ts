@@ -2,6 +2,7 @@ import { useSyncExternalStore } from "react";
 import { readSnapshot, type Snapshot } from "./data";
 import { DwmsError, isDwmsCsv, toStorageJson } from "./dwms";
 import { formatTimestamp, parseExport } from "./export-file";
+import { findExports, type Chosen } from "./export-folder";
 import {
   characterOf,
   findPlayer,
@@ -46,9 +47,8 @@ type Saved = {
   shown?: number;
 };
 /**
- * The plugin used to save every character to the same file, one at a time. So
- * several players can follow one file, and each keeps their own last export
- * from it.
+ * The plugin has a file for each character. It used to save them all to the same
+ * one, so several players can follow one file, and each keeps their last export.
  */
 type Player = Saved &
   Owned & {
@@ -257,8 +257,13 @@ const version = (file: File) => file.lastModified + "/" + file.size;
 
 const followed = ({ handle, file }: Player) => handle ?? file;
 
+type Change = { text: string; modified: number; version: string };
+
 /** Reads what is followed, unless it is still the version that was seen. */
-async function readChange(source: FileHandle | File, seen?: string) {
+async function readChange(
+  source: FileHandle | File,
+  seen?: string,
+): Promise<Change | undefined> {
   if (source instanceof File) {
     // Its date and size never change, so only the text tells. It is checked
     // often enough for the time of a change to be now.
@@ -317,10 +322,9 @@ async function shareHandle(handle: FileHandle) {
   return sharing;
 }
 
-type Chosen = { file: File; handle?: FileHandle };
-
 /** Reads a chosen file, and follows it if it can change and the browser can. */
-async function read({ file, handle }: Chosen, last?: Player) {
+async function read({ file, ...chosen }: Chosen, last?: Player) {
+  const handle = chosen.handle as FileHandle | undefined;
   const content = await file.text();
   const final = isDwmsCsv(content);
   const text = toStorageJson(content);
@@ -383,52 +387,52 @@ async function open(chosen: Chosen[], replace = false) {
   if (problems.length) update({ problem: problems.join(" ") });
 }
 
-/** Reads the linked file again if it has changed. */
-async function check() {
-  const player = shown;
-  const source = player && followed(player);
-  if (!source || checking) return;
-  if (current.link !== "live" && current.link !== "lost") return;
-  // In the background too in Firefox, which cannot say when a file changed.
-  if (document.hidden && !(source instanceof File)) return;
+/** Keeps what was read from a player's file. Throws if it is not an export. */
+function receive(
+  player: Player,
+  source: FileHandle | File,
+  { modified, version, ...change }: Change,
+) {
+  const text = toStorageJson(change.text);
+  readSnapshot(text, modified, known);
+  markSeen(source, version);
+  const owner = ownerOf(players, text, player);
+  // Firefox has no date for it, and this one was read before.
+  const same = owner?.text === withCharacter(text, owner?.name);
+  if (source instanceof File && same) return;
+  const latest = keep(
+    {
+      text,
+      modified,
+      seen: version,
+      handle: source instanceof File ? undefined : source,
+      file: source instanceof File ? source : undefined,
+    },
+    owner,
+  );
+  if (latest === shown) show(latest, "live");
+  // Someone who was here already waits in the list of players.
+  else if (!owner && player === shown) pick(latest, "live");
+  else update({ players: listed() });
+}
+
+/** Reads the shown player's file again if it has changed. */
+async function checkShown(player: Player, source: FileHandle | File) {
   const id = session;
-  checking = true;
   try {
     const change = await readChange(source, player.seen);
     if (id !== session) return;
-    if (change) {
-      const { modified, version } = change;
-      markSeen(source, version);
+    if (change)
       try {
-        const text = toStorageJson(change.text);
-        readSnapshot(text, modified, known);
-        const owner = ownerOf(players, text, player);
-        // Firefox has no date for it, and this one was read before.
-        const same = owner?.text === withCharacter(text, owner?.name);
-        if (!(source instanceof File && same)) {
-          const latest = keep(
-            {
-              text,
-              modified,
-              seen: version,
-              handle: source instanceof File ? undefined : source,
-              file: source instanceof File ? source : undefined,
-            },
-            owner,
-          );
-          // Someone who was here already waits in the list of players.
-          if (!owner) pick(latest, "live");
-          else if (latest === player) show(latest, "live");
-          else update({ players: listed() });
-        }
+        receive(player, source, change);
       } catch {
         // The last one stays.
+        markSeen(source, change.version);
         update({
           problem:
             "The latest export can't be read, so this is the one before.",
         });
       }
-    }
     misses = 0;
     if (current.link !== "live") update({ link: "live" });
   } catch (error) {
@@ -436,6 +440,38 @@ async function check() {
     if (error instanceof DOMException && error.name === "NotAllowedError")
       update({ link: "paused" });
     else if (++misses === missesUntilLost) update({ link: "lost" });
+  }
+}
+
+/** Does the same for everyone else, to list how old their exports are. */
+async function checkOthers() {
+  const id = session;
+  const checked = new Set([shown && followed(shown)]);
+  for (const player of [...players]) {
+    const source = followed(player);
+    if (!source || checked.has(source)) continue;
+    checked.add(source);
+    try {
+      if ((await linkOf(player)) !== "live") continue;
+      const change = await readChange(source, player.seen);
+      if (id !== session) return;
+      if (change) receive(player, source, change);
+    } catch {
+      // What is wrong with it is said once they are shown.
+    }
+  }
+}
+
+/** Reads the linked files again if they have changed. */
+async function check() {
+  // In the background too in Firefox, which cannot say when a file changed.
+  if (checking || !shown || (document.hidden && !rereadsFiles())) return;
+  checking = true;
+  try {
+    const source = followed(shown);
+    if (source && (current.link === "live" || current.link === "lost"))
+      await checkShown(shown, source);
+    await checkOthers();
   } finally {
     checking = false;
   }
@@ -574,33 +610,39 @@ export const openFiles = (files: File[], replace?: boolean) =>
     replace,
   );
 
-/** Opens dropped files, and follows them if the browser can. */
+/**
+ * Opens dropped files, or the exports in dropped folders, and follows them if
+ * the browser can. Returns whether there were any.
+ */
 export async function dropFiles(items: DataTransferItem[]) {
   const dropped = await Promise.all(
     // All of them have to be asked for before anything is awaited.
-    items.map(async (item) => {
+    items.map(async (item): Promise<Chosen[]> => {
+      const entry = item.webkitGetAsEntry();
       const file = item.getAsFile();
       const asked = item.getAsFileSystemHandle?.();
       const handle = (await asked?.catch(() => null)) as FileHandle | null;
       // Dropping a file allows reading it, unless the browser refuses all links.
       const answer = await handle?.queryPermission({ mode: "read" });
       if (answer) setRefused(answer === "denied");
-      return {
-        file,
-        handle: answer === "denied" ? undefined : (handle ?? undefined),
-      };
+      const linked = answer === "denied" ? undefined : (handle ?? undefined);
+      if (entry?.isDirectory)
+        return findExports(
+          entry as FileSystemDirectoryEntry,
+          linked as FileSystemHandle as FileSystemDirectoryHandle | undefined,
+        ).catch(() => []);
+      return file ? [{ file, handle: linked }] : [];
     }),
   );
-  const chosen = dropped.flatMap(({ file, handle }) =>
-    file ? [{ file, handle }] : [],
-  );
-  if (chosen.length) await open(chosen);
+  const chosen = dropped.flat();
+  if (chosen.length) void open(chosen);
+  return chosen.length > 0;
 }
 
-/** Says why a dropped folder without loot was not opened. */
+/** Says why a dropped folder without exports or loot was not opened. */
 export const rejectFolder = () =>
   update({
-    problem: "That's a folder. Drop the storage.json or CSV inside it instead.",
+    problem: "There's no storage.json or loot in that folder.",
   });
 
 /** Asks the browser to let a remembered file be read again. */
