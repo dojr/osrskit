@@ -109,70 +109,73 @@ button {
   text-wrap: balance;
   color: #a89f8c;
 }
-.page-bar,
-.page-bar nav,
-.brand {
+.about-links {
   display: flex;
-  align-items: center;
-  flex-wrap: wrap;
+  justify-content: center;
+  gap: calc(12 * var(--osrs-px));
+}
+.about-links a {
+  color: var(--osrs-orange);
+}
+.about-links a:is(:hover, [aria-current="page"]) {
+  color: var(--osrs-white);
+}
+.page-bar {
+  display: flex;
+  align-items: flex-start;
   gap: calc(4 * var(--osrs-px));
 }
 .brand {
-  color: var(--osrs-yellow);
-  margin-right: calc(8 * var(--osrs-px));
+  margin-right: calc(4 * var(--osrs-px));
 }
-.brand svg:first-child {
+.brand svg {
   height: calc(24 * var(--osrs-px));
   /* The open lid goes above the chest. */
   overflow: visible;
 }
-.brand-arrow {
-  width: calc(10 * var(--osrs-px));
-  height: calc(10 * var(--osrs-px));
-}
-.brand:is(:hover, [data-popup-open]) {
-  color: var(--osrs-white);
-}
-/* The lid lifts off the gold in it, and the menu then rolls down out of it. Both
-   move in steps, like the game's own animations. */
+/* The lid lifts off the gold in it, in steps like the game's own animations. */
 .chest-lid {
   transition: transform 160ms steps(4);
 }
-.brand[data-popup-open] .chest-lid {
+.brand:is(:hover, :focus-visible) .chest-lid {
   transform: translateY(-6px);
 }
-.brand-menu {
-  /* Leaves room for the frame, which is drawn around the menu. */
-  --frame: calc(-8 * var(--osrs-px));
-  clip-path: inset(var(--frame));
-  transition: clip-path 160ms steps(6);
-}
-.brand-menu[data-starting-style],
-.brand-menu[data-ending-style] {
-  clip-path: inset(var(--frame) var(--frame) 100%);
-}
-.brand-menu [aria-current="page"] {
-  background: rgb(255 255 255 / 0.16);
-  color: var(--osrs-white);
-}
 @media (prefers-reduced-motion: reduce) {
-  .chest-lid,
-  .brand-menu {
+  .chest-lid {
     transition: none;
   }
 }
-.page-bar nav a[aria-current="page"] {
-  --osrs-frame-image: var(--osrs-frame-equipment-metal-hover);
-  background-color: rgb(0 0 0 / 0.15);
+/* One frame around all of the pages. */
+.pages {
+  display: flex;
+  height: calc(26 * var(--osrs-px));
+  padding: calc(3 * var(--osrs-px));
+}
+.pages a {
+  display: flex;
+  align-items: center;
+  padding-inline: calc(7 * var(--osrs-px));
+  color: var(--osrs-orange);
+}
+.pages a:is(:hover, [aria-current="page"]) {
   color: var(--osrs-white);
 }
+.pages a[aria-current="page"] {
+  background: rgb(255 255 255 / 0.16);
+}
+.bar-start,
 .bar-end {
   display: flex;
-  flex: 1;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: flex-end;
   gap: calc(4 * var(--osrs-px));
+}
+/* Many warnings go on under the pages, and leave the right end where it is. */
+.bar-start {
+  flex: 1;
+}
+.character-select {
+  min-width: calc(110 * var(--osrs-px));
 }
 .balance-row {
   display: flex;
@@ -184,10 +187,9 @@ button {
 }
 
 /* ---------- Death storage warnings ---------- */
+/* Each one wraps on its own, beside the GP total. */
 .alerts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: calc(4 * var(--osrs-px));
+  display: contents;
 }
 .alert {
   display: flex;
@@ -330,7 +332,7 @@ button {
   align-items: center;
   gap: calc(8 * var(--osrs-px));
   height: auto;
-  padding-inline: calc(17 * var(--osrs-px));
+  padding: 0 calc(17 * var(--osrs-px)) calc(4 * var(--osrs-px));
 }
 .share-body:not([data-has-overflow-y])
   > :not([data-slot="scroll-area-viewport"]) {
@@ -347,6 +349,8 @@ button {
 }
 .share-dialog section {
   width: 100%;
+  padding-top: calc(8 * var(--osrs-px));
+  border-top: calc(2 * var(--osrs-px)) solid var(--line);
 }
 .share-dialog p {
   text-wrap: balance;
@@ -385,23 +389,32 @@ button {
   display: flex;
   gap: calc(6 * var(--osrs-px));
 }
-.share-dialog label,
-.share-lifetime {
+/* Each option's name on the left, with its control on the right. */
+.share-options {
+  width: 100%;
+  max-width: calc(220 * var(--osrs-px));
+  /* Room for the checkbox's outline. */
+  padding-inline: calc(3 * var(--osrs-px));
+  text-align: left;
+}
+.share-options > * {
   display: flex;
   align-items: center;
-  gap: calc(5 * var(--osrs-px));
+  justify-content: space-between;
+  gap: calc(8 * var(--osrs-px));
+  min-height: calc(24 * var(--osrs-px));
 }
-.share-dialog label {
+.share-options label {
   cursor: pointer;
 }
-.share-lifetime .osrs-select-trigger {
-  width: calc(110 * var(--osrs-px));
+.share-options .osrs-select-trigger {
+  width: calc(100 * var(--osrs-px));
 }
 .share-dialog p b {
   color: var(--osrs-white);
 }
-.share-links b {
-  color: var(--osrs-yellow);
+.share-note {
+  color: #c9c0ad;
 }
 .share-dialog h3 {
   color: var(--osrs-yellow);
@@ -411,26 +424,50 @@ button {
 }
 .share-links li {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
   align-items: center;
-  gap: calc(3 * var(--osrs-px));
-  padding: calc(6 * var(--osrs-px)) calc(4 * var(--osrs-px));
+  gap: calc(4 * var(--osrs-px));
+  padding: calc(4 * var(--osrs-px)) calc(6 * var(--osrs-px));
   background: rgb(0 0 0 / 0.2);
 }
 .share-links li + li {
-  margin-top: calc(3 * var(--osrs-px));
+  margin-top: calc(2 * var(--osrs-px));
 }
-.share-links a {
-  max-width: 100%;
+.share-link {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  text-align: left;
+}
+.share-link a {
   color: var(--osrs-white);
   overflow-wrap: anywhere;
 }
-.share-links a:is(:hover, :focus-visible) {
+.share-link a:is(:hover, :focus-visible) {
   color: var(--osrs-yellow);
 }
-.share-links li > div {
+.share-link > div {
   display: flex;
-  gap: calc(4 * var(--osrs-px));
+  flex-wrap: wrap;
+  column-gap: calc(8 * var(--osrs-px));
+  color: #c9c0ad;
+}
+.share-links .open-problem {
+  flex-basis: 100%;
+}
+/* Keeps a link's details off its buttons, and each on one line. */
+@media (max-width: 639px) {
+  .share-options .osrs-select-trigger {
+    width: calc(84 * var(--osrs-px));
+  }
+  .share-links li {
+    padding-inline: calc(4 * var(--osrs-px));
+  }
+  .share-links .osrs-button {
+    padding-inline: calc(4 * var(--osrs-px));
+  }
 }
 
 /* ---------- Window ---------- */
@@ -438,8 +475,9 @@ button {
   flex: 1;
   min-width: 0;
 }
-/* Until it is known what to show, as the window's size depends on it. */
-.page-waiting > main {
+/* Until it is known what to show, as the window's size depends on it, and where
+   the site bar goes on the window's. */
+.page-waiting > :is(header, main) {
   visibility: hidden;
 }
 /* Only as large as its content, in the middle of the page. */
@@ -448,8 +486,17 @@ button {
   min-height: 100dvh;
 }
 .page-fitted > main {
-  align-items: safe center;
+  flex: none;
   justify-content: center;
+  margin-bottom: auto;
+}
+/* Right above the window, and in the middle of the page together with it. */
+.page-fitted > .page-bar {
+  justify-content: center;
+  margin-top: auto;
+}
+.page-fitted .bar-start {
+  flex: none;
 }
 .page-fitted .page-window {
   flex: 0 1 auto;
@@ -651,26 +698,42 @@ button {
     flex-basis: 100%;
     text-align: center;
   }
-  .page-bar nav {
+  /* Larger, so that they are easy to tap. */
+  .about-links a {
+    padding: calc(6 * var(--osrs-px));
+  }
+  /* The right end joins the logo's row, with the pages under it. */
+  .page-bar {
+    flex-wrap: wrap;
+  }
+  .page-bar .osrs-button,
+  .pages a {
+    padding-inline: calc(4 * var(--osrs-px));
+  }
+  .bar-start {
     order: 1;
     flex-basis: 100%;
   }
-  .page-bar nav .osrs-button {
-    padding-inline: calc(4 * var(--osrs-px));
-  }
-  /* The balance joins the logo's row and warnings get their own. */
   .bar-end {
-    display: contents;
+    flex: 1;
+    flex-wrap: nowrap;
+    justify-content: flex-end;
   }
-  .balance {
-    margin-left: auto;
+  /* Shares the logo's row with the menu, however long the name is. */
+  .character-select {
+    flex: 1 1 calc(60 * var(--osrs-px));
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
   }
   /* The age alone, so that it fits on one line. */
   .file-date {
     display: none;
   }
   .alerts {
-    order: 2;
+    display: flex;
+    flex-wrap: wrap;
+    gap: calc(4 * var(--osrs-px));
     flex-basis: 100%;
   }
   .pane-list {

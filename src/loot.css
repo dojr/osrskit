@@ -1,6 +1,3 @@
-.loot-character {
-  min-width: calc(110 * var(--osrs-px));
-}
 .loot-notice {
   display: flex;
   flex-wrap: wrap;
@@ -10,6 +7,11 @@
   min-height: calc(30 * var(--osrs-px));
   padding: calc(2 * var(--osrs-px)) calc(6 * var(--osrs-px));
   text-align: center;
+}
+/* The close button stays beside the text, however many lines it has. */
+.loot-status {
+  flex-wrap: nowrap;
+  text-wrap: balance;
 }
 
 /* ---------- Before any loot is added ---------- */
@@ -169,13 +171,6 @@
 }
 
 @media (max-width: 760px) {
-  /* Shares the logo's row with the menu, however long the name is. */
-  .loot-character {
-    flex: 1 1 calc(60 * var(--osrs-px));
-    min-width: 0;
-    overflow: hidden;
-    white-space: nowrap;
-  }
   .loot-table :is(th, td) {
     padding-inline: calc(4 * var(--osrs-px));
   }

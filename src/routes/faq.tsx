@@ -193,9 +193,9 @@ const sections: { title: string; questions: [string, ReactNode][] }[] = [
             </li>
             <li>
               <b>Not live</b>: this browser can't update by itself, or you
-              opened a CSV. Press your character's name, or <b>Players</b>, at
-              the top right, then <b>Refresh</b> to see your newest export. If
-              it isn't there, choose the folder again.
+              opened a CSV. Press <b>Storage folder</b> at the top right, then{" "}
+              <b>Refresh</b> to see your newest export. If it isn't there,
+              choose the folder again.
             </li>
           </ul>
         </>,
@@ -312,8 +312,8 @@ const sections: { title: string; questions: [string, ReactNode][] }[] = [
             The link shows your storage as it was when you made it. Make a new
             one to share later changes. It works for 24 hours, or less if you
             choose a shorter time. To stop it sooner, press <b>Share all</b> in
-            the same browser, then <b>Delete link</b>. That can take a minute to
-            work everywhere.
+            the same browser, then <b>Delete</b> beside the link. That can take
+            a minute to work everywhere.
           </p>
           <p>
             Discord and other chats show a preview with the link: what it's
@@ -347,12 +347,12 @@ const sections: { title: string; questions: [string, ReactNode][] }[] = [
         "How do I remove my data from this browser?",
         <p>
           Your browser keeps a copy so it's there when you come back. To delete
-          it, press your character's name, or <b>Players</b>, at the top right
-          of the Storage Log, then <b>Clear folder</b>. That closes every
-          character. For loot, open <b>Loot files</b> on the Loot page and press{" "}
-          <b>Clear saved loot</b>. Download a backup first if you want to keep
-          it. The files on your computer, your favourites and any links you
-          shared stay. Do this if you're on a shared computer.
+          it, press <b>Storage folder</b> at the top right of the Storage Log,
+          then <b>Clear folder</b>. That closes every character. For loot, open{" "}
+          <b>Loot files</b> on the Loot page and press <b>Clear saved loot</b>.
+          Download a backup first if you want to keep it. The files on your
+          computer, your favourites and any links you shared stay. Do this if
+          you're on a shared computer.
         </p>,
       ],
     ],
@@ -408,15 +408,14 @@ const sections: { title: string; questions: [string, ReactNode][] }[] = [
           <p>
             Press <b>Choose folder</b> and choose your plugin's whole folder,
             not just one character's, or drop it here. Then swap between your
-            characters with the button that has your character's name, at the
-            top right of the Storage Log. Favourites are kept separately for
-            each character.
+            characters with the list of names at the top right of the Storage
+            Log. Favourites are kept separately for each character.
           </p>
           <p>
-            After exporting a new character, press <b>Refresh</b> in the same
-            place, or choose the folder again if it isn't there. Leagues and
-            Deadman are listed separately, as your character has other storage
-            there.
+            After exporting a new character, press <b>Storage folder</b>, then{" "}
+            <b>Refresh</b>, or choose the folder again if it isn't there.
+            Leagues and Deadman are listed separately, as your character has
+            other storage there.
           </p>
         </>,
       ],

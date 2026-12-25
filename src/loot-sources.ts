@@ -123,6 +123,16 @@ export function sortEntries(
   );
 }
 
+const clueTiers = ["beginner", "easy", "medium", "hard", "elite", "master"];
+/** Clues from the easiest to the hardest, such as "Clue Scroll (Easy)". */
+export function sortClues(entries: LootEntry[]) {
+  const tier = ({ name }: LootEntry) => {
+    const i = clueTiers.indexOf(/\((.+)\)/.exec(name)?.[1].toLowerCase() ?? "");
+    return i < 0 ? clueTiers.length : i;
+  };
+  return entries.toSorted((a, b) => tier(a) - tier(b));
+}
+
 export type Bar = { label: string; kills: number };
 const dayMs = 86_400_000;
 const dateFormat = (options: Intl.DateTimeFormatOptions) =>

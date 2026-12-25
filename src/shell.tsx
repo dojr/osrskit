@@ -1,7 +1,6 @@
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { Select as SelectPrimitive } from "@base-ui/react/select";
 import { useEffect, useRef, type ReactNode } from "react";
-import { buttonVariants } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { SearchField } from "@/components/ui/search-field";
 import {
@@ -13,19 +12,23 @@ import {
 } from "@/components/ui/select";
 import { Shortcut } from "@/components/ui/shortcut";
 import { Window, WindowClose, WindowHeader } from "@/components/ui/window";
-import { BrandMenu } from "./brand-menu";
 import {
   FileNotice,
   FileStatus,
   ShareNotice,
   ShareStatus,
 } from "./file-status";
+import { Logo } from "./logo";
 import { PlayersMenu } from "./players-menu";
 
 const pages = [
   { to: "/storage-log", label: "Storage Log" },
   { to: "/ships", label: "Ships" },
   { to: "/loot", label: "Loot" },
+] as const;
+const aboutPages = [
+  { to: "/faq", label: "FAQ" },
+  { to: "/credits", label: "Credits" },
 ] as const;
 
 /** Jagex's Fan Content Policy requires this exact wording, in plain sight. */
@@ -36,6 +39,7 @@ export const jagexNotice =
 export function Shell({
   title,
   search,
+  barStart,
   bar,
   fromExport,
   footer,
@@ -45,6 +49,8 @@ export function Shell({
 }: {
   title: string;
   search?: ReactNode;
+  /** Shown beside the pages, at the left end of the site bar. */
+  barStart?: ReactNode;
   /** Shown at the right end of the site bar. */
   bar?: ReactNode;
   /** Set when the page shows the open export, to say how current it is. */
@@ -62,22 +68,25 @@ export function Shell({
   return (
     <div className={className ? "page " + className : "page"}>
       <header className="page-bar">
-        <BrandMenu />
-        <nav aria-label="Pages">
-          {pages.map(({ to, label }) => (
-            <Link
-              key={to}
-              to={to}
-              search={
-                to === "/storage-log" || to === "/ships" ? { share } : undefined
-              }
-              className={buttonVariants({ size: "sm" })}
-              activeOptions={{ exact: true, includeSearch: false }}
-            >
-              {label}
-            </Link>
-          ))}
-        </nav>
+        <Logo />
+        <div className="bar-start">
+          <nav
+            className="pages osrs-framed osrs-frame-equipment-metal"
+            aria-label="Pages"
+          >
+            {pages.map(({ to, label }) => (
+              <Link
+                key={to}
+                to={to}
+                search={to === "/loot" ? undefined : { share }}
+                activeOptions={{ exact: true, includeSearch: false }}
+              >
+                {label}
+              </Link>
+            ))}
+          </nav>
+          {barStart}
+        </div>
         {(bar || own) && (
           <div className="bar-end">
             {bar}
@@ -107,6 +116,13 @@ export function Shell({
       </main>
       {fromExport && (share ? <ShareStatus id={share} /> : <FileStatus />)}
       {footer && <footer>{footer}</footer>}
+      <nav className="about-links" aria-label="About this site">
+        {aboutPages.map(({ to, label }) => (
+          <Link key={to} to={to}>
+            {label}
+          </Link>
+        ))}
+      </nav>
       <small>{jagexNotice}</small>
     </div>
   );
@@ -168,6 +184,8 @@ export const tabClass = "osrs-tab osrs-framed osrs-text osrs-tab-medium";
 export type Option = {
   value: string;
   label: string;
+  /** Shown beside the label in the list. */
+  note?: string;
   /** Heading to list the option under. */
   group?: string;
   muted?: boolean;
@@ -218,7 +236,13 @@ export function OptionSelect({
                 value={option.value}
                 className={option.muted ? "muted" : undefined}
               >
-                {option.label}
+                {option.note ? (
+                  <span className="balance-row">
+                    {option.label} <span className="muted">{option.note}</span>
+                  </span>
+                ) : (
+                  option.label
+                )}
               </SelectItem>
             ))}
           </SelectPrimitive.Group>

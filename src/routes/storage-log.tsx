@@ -260,13 +260,11 @@ function Balance({
   );
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger
-        className={buttonVariants({ size: "sm" }) + " balance"}
-      >
+      <DropdownMenuTrigger className={buttonVariants({ size: "sm" })}>
         {fmt(money.reduce((total, item) => total + item.quantity, 0))} GP
         <ChevronDown />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
+      <DropdownMenuContent>
         {money.map(({ category, storage, quantity }, i) => (
           <DropdownMenuItem
             key={i}
@@ -589,9 +587,8 @@ function StorageLog({ character, rows, storages, values, prices }: Snapshot) {
   return (
     <Shell
       title={"Storage Log" + (character ? " - " + character : "")}
-      bar={
+      barStart={
         <>
-          <DeathWarnings values={values} prices={prices} />
           {!only && (
             <Balance
               rows={rows}
@@ -601,6 +598,7 @@ function StorageLog({ character, rows, storages, values, prices }: Snapshot) {
               }}
             />
           )}
+          <DeathWarnings values={values} prices={prices} />
         </>
       }
       fromExport

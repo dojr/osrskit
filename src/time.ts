@@ -26,18 +26,18 @@ export function useNow() {
   return now;
 }
 
-/** Time until then, such as "in 30 minutes". */
-export function until(time: number, now: number) {
-  const minutes = Math.max(1, Math.round((time - now) / 60_000));
-  return minutes < 100
-    ? relative.format(minutes, "minute")
-    : relative.format(Math.round(minutes / 60), "hour");
+const inUnits = (count: number, unit: "minute" | "hour") =>
+  count.toLocaleString("en", { style: "unit", unit, unitDisplay: "long" });
+/** Time until then, such as "30 minutes left". */
+export function timeLeft(expires: number, now: number) {
+  const minutes = Math.max(1, Math.round((expires - now) / 60_000));
+  const time =
+    minutes < 100
+      ? inUnits(minutes, "minute")
+      : inUnits(Math.round(minutes / 60), "hour");
+  return time + " left";
 }
 
 /** A length of time, such as "24 hours". */
 export const duration = (minutes: number) =>
-  minutes < 60
-    ? minutes + " minutes"
-    : minutes === 60
-      ? "1 hour"
-      : minutes / 60 + " hours";
+  minutes < 60 ? inUnits(minutes, "minute") : inUnits(minutes / 60, "hour");
