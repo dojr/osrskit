@@ -24,8 +24,11 @@ declare global {
 type Saved = { text: string; modified: number; handle?: FileHandle };
 
 type LinkedFile = {
-  /** The first render, on the server too, does not know of a file yet. */
-  status: "starting" | "closed" | "opening" | "open";
+  /**
+   * The first render, on the server too, does not know of a file yet. It is
+   * `reopening` while one from the last visit is read and priced.
+   */
+  status: "starting" | "reopening" | "closed" | "opening" | "open";
   data?: Snapshot;
   /**
    * - `once`: read when it was opened, as the browser cannot follow it.
@@ -254,6 +257,7 @@ export async function startLinkedFile() {
       store.get(key),
     );
     if (saved) {
+      if (id === session) update({ status: "reopening" });
       const data = await readSnapshot(saved.text, saved.modified);
       const allowed =
         (await saved.handle?.queryPermission({ mode: "read" })) === "granted";

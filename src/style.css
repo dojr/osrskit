@@ -228,6 +228,10 @@ button {
   flex: 1;
   min-width: 0;
 }
+/* Until it is known what to show, as the window's size depends on it. */
+.page-waiting > main {
+  visibility: hidden;
+}
 /* Only as large as its content, in the middle of the page. */
 .page-fitted {
   height: auto;

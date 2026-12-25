@@ -44,6 +44,7 @@ import {
 import {
   addLoot,
   dismissStatus,
+  ensureLoot,
   forgetLoot,
   openLoot,
   saveName,
@@ -88,6 +89,11 @@ export const Route = createFileRoute("/loot")({
     value: search.value === "alch" ? "alch" : undefined,
   }),
   head: () => ({ meta: [{ title: "Loot | OSRSKit" }] }),
+  // Before the page is shown when coming from another one. When the site is
+  // opened here, the server cannot know, so the page reads it itself.
+  loader: async () => {
+    if (!import.meta.env.SSR) await ensureLoot();
+  },
   component: LootPage,
 });
 
@@ -449,14 +455,20 @@ function LootView({
   );
 }
 
+/** The last list, so that coming back to the page does not wait for it. */
+let lastList: ItemList | undefined;
 /** Names and prices, asked for again each minute until all are available. */
 function useItemList() {
-  const [list, setList] = useState<ItemList>();
+  const [list, setList] = useState(lastList);
   const complete = list?.complete ?? false;
+  const load = () =>
+    void loadItems().then((next) => {
+      lastList = next;
+      setList(next);
+    });
+  useEffect(load, []);
   useEffect(() => {
     if (complete) return;
-    const load = () => void loadItems().then(setList);
-    load();
     const timer = setInterval(load, 60_000);
     return () => clearInterval(timer);
   }, [complete]);
@@ -508,11 +520,11 @@ function LootPage() {
     </div>
   );
 
-  if (!loot || !list)
+  // Hidden until it is known which of the two sizes is next.
+  if (!loot)
     return (
-      <Shell title="Loot" closable>
-        {notice}
-        <div className="empty">Loading…</div>
+      <Shell title="Loot" closable className="page-waiting">
+        {null}
       </Shell>
     );
   if (!character)
@@ -530,6 +542,13 @@ function LootPage() {
             </Button>
           </div>
         </Welcome>
+      </Shell>
+    );
+  if (!list)
+    return (
+      <Shell title="Loot" closable>
+        {notice}
+        <div className="empty">Loading…</div>
       </Shell>
     );
 

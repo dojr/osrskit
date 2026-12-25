@@ -82,14 +82,22 @@ export type ItemList = {
   complete: boolean;
 };
 
+let names: Promise<Record<string, string>> | undefined;
+/** Keeps the names once they were available, as they rarely change. */
+const getNames = () =>
+  (names ??= loadNames()
+    .then((text): Record<string, string> => JSON.parse(text))
+    .catch((): Record<string, string> => ({}))
+    .then((all) => {
+      if (!("995" in all)) names = undefined;
+      return all;
+    }));
+
 /** Every item by ID, for loot, which does not come with values. */
 export async function loadItems(): Promise<ItemList> {
   const [{ prices, alchs, complete }, names] = await Promise.all([
     getLookups(),
-    loadNames().then(
-      (text): Record<string, string> => JSON.parse(text),
-      () => ({}) as Record<string, string>,
-    ),
+    getNames(),
   ]);
   return {
     find(number, fallback) {

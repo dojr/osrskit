@@ -73,6 +73,9 @@ function failed(error: unknown) {
 export const openLoot = () =>
   loadLoot().then((loot) => update({ loot }), failed);
 
+/** Reads the saved loot, unless this page has it already. */
+export const ensureLoot = () => (current.loot ? undefined : openLoot());
+
 let busy = false;
 /** Runs one import at a time. `find` may still be looking through a drop. */
 export async function addLoot(find: Promise<LootFile[]> | LootFile[]) {

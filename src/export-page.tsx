@@ -18,14 +18,21 @@ export function ExportPage({
 }) {
   const { status, data } = useLinkedFile();
   if (data) return children(data);
-  const starting = status === "starting";
+  const reopening = status === "reopening";
+  // Hidden until it is known which of the two sizes is next.
+  if (status === "starting")
+    return (
+      <Shell title={title} closable={closable} className="page-waiting">
+        {null}
+      </Shell>
+    );
   return (
     <Shell
       title={title}
       closable={closable}
-      className={starting ? undefined : "page-fitted"}
+      className={reopening ? undefined : "page-fitted"}
     >
-      {starting ? (
+      {reopening ? (
         <div className="empty" role="status">
           Loading...
         </div>
