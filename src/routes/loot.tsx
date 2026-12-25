@@ -14,11 +14,12 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import type { Item } from "../data";
-import { CopyPath, localPath, pasteHint } from "../copy-path";
+import { CopyPath, CopyPathItem, localPath, pasteHint } from "../copy-path";
 import { ItemMenu } from "../favourites";
 import type { MissingPiece } from "../house-sets";
 import { onPhone } from "../linked-file";
@@ -99,6 +100,9 @@ export const Route = createFileRoute("/loot")({
   },
   component: LootPage,
 });
+
+const trackerPath = "~/.runelite/profiles2/$rsprofile--1.properties";
+const loggerPath = "~/.runelite/loots";
 
 const allItems = "items";
 const itemSorts = [
@@ -203,7 +207,7 @@ function Welcome({
       </p>
       <LootSection
         title="Loot Tracker"
-        path="~/.runelite/profiles2/$rsprofile--1.properties"
+        path={trackerPath}
         choose={
           <Button size="sm" disabled={busy} onClick={pickProfile}>
             Choose file
@@ -214,7 +218,7 @@ function Welcome({
       </LootSection>
       <LootSection
         title="Loot Logger"
-        path="~/.runelite/loots"
+        path={loggerPath}
         choose={
           <Button size="sm" disabled={busy} onClick={pickFolder}>
             Choose folder
@@ -727,6 +731,29 @@ function LootPage() {
               <DropdownMenuItem onClick={pickBackup}>
                 Add backup
               </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              {!onPhone() && (
+                <>
+                  <CopyPathItem
+                    path={localPath(trackerPath)}
+                    title={
+                      "Press Add Loot Tracker file, then " + pasteHint("file")
+                    }
+                  >
+                    Copy Loot Tracker path
+                  </CopyPathItem>
+                  <CopyPathItem
+                    path={localPath(loggerPath)}
+                    title={
+                      "Press Add Loot Logger folder, then " +
+                      pasteHint("folder")
+                    }
+                  >
+                    Copy Loot Logger path
+                  </CopyPathItem>
+                  <DropdownMenuSeparator />
+                </>
+              )}
               <DropdownMenuItem onClick={() => void downloadLoot()}>
                 Download backup
               </DropdownMenuItem>

@@ -97,7 +97,7 @@ The dialog shows the same preview before anything is uploaded. **Copy image** co
 
 ## Loot
 
-[Loot](http://localhost:5174/loot) shows what every boss, monster, clue and chest gave you. Drop your RuneLite loot anywhere on the site, or pick it with **Loot files**. It takes any of these, together or one at a time.
+[Loot](http://localhost:5174/loot) shows what every boss, monster, clue and chest gave you. Drop your RuneLite loot anywhere on the site, or pick it with **Loot files**, which can also copy the path to each. It takes any of these, together or one at a time.
 
 - `~/.runelite/loots` from the [Loot Logger](https://runelite.net/plugin-hub/show/loot-logger) plugin has every kill with its date and drops.
 - `~/.runelite/profiles2/$rsprofile--1.properties` has the totals of RuneLite's own Loot Tracker, and your character names. It also has other plugins' data. The page only keeps the loot and names.

@@ -233,7 +233,8 @@ const sections: { title: string; questions: [string, ReactNode][] }[] = [
           </ul>
           <p>
             The <Link to="/loot">Loot</Link> page has a <b>Copy path</b> button
-            for each. You don't need the OSRSKit plugin for this.
+            for each. Once you have loot there, both paths are under{" "}
+            <b>Loot files</b>. You don't need the OSRSKit plugin for this.
           </p>
         </>,
       ],
