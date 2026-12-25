@@ -25,3 +25,19 @@ export function useNow() {
   }, []);
   return now;
 }
+
+/** Time until then, such as "in 30 minutes". */
+export function until(time: number, now: number) {
+  const minutes = Math.max(1, Math.round((time - now) / 60_000));
+  return minutes < 100
+    ? relative.format(minutes, "minute")
+    : relative.format(Math.round(minutes / 60), "hour");
+}
+
+/** A length of time, such as "24 hours". */
+export const duration = (minutes: number) =>
+  minutes < 60
+    ? minutes + " minutes"
+    : minutes === 60
+      ? "1 hour"
+      : minutes / 60 + " hours";

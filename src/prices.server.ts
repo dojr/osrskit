@@ -36,7 +36,7 @@ export async function guidePrices() {
     "https://static.runelite.net/bootstrap.json",
     signal,
   );
-  const { version } = await bootstrap.json();
+  const { version }: { version: string } = await bootstrap.json();
   return passOn(
     await fetchList(
       `https://api.runelite.net/runelite-${encodeURIComponent(version)}/item/prices.js`,

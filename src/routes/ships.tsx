@@ -4,7 +4,7 @@ import { useState } from "react";
 import { ItemSlot } from "@/components/ui/item-slot";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import type { Item, Snapshot } from "../data";
-import { ExportPage } from "../export-page";
+import { ExportPage, unlisted } from "../export-page";
 import type { MissingPiece } from "../house-sets";
 import { shipIcon } from "../ship-icons";
 import { OptionSelect, PaneHeading, Panes, Shell } from "../shell";
@@ -15,10 +15,18 @@ import "../storage-log.css";
 import "../ships.css";
 
 export const Route = createFileRoute("/ships")({
-  validateSearch: (search: Record<string, unknown>): { ship?: number } => ({
+  validateSearch: (
+    search: Record<string, unknown>,
+  ): { ship?: number; share?: string } => ({
     ship: Number(search.ship) || undefined,
+    share: typeof search.share === "string" ? search.share : undefined,
   }),
-  head: () => ({ meta: [{ title: "Ships | OSRSKit" }] }),
+  head: ({ match }) => ({
+    meta: [
+      { title: "Ships | OSRSKit" },
+      ...(match.search.share ? [unlisted] : []),
+    ],
+  }),
   component: () => (
     <ExportPage title="Ships" closable>
       {(data) => <Ships {...data} />}
@@ -60,6 +68,7 @@ function Part({
 }
 
 function ShipDetails({ character, ship }: { character?: string; ship: Ship }) {
+  const { share } = Route.useSearch();
   const [picked, inspect] = useState<Item | MissingPiece>();
   const item = currentItem(picked, ship.cargo);
   const now = useNow();
@@ -122,6 +131,7 @@ function ShipDetails({ character, ship }: { character?: string; ship: Ship }) {
               search={{
                 category: storage.category,
                 location: storage.name,
+                share,
               }}
               title="Open in the Storage Log"
             >
@@ -161,7 +171,7 @@ function ShipDetails({ character, ship }: { character?: string; ship: Ship }) {
 }
 
 function Ships({ character, ships }: Snapshot) {
-  const { ship: slot } = Route.useSearch();
+  const { ship: slot, share } = Route.useSearch();
   const navigate = Route.useNavigate();
   const selected = ships.find((ship) => ship.slot === slot) ?? ships[0];
   return (
@@ -180,7 +190,7 @@ function Ships({ character, ships }: Snapshot) {
                   key={ship.slot}
                   className="osrs-list-item"
                   to="/ships"
-                  search={{ ship: ship.slot }}
+                  search={{ ship: ship.slot, share }}
                   activeOptions={{ exact: true }}
                   aria-current={ship === selected ? "page" : undefined}
                   data-selected={ship === selected || undefined}
@@ -200,7 +210,7 @@ function Ships({ character, ships }: Snapshot) {
               }))}
               value={String(selected.slot)}
               onChange={(value) =>
-                navigate({ search: { ship: Number(value) } })
+                navigate({ search: { ship: Number(value), share } })
               }
             />
           }
@@ -212,7 +222,9 @@ function Ships({ character, ships }: Snapshot) {
           />
         </Panes>
       ) : (
-        <div className="empty">No ships recorded</div>
+        <div className="empty">
+          {share ? "No ships in this shared copy" : "No ships recorded"}
+        </div>
       )}
     </Shell>
   );

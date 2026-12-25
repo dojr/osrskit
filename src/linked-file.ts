@@ -117,6 +117,9 @@ const save = (saved: Saved) =>
 const forget = () =>
   database("readwrite", (store) => store.delete(key)).catch(() => {});
 
+/** What the page shows, as it was read, to share a copy of it. */
+export const openExport = () => source;
+
 /** Shows what was read from the file. */
 function show(
   data: Snapshot,

@@ -241,6 +241,78 @@ button {
   color: var(--osrs-yellow);
 }
 
+/* ---------- Sharing ---------- */
+.share-dialog {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(8 * var(--osrs-px));
+  text-align: center;
+}
+/* Wide enough for a link's details on one line. */
+@media (min-width: 640px) {
+  .share-dialog {
+    max-width: calc(320 * var(--osrs-px));
+  }
+}
+.share-dialog > :is(.osrs-interface-header, section) {
+  width: 100%;
+}
+.share-dialog p {
+  text-wrap: balance;
+}
+.share-dialog > .osrs-interface-header {
+  margin-bottom: calc(-4 * var(--osrs-px));
+}
+.share-dialog label,
+.share-lifetime {
+  display: flex;
+  align-items: center;
+  gap: calc(5 * var(--osrs-px));
+}
+.share-dialog label {
+  cursor: pointer;
+}
+.share-lifetime .osrs-select-trigger {
+  width: calc(110 * var(--osrs-px));
+}
+.share-dialog p b {
+  color: var(--osrs-white);
+}
+.share-links b {
+  color: var(--osrs-yellow);
+}
+.share-dialog h3 {
+  color: var(--osrs-yellow);
+}
+.share-links {
+  max-height: 40dvh;
+  margin-top: calc(4 * var(--osrs-px));
+}
+.share-links li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(3 * var(--osrs-px));
+  padding: calc(6 * var(--osrs-px)) calc(4 * var(--osrs-px));
+  background: rgb(0 0 0 / 0.2);
+}
+.share-links li + li {
+  margin-top: calc(3 * var(--osrs-px));
+}
+.share-links a {
+  max-width: 100%;
+  color: var(--osrs-white);
+  overflow-wrap: anywhere;
+}
+.share-links a:is(:hover, :focus-visible) {
+  color: var(--osrs-yellow);
+}
+.share-links li > div {
+  display: flex;
+  gap: calc(4 * var(--osrs-px));
+}
+
 /* ---------- Window ---------- */
 .page-window {
   flex: 1;
@@ -381,6 +453,14 @@ button {
   }
   .sort-row > span {
     display: none;
+  }
+  /* Sharing a location stays under the sort. */
+  .pane-tools > .osrs-button {
+    float: right;
+    clear: right;
+    width: calc(124 * var(--osrs-px));
+    margin: calc(3 * var(--osrs-px)) 0 0 calc(6 * var(--osrs-px));
+    padding-inline: 0;
   }
 }
 .value-toggle {
