@@ -26,7 +26,7 @@ const browsers = [
   },
   {
     id: "once",
-    name: "Safari, and all phones and tablets",
+    name: "Safari, browsers built into other apps, and all phones and tablets",
     updates: "No",
     reload: "Shows your last export. Open the file again to see changes.",
   },

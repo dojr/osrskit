@@ -3,6 +3,7 @@ import { TriangleAlert } from "lucide-react";
 import { Button, type ButtonProps } from "@/components/ui/button";
 import {
   canLink,
+  chooseAgain,
   chooseFile,
   closeFile,
   dismissProblem,
@@ -43,9 +44,13 @@ export function FileNotice() {
   const [text, action] = problem
     ? [
         problem,
-        <Button size="sm" onClick={dismissProblem}>
-          Dismiss
-        </Button>,
+        problem === chooseAgain ? (
+          <ChooseFile size="sm">Choose file</ChooseFile>
+        ) : (
+          <Button size="sm" onClick={dismissProblem}>
+            Dismiss
+          </Button>
+        ),
       ]
     : link === "paused" && !canLink()
       ? [

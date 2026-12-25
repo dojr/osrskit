@@ -47,6 +47,9 @@ const pollMs = 2000;
 const repriceMs = 60_000;
 // A save can make the file unreadable for a moment.
 const missesUntilLost = 3;
+/** Shown after a link is refused, when the ordinary file picker is next. */
+export const chooseAgain =
+  "This browser won't let the page follow files. Choose the file again to open it without live updates.";
 const unreadable =
   "That file isn't an OSRSKit export. Choose the plugin's storage.json.";
 
@@ -141,8 +144,33 @@ async function reprice() {
 /** RuneLite is on a computer, so neither it nor its folders are on these. */
 export const onPhone = () => /Android|iPhone|iPad/.test(navigator.userAgent);
 
+// Browsers built into other apps can have file linking but refuse every link,
+// which only shows once a file is picked. Kept for this version of the browser,
+// as a later one may allow it.
+const refusedKey = "osrskit:links-refused";
+let refused: boolean | undefined;
+function linksRefused() {
+  try {
+    refused ??= localStorage.getItem(refusedKey) === navigator.userAgent;
+  } catch {
+    refused = false;
+  }
+  return refused;
+}
+function setRefused(next: boolean) {
+  if (next === linksRefused()) return;
+  refused = next;
+  try {
+    if (next) localStorage.setItem(refusedKey, navigator.userAgent);
+    else localStorage.removeItem(refusedKey);
+  } catch {
+    // It is found out again after a reload.
+  }
+}
+
 /** Whether this browser can link files, and remember them after a reload. */
-export const canLink = () => window.showOpenFilePicker !== undefined;
+export const canLink = () =>
+  window.showOpenFilePicker !== undefined && !linksRefused();
 
 // Firefox reads what is in a chosen file now, not when it was chosen. Others
 // refuse to read a file that has changed, and nothing tells which is which.
@@ -259,12 +287,17 @@ export async function startLinkedFile() {
     if (saved) {
       if (id === session) update({ status: "reopening" });
       const data = await readSnapshot(saved.text, saved.modified);
-      const allowed =
-        (await saved.handle?.queryPermission({ mode: "read" })) === "granted";
+      const answer = await saved.handle?.queryPermission({ mode: "read" });
       if (id !== session) return;
-      handle = saved.handle;
+      // Asking to resume does nothing once it is denied.
+      handle = answer === "denied" ? undefined : saved.handle;
       show(data, saved.text, saved.modified, {
-        link: allowed ? "live" : handle || rereadsFiles() ? "paused" : "once",
+        link:
+          answer === "granted"
+            ? "live"
+            : handle || rereadsFiles()
+              ? "paused"
+              : "once",
       });
       return check();
     }
@@ -290,8 +323,12 @@ export async function chooseFile() {
     });
     file = await next.getFile();
   } catch (error) {
-    // Closing the file picker is not a problem.
-    if (!(error instanceof DOMException && error.name === "AbortError"))
+    const name = error instanceof DOMException ? error.name : "";
+    if (name === "NotAllowedError") {
+      setRefused(true);
+      update({ problem: chooseAgain });
+      // Closing the file picker is not a problem.
+    } else if (name !== "AbortError")
       update({ problem: "The browser couldn't open that file." });
     return;
   }
@@ -306,8 +343,12 @@ export async function dropFile(item: DataTransferItem) {
   // Both have to be asked for before anything is awaited.
   const file = item.getAsFile();
   const dropped = item.getAsFileSystemHandle?.();
-  const next = await dropped?.catch(() => null);
-  if (file) await open(file, (next as FileHandle | null) ?? undefined);
+  const next = (await dropped?.catch(() => null)) as FileHandle | null;
+  // Dropping a file allows reading it, unless the browser refuses all links.
+  const answer = await next?.queryPermission({ mode: "read" });
+  if (answer) setRefused(answer === "denied");
+  if (file)
+    await open(file, answer === "denied" ? undefined : (next ?? undefined));
 }
 
 /** Says why a dropped folder without loot was not opened. */

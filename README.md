@@ -27,7 +27,7 @@ The browser reads the file itself. The site's server never receives it, and only
 
 - **Chrome, Edge and other Chromium browsers on a computer** follow the file. The page checks it every two seconds while it is visible, so it updates soon after the plugin saves. After reloading or reopening the site, the browser may ask before the file can be read again. Choose **Allow on every visit** to skip that.
 - **Firefox on a computer** follows the file too, but only until the page is reloaded or closed. Choose the file again to resume. This relies on Firefox reading the current contents of a file that was chosen earlier, which other browsers refuse and a later version might too.
-- **Safari and phones** cannot follow files. Open the file again to see changes.
+- **Safari and phones** cannot follow files. Open the file again to see changes. The same goes for browsers built into other apps that refuse file links. The page only finds out after the first pick, so it then asks for the file once more with the ordinary file picker.
 
 The browser keeps a copy of the last export in IndexedDB, so it is still there after a reload. **Close file** deletes it. The footer shows whether the page is live and how old the export is. `src/linked-file.ts` does all of this.
 
