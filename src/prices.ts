@@ -1,14 +1,39 @@
 import { createServerFn } from "@tanstack/react-start";
 import type { Item } from "./data";
-import { itemNames, priceLists } from "./prices.server";
+import { guidePrices, itemNames, tradeableItems } from "./prices.server";
 
 /** What an item is worth each, which is 0 if unknown. */
 export type Price = { id: number; name: string; price: number };
 
-const loadPrices = createServerFn({ method: "GET" }).handler(() =>
-  priceLists(),
+const loadGuidePrices = createServerFn({ method: "GET" }).handler(() =>
+  guidePrices(),
+);
+const loadTradeableItems = createServerFn({ method: "GET" }).handler(() =>
+  tradeableItems(),
 );
 const loadNames = createServerFn({ method: "GET" }).handler(() => itemNames());
+
+/** Public price lists. One that is unavailable is empty. */
+async function loadPrices() {
+  const [prices, alchs] = await Promise.all([
+    loadGuidePrices()
+      .then((list): Promise<Price[]> => list.json())
+      .catch(() => []),
+    loadTradeableItems()
+      .then((list): Promise<(Omit<Price, "price"> & { highalch?: number })[]> =>
+        list.json(),
+      )
+      .then((items) =>
+        items.map(({ id, name, highalch }) => ({
+          id,
+          name,
+          price: highalch ?? 0,
+        })),
+      )
+      .catch(() => []),
+  ]);
+  return { prices, alchs };
+}
 
 function lookup(prices: Price[]) {
   const byId = new Map<string, number>();
@@ -45,13 +70,11 @@ let expires = 0;
 function getLookups() {
   if (!lookups || Date.now() >= expires) {
     expires = Date.now() + 60 * 60_000;
-    lookups = loadPrices()
-      .catch(() => ({ prices: [], alchs: [] }))
-      .then(({ prices, alchs }) => {
-        const complete = prices.length > 0 && alchs.length > 0;
-        if (!complete) expires = 0;
-        return { prices: lookup(prices), alchs: lookup(alchs), complete };
-      });
+    lookups = loadPrices().then(({ prices, alchs }) => {
+      const complete = prices.length > 0 && alchs.length > 0;
+      if (!complete) expires = 0;
+      return { prices: lookup(prices), alchs: lookup(alchs), complete };
+    });
   }
   return lookups;
 }
@@ -86,7 +109,7 @@ let names: Promise<Record<string, string>> | undefined;
 /** Keeps the names once they were available, as they rarely change. */
 const getNames = () =>
   (names ??= loadNames()
-    .then((text): Record<string, string> => JSON.parse(text))
+    .then((list): Promise<Record<string, string>> => list.json())
     .catch((): Record<string, string> => ({}))
     .then((all) => {
       if (!("995" in all)) names = undefined;

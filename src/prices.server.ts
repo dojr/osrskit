@@ -1,78 +1,48 @@
-import type { Price } from "./prices";
-
 // Connecting sometimes stalls for 5 seconds before it succeeds.
 const timeoutMs = 8000;
 
-/** Guide prices, as RuneLite shows them. */
-async function loadPrices() {
-  const signal = AbortSignal.timeout(timeoutMs);
-  const bootstrap = await fetch("https://static.runelite.net/bootstrap.json", {
+/** Fetches a public list, which Cloudflare keeps for an hour if it succeeds. */
+async function fetchList(
+  url: string,
+  signal = AbortSignal.timeout(timeoutMs),
+): Promise<Response> {
+  const response = await fetch(url, {
     signal,
-  });
-  if (!bootstrap.ok) throw new Error("RuneLite version unavailable");
+    // The wiki turns away default user agents.
+    headers: { "User-Agent": "item-value-lookup" },
+    cf: { cacheTtlByStatus: { "200-299": 60 * 60, "300-599": -1 } },
+  } as RequestInit);
+  if (!response.ok) throw new Error("List unavailable: " + url);
+  return response;
+}
+
+/**
+ * Passes a list on as it arrives. The browser reads it, as doing so here takes
+ * more time than Cloudflare's free plan allows for a request.
+ */
+const passOn = (list: Response) =>
+  new Response(list.body, { headers: { "Content-Type": "application/json" } });
+
+/** Guide prices, as RuneLite shows them. */
+export async function guidePrices() {
+  const signal = AbortSignal.timeout(timeoutMs);
+  const bootstrap = await fetchList(
+    "https://static.runelite.net/bootstrap.json",
+    signal,
+  );
   const { version } = await bootstrap.json();
-  const response = await fetch(
-    `https://api.runelite.net/runelite-${encodeURIComponent(version)}/item/prices.js`,
-    { signal },
+  return passOn(
+    await fetchList(
+      `https://api.runelite.net/runelite-${encodeURIComponent(version)}/item/prices.js`,
+      signal,
+    ),
   );
-  if (!response.ok) throw new Error("RuneLite prices unavailable");
-  const items: Price[] = await response.json();
-  return items.map(({ id, name, price }) => ({ id, name, price }));
 }
 
-/** High alchemy values of tradeable items, from the OSRS Wiki. */
-async function loadAlchs() {
-  const response = await fetch(
-    "https://prices.runescape.wiki/api/v1/osrs/mapping",
-    {
-      signal: AbortSignal.timeout(timeoutMs),
-      // The wiki turns away default user agents.
-      headers: { "User-Agent": "item-value-lookup" },
-    },
-  );
-  if (!response.ok) throw new Error("High alch values unavailable");
-  const items: { id: number; name: string; highalch?: number }[] =
-    await response.json();
-  return items.map(({ id, name, highalch }) => ({
-    id,
-    name,
-    price: highalch ?? 0,
-  }));
-}
+/** Tradeable items with their high alchemy values, from the OSRS Wiki. */
+export const tradeableItems = async () =>
+  passOn(await fetchList("https://prices.runescape.wiki/api/v1/osrs/mapping"));
 
-/** Every item's name by ID as JSON, noted and untradeable ones included. */
-async function loadNames() {
-  const response = await fetch(
-    "https://static.runelite.net/cache/item/names.json",
-    { signal: AbortSignal.timeout(timeoutMs) },
-  );
-  if (!response.ok) throw new Error("Item names unavailable");
-  return response.text();
-}
-
-/** Keeps a result for an hour, or retries after a minute. */
-function cached<T>(load: () => Promise<T>, fallback: T) {
-  let result: Promise<T>;
-  let expires = 0;
-  return () => {
-    if (Date.now() >= expires) {
-      expires = Date.now() + 60 * 60_000;
-      result = load().catch(() => {
-        expires = Date.now() + 60_000;
-        return fallback;
-      });
-    }
-    return result;
-  };
-}
-const getPrices = cached(loadPrices, []);
-const getAlchs = cached(loadAlchs, []);
-
-/** Public price lists. The browser looks items up, so none are sent here. */
-export async function priceLists() {
-  const [prices, alchs] = await Promise.all([getPrices(), getAlchs()]);
-  return { prices, alchs };
-}
-
-/** Sent as text, as it is long and only the browser reads it. */
-export const itemNames = cached(loadNames, "{}");
+/** Every item's name by ID, noted and untradeable ones included. */
+export const itemNames = async () =>
+  passOn(await fetchList("https://static.runelite.net/cache/item/names.json"));

@@ -1,6 +1,6 @@
 # OSRSKit
 
-A RuneLite companion for browsing your stored items, ships and loot.
+A RuneLite companion for browsing your stored items, ships and loot, at [osrskit.diarrhea.dev](https://osrskit.diarrhea.dev).
 
 ## Run locally
 
@@ -11,7 +11,17 @@ npm ci
 npm run dev
 ```
 
-Open the [Storage Log](http://localhost:5174/storage-log) or use the address Vite prints. Run `npm run build` for the production build and TypeScript check, then `npm run preview` to preview it.
+Open the [Storage Log](http://localhost:5174/storage-log) or use the address Vite prints. Run `npm run build` for the production build and TypeScript check, then `npm run preview` to preview it. The development server and the preview both use Cloudflare's Workers runtime, as the live site does.
+
+## Deploy
+
+The site is a Cloudflare Worker, set up in `cloudflare.config.ts`. Sign in once with `npx cf auth login`, then run
+
+```sh
+npm run deploy
+```
+
+This builds the site and replaces the live one straight away. Merging does not deploy. The domain's DNS record and certificate belong to the Worker, so they need no setup of their own. `public/_headers` lets browsers keep the built assets, whose names change with their contents.
 
 ## RuneLite companion
 
@@ -81,7 +91,7 @@ Right-click an item, or press and hold on a touch screen, to add it to **Favouri
 
 The GP total in the top right opens a list of balances. Select one to open its location. The total includes coins and coffers, active death storage coins and bank coins. Bank coins also appear as **Bank Coins** under Coins & coffers and count once in **All locations**. Accounts without a bank have no such entry. Carryable copies of coin stacks are excluded to avoid duplication.
 
-Death storage reflects the last export and cannot confirm current in-game safety. Each active death storage location has a separate warning. A + after the amount means some items had no price. It sits beside the GP total. Hover over a warning for the risk, its full GP estimate and excluded items. Estimates use coins at face value and RuneLite guide prices by item ID or unique matching name, including noted items. The server fetches the public price lists and caches them for an hour, and the browser looks the items up in them. If prices are unavailable, only coins can be valued. The footer says so, and the page tries again every minute.
+Death storage reflects the last export and cannot confirm current in-game safety. Each active death storage location has a separate warning. A + after the amount means some items had no price. It sits beside the GP total. Hover over a warning for the risk, its full GP estimate and excluded items. Estimates use coins at face value and RuneLite guide prices by item ID or unique matching name, including noted items. The server passes on the public price lists, which Cloudflare caches for an hour, and the browser looks the items up in them. If prices are unavailable, only coins can be valued. The footer says so, and the page tries again every minute.
 
 The log lists exported containers and all STASH units. **Empty** means the plugin looked inside and found nothing. **Nothing recorded** means the plugin has yet to see inside. Each location shows its last update time when available. **Imported** marks records that the plugin has yet to confirm in game. On **All**, the age appears with the selected item. The footer shows when the plugin saved the export.
 
