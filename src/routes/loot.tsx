@@ -19,8 +19,10 @@ import {
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import type { Item } from "../data";
+import { CopyPath, localPath, pasteHint } from "../copy-path";
 import { ItemMenu } from "../favourites";
 import type { MissingPiece } from "../house-sets";
+import { onPhone } from "../linked-file";
 import {
   alphabetical,
   itemValue,
@@ -152,35 +154,76 @@ function useFilePickers() {
   };
 }
 
-function Welcome({ children }: { children: ReactNode }) {
+/** Where one kind of loot is, with buttons to get it. */
+function LootSection({
+  title,
+  children,
+  path,
+  choose,
+}: {
+  title: string;
+  children: ReactNode;
+  path: string;
+  choose: ReactNode;
+}) {
+  return (
+    <section>
+      <h2 className="osrs-text-bold">{title}</h2>
+      <p>{children}</p>
+      {!onPhone() && <code>{localPath(path)}</code>}
+      <div className="loot-buttons">
+        {choose}
+        {!onPhone() && <CopyPath path={localPath(path)} />}
+      </div>
+    </section>
+  );
+}
+
+function Welcome({
+  busy,
+  pickFolder,
+  pickProfile,
+}: {
+  busy?: boolean;
+  pickFolder: () => void;
+  pickProfile: () => void;
+}) {
   return (
     <div className="loot-welcome">
       <h1 className="osrs-text-bold">Drop your loot here</h1>
       <p>
-        Drag in your RuneLite loot to browse it by boss, monster and item. Use
-        either source, or both for the fullest record.
+        Browse your RuneLite loot by boss, monster and item. Add either of
+        these, or both for the fullest record.
       </p>
-      <dl>
-        <dt>Loot Logger</dt>
-        <dd>
-          Every kill with its date and drops.
-          <code>.runelite/loots</code>
-        </dd>
-        <dt>Loot Tracker</dt>
-        <dd>
-          Totals for each monster, and your character names.
-          <code>.runelite/profiles2/$rsprofile--1.properties</code>
-        </dd>
-      </dl>
-      <p>
-        You can also drop the whole <b>.runelite</b> folder. Only those two are
-        read.
-      </p>
-      {children}
-      <p className="loot-hint">
-        On a Mac, press ⌘⇧G in Finder and enter <b>~/.runelite</b>. On Windows,
-        enter <b>%userprofile%\.runelite</b> in File Explorer.
-      </p>
+      <LootSection
+        title="Loot Tracker"
+        path="~/.runelite/profiles2/$rsprofile--1.properties"
+        choose={
+          <Button size="sm" disabled={busy} onClick={pickProfile}>
+            Choose file
+          </Button>
+        }
+      >
+        RuneLite's own totals for each monster, and your character names.
+      </LootSection>
+      <LootSection
+        title="Loot Logger"
+        path="~/.runelite/loots"
+        choose={
+          <Button size="sm" disabled={busy} onClick={pickFolder}>
+            Choose folder
+          </Button>
+        }
+      >
+        Every kill with its date and drops, if you use the Loot Logger plugin.
+      </LootSection>
+      {!onPhone() && (
+        <p className="loot-hint">
+          Both are in a hidden folder. Copy a path, press its Choose button,
+          then {pasteHint("file or folder")} You can also drop the whole{" "}
+          <b>.runelite</b> folder here. Only these two are read.
+        </p>
+      )}
       <p className="loot-hint">
         Your loot stays in this browser and isn't uploaded.
       </p>
@@ -532,16 +575,11 @@ function LootPage() {
       <Shell title="Loot" closable className="page-fitted">
         {inputs}
         {notice}
-        <Welcome>
-          <div className="loot-buttons">
-            <Button size="sm" disabled={status?.busy} onClick={pickFolder}>
-              Choose loots folder
-            </Button>
-            <Button size="sm" disabled={status?.busy} onClick={pickProfile}>
-              Choose Loot Tracker file
-            </Button>
-          </div>
-        </Welcome>
+        <Welcome
+          busy={status?.busy}
+          pickFolder={pickFolder}
+          pickProfile={pickProfile}
+        />
       </Shell>
     );
   if (!list)
@@ -688,11 +726,11 @@ function LootPage() {
               <ChevronDown />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuItem onClick={pickFolder}>
-                Add loots folder
-              </DropdownMenuItem>
               <DropdownMenuItem onClick={pickProfile}>
                 Add Loot Tracker file
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={pickFolder}>
+                Add Loot Logger folder
               </DropdownMenuItem>
               <DropdownMenuItem
                 onClick={() => {

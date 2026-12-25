@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
-import { useState, type ReactNode } from "react";
-import { Button } from "@/components/ui/button";
+import type { ReactNode } from "react";
+import { CopyPath, localPath, pasteHint } from "./copy-path";
 import type { Snapshot } from "./data";
 import { ChooseFile } from "./file-status";
 import { canFollow, onPhone, useLinkedFile } from "./linked-file";
@@ -43,24 +43,9 @@ export function ExportPage({
   );
 }
 
-/** Where the export is, and how to get to that hidden folder in a file picker. */
-function findFile() {
-  if (onPhone()) return undefined;
-  const path = "~/.runelite/plugin-data/osrskit/storage.json";
-  if (navigator.userAgent.includes("Windows"))
-    return {
-      path: "%USERPROFILE%" + path.slice(1).replaceAll("/", "\\"),
-      hint: "Paste it as the file name.",
-    };
-  if (navigator.userAgent.includes("Mac"))
-    return { path, hint: "Press Cmd+Shift+G in the file window and paste it." };
-  return { path, hint: "Press Ctrl+L in the file window and paste it." };
-}
-
 function OpenFile() {
   const { status, problem } = useLinkedFile();
-  const [copied, setCopied] = useState(false);
-  const location = findFile();
+  const path = localPath("~/.runelite/plugin-data/osrskit/storage.json");
   const opening = status === "opening";
   return (
     <div className="empty open-file">
@@ -80,25 +65,15 @@ function OpenFile() {
           {problem}
         </p>
       )}
-      {location && (
+      {!onPhone() && (
         <div className="open-path">
           <p>
             It's in a hidden folder. Press Open export folder in the plugin's
             sidebar panel, then drag the file here.
           </p>
-          <p>Or use its path. {location.hint}</p>
-          <code>{location.path}</code>
-          <Button
-            size="sm"
-            variant="tile"
-            onClick={async () => {
-              await navigator.clipboard.writeText(location.path);
-              setCopied(true);
-              setTimeout(() => setCopied(false), 2000);
-            }}
-          >
-            {copied ? "Copied" : "Copy path"}
-          </Button>
+          <p>Or copy its path. Press Choose file, then {pasteHint("file")}</p>
+          <code>{path}</code>
+          <CopyPath path={path} />
         </div>
       )}
       <p className="open-private">

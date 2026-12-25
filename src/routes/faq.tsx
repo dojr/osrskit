@@ -194,15 +194,18 @@ const sections: { title: string; questions: [string, ReactNode][] }[] = [
           </p>
           <ul>
             <li>
-              <b>loots</b>: every kill with its date and drops. The Loot Logger
-              plugin from the Plugin Hub saves it.
-            </li>
-            <li>
               <b>profiles2</b>: the totals from RuneLite's own Loot Tracker, and
               your character names.
             </li>
+            <li>
+              <b>loots</b>: every kill with its date and drops. The Loot Logger
+              plugin from the Plugin Hub saves it.
+            </li>
           </ul>
-          <p>You don't need the OSRSKit plugin for this.</p>
+          <p>
+            The <Link to="/loot">Loot</Link> page has a <b>Copy path</b> button
+            for each. You don't need the OSRSKit plugin for this.
+          </p>
         </>,
       ],
       [

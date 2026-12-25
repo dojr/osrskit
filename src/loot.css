@@ -19,16 +19,46 @@
 .loot-welcome {
   display: flex;
   flex-direction: column;
-  gap: calc(10 * var(--osrs-px));
+  gap: calc(8 * var(--osrs-px));
   max-width: calc(400 * var(--osrs-px));
   margin: auto;
-  padding: calc(14 * var(--osrs-px)) calc(12 * var(--osrs-px));
+  padding: calc(10 * var(--osrs-px)) calc(12 * var(--osrs-px));
+  text-align: center;
 }
 .loot-welcome p {
-  text-wrap: pretty;
+  text-wrap: balance;
 }
-.loot-welcome :is(h1, .loot-buttons, .loot-help) {
-  text-align: center;
+.loot-welcome section {
+  display: flex;
+  flex-direction: column;
+  gap: calc(5 * var(--osrs-px));
+  padding-top: calc(8 * var(--osrs-px));
+  border-top: calc(2 * var(--osrs-px)) solid var(--line);
+}
+.loot-welcome section + p {
+  padding-top: calc(8 * var(--osrs-px));
+  border-top: calc(2 * var(--osrs-px)) solid var(--line);
+}
+.loot-welcome h2 {
+  color: var(--osrs-yellow);
+}
+.loot-welcome code {
+  overflow-wrap: anywhere;
+  font-family: inherit;
+  color: var(--osrs-white);
+}
+.loot-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: calc(6 * var(--osrs-px));
+}
+.loot-hint {
+  color: #c9c0ad;
+}
+.loot-hint b {
+  color: var(--osrs-white);
 }
 .loot-help {
   color: var(--osrs-white);
@@ -36,30 +66,6 @@
 }
 .loot-help:is(:hover, :focus-visible) {
   color: var(--osrs-yellow);
-}
-.loot-welcome b {
-  color: var(--osrs-yellow);
-}
-.loot-welcome dt {
-  color: var(--osrs-white);
-}
-.loot-welcome dd + dt {
-  margin-top: calc(6 * var(--osrs-px));
-}
-.loot-welcome code {
-  display: block;
-  overflow-wrap: anywhere;
-  font-family: inherit;
-  color: var(--osrs-yellow);
-}
-.loot-buttons {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: calc(6 * var(--osrs-px));
-}
-.loot-hint {
-  color: #c9c0ad;
 }
 
 /* ---------- Sources ---------- */
