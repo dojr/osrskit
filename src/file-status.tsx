@@ -20,7 +20,7 @@ import {
   onPhone,
   openFiles,
   openFolder,
-  resumeFile,
+  refresh,
   useLinkedFile,
 } from "./linked-file";
 import { copyFavourites } from "./favourites";
@@ -112,8 +112,18 @@ function WhoseFile() {
 
 /** Says what is wrong with the open file, if anything, and how to fix it. */
 export function FileNotice() {
-  const { data, link, problem } = useLinkedFile();
+  const { data, link, problem, canRefresh } = useLinkedFile();
   if (!data) return null;
+  const again = (
+    <>
+      {canRefresh && (
+        <Button size="sm" onClick={() => void refresh()}>
+          Refresh
+        </Button>
+      )}
+      <ChooseExports size="sm" again />
+    </>
+  );
   const [text, action] = problem
     ? [
         problem,
@@ -125,24 +135,19 @@ export function FileNotice() {
           </Button>
         ),
       ]
-    : link === "paused" && !canLink()
+    : link === "paused"
       ? [
-          "This browser stops following files when the page reloads. Choose the folder again to resume live updates.",
-          <ChooseExports size="sm" again />,
+          canRefresh
+            ? 'Live updates are paused. Press Refresh, then "Allow on every visit" to skip this next time.'
+            : "This browser stops following files once the site is closed. Choose the folder again to resume live updates.",
+          again,
         ]
-      : link === "paused"
+      : link === "lost"
         ? [
-            'Live updates are paused. Press Resume, then "Allow on every visit" to skip this next time.',
-            <Button size="sm" onClick={resumeFile}>
-              Resume
-            </Button>,
+            "The linked file has been moved or can't be read. This is its last export.",
+            again,
           ]
-        : link === "lost"
-          ? [
-              "The linked file has been moved or can't be read. This is its last export.",
-              <ChooseExports size="sm" again />,
-            ]
-          : [];
+        : [];
   if (!text) return <WhoseFile />;
   return (
     <div className="alert pile file-notice" role="status">

@@ -8,6 +8,7 @@ import {
   pickedExports,
   type Chosen,
 } from "./export-folder";
+import { heldFiles, holdFiles, releaseFiles } from "./kept-files";
 import {
   characterOf,
   findPlayer,
@@ -21,15 +22,15 @@ import { getLookups, known } from "./prices";
 // Chromium's file linking, which TypeScript's DOM types leave out. Firefox
 // follows the chosen file itself instead, and other browsers open it once.
 type Permission = (options: { mode: "read" }) => Promise<PermissionState>;
-type FileHandle = FileSystemFileHandle & {
+type Permissions = {
   queryPermission: Permission;
   requestPermission: Permission;
 };
+type FileHandle = FileSystemFileHandle & Permissions;
+type FolderHandle = FileSystemDirectoryHandle & Permissions;
 declare global {
   interface Window {
-    showDirectoryPicker?: (options: {
-      id: string;
-    }) => Promise<FileSystemDirectoryHandle>;
+    showDirectoryPicker?: (options: { id: string }) => Promise<FolderHandle>;
   }
   interface DataTransferItem {
     getAsFileSystemHandle?: () => Promise<FileSystemHandle | null>;
@@ -87,6 +88,11 @@ type LinkedFile = {
    * - `lost`: it is not where it was, or cannot be read.
    */
   link: "once" | "live" | "paused" | "lost";
+  /**
+   * Whether the browser can be asked for the files again, without choosing them.
+   * Firefox cannot, and has nothing more to give than what is followed.
+   */
+  canRefresh: boolean;
   /** Why the last file could not be shown. */
   problem?: string;
 };
@@ -102,10 +108,17 @@ export const chooseAgain =
 const unreadable =
   "That file can't be read. Choose the OSRSKit plugin's storage.json, or an items CSV from Dude, Where's My Stuff?";
 
-const starting: LinkedFile = { status: "starting", players: [], link: "once" };
+const starting: LinkedFile = {
+  status: "starting",
+  players: [],
+  link: "once",
+  canRefresh: false,
+};
 let current = starting;
 let players: Player[] = [];
 let shown: Player | undefined;
+/** The chosen folders, to look through again. Only where they can be linked. */
+let folders: FolderHandle[] = [];
 let nextPricing = 0;
 let misses = 0;
 let checking = false;
@@ -163,6 +176,17 @@ function save({ id, name, file, ...saved }: Player) {
 const forget = ({ id }: Player) =>
   database("readwrite", (store) => store.delete(id)).catch(() => {});
 
+/** Where the folders are kept, beside the players. */
+const foldersKey = "folders";
+/** Remembers a folder, unless it already is. */
+async function keepFolder(folder: FolderHandle) {
+  for (const other of folders) if (await other.isSameEntry(folder)) return;
+  folders.push(folder);
+  await database("readwrite", (store) => store.put(folders, foldersKey)).catch(
+    () => {},
+  );
+}
+
 const listed = () =>
   playerLabels(players).map(({ player, label }) => ({
     id: player.id,
@@ -189,6 +213,7 @@ function show(player: Player, link: LinkedFile["link"]) {
     player: player.id,
     problem: undefined,
     link,
+    canRefresh: folders.length > 0 || player.handle !== undefined,
   });
   void price();
 }
@@ -300,10 +325,13 @@ function keep(
     nameless: read.nameless ?? !character,
     text: withCharacter(read.text, name),
   };
+  const held = owner?.file;
   const player = owner
     ? Object.assign(owner, next)
     : { ...next, id: crypto.randomUUID() };
   if (!owner) players.push(player);
+  if (player.file && player.file !== held)
+    void holdFiles({ [player.id]: player.file });
   void save(player);
   return player;
 }
@@ -361,16 +389,16 @@ async function read({ file, character, ...chosen }: Chosen, last?: Player) {
 /**
  * Opens files and shows the newest, or stays with who is shown if theirs is one
  * of them. Each goes to the character it is for, and one that does not say is
- * someone new, unless it is `again` for the one shown.
+ * someone new, unless it is `again` for the one shown. `refreshing` always stays.
  */
-async function open(chosen: Chosen[], again = false) {
+async function open(chosen: Chosen[], again = false, refreshing = false) {
   const id = ++session;
   update({ status: current.data ? "open" : "opening", problem: undefined });
   await loading;
   const last = again ? shown : undefined;
   const problems: string[] = [];
   let latest: Player | undefined;
-  let stay = false;
+  let stay = refreshing;
   // The newest last, as it is the one to keep if two are for one character.
   for (const next of chosen.toSorted(
     (a, b) => a.file.lastModified - b.file.lastModified,
@@ -384,9 +412,10 @@ async function open(chosen: Chosen[], again = false) {
         chosen.length > 1 ? next.file.name + ": " + problem : problem,
       );
     }
-  if (stay) latest = shown;
-  if (latest && (id === session || !shown)) {
-    pick(latest, followed(latest) ? "live" : "once");
+  if (stay && shown) latest = shown;
+  const link = latest && (await linkOf(latest));
+  if (latest && link && (id === session || !shown)) {
+    pick(latest, link);
   } else if (shown)
     // Its last file stays, or someone else was picked while reading.
     update({ status: "open", players: listed() });
@@ -531,15 +560,21 @@ async function load() {
   // Both in the order of their keys.
   const [keys, files] = await Promise.all([
     database("readonly", (store) => store.getAllKeys()),
-    database<Saved[]>("readonly", (store) => store.getAll()),
+    database<(Saved | FolderHandle[])[]>("readonly", (store) => store.getAll()),
   ]);
+  const held = files.length && rereadsFiles() ? await heldFiles() : {};
   for (const [i, saved] of files.entries())
     try {
+      if (Array.isArray(saved)) {
+        folders = saved;
+        continue;
+      }
       // Throws if it is from a version that is no longer read.
       const { character: name } = parseExport(saved.text);
       const player: Player = {
         ...saved,
         id: String(keys[i]),
+        file: held[String(keys[i])],
         name,
         nameless: saved.nameless ?? !name,
       };
@@ -604,9 +639,9 @@ async function openFound(chosen: Chosen[], again?: boolean) {
 export async function chooseFolder(again?: boolean) {
   let chosen: Chosen[];
   try {
-    chosen = await linkedExports(
-      await window.showDirectoryPicker!({ id: "osrskit" }),
-    );
+    const folder = await window.showDirectoryPicker!({ id: "osrskit" });
+    chosen = await linkedExports(folder);
+    if (chosen.length) await keepFolder(folder);
   } catch (error) {
     return pickerFailed(error);
   }
@@ -638,13 +673,16 @@ export async function dropFiles(items: DataTransferItem[]) {
       if (answer) setRefused(answer === "denied");
       const linked = answer === "denied" ? undefined : (handle ?? undefined);
       if (entry?.isDirectory)
-        return (
-          linked
-            ? linkedExports(
-                linked as FileSystemHandle as FileSystemDirectoryHandle,
-              )
-            : droppedExports(entry as FileSystemDirectoryEntry)
-        ).catch(() => []);
+        try {
+          if (!linked)
+            return await droppedExports(entry as FileSystemDirectoryEntry);
+          const folder = linked as FileSystemHandle as FolderHandle;
+          const found = await linkedExports(folder);
+          if (found.length) await keepFolder(folder);
+          return found;
+        } catch {
+          return [];
+        }
       return file ? [{ file, handle: linked }] : [];
     }),
   );
@@ -659,14 +697,26 @@ export const rejectFolder = () =>
     problem: "There are no exports or loot in that folder.",
   });
 
-/** Asks the browser to let a remembered file be read again. */
-export async function resumeFile() {
+/** Asks to read something again, which the browser may ask the visitor. */
+const allowed = async (handle?: FileHandle | FolderHandle) =>
+  (await handle?.requestPermission({ mode: "read" }).catch(() => undefined)) ===
+  "granted";
+
+/**
+ * Looks through the chosen folders again, for new characters and exports too,
+ * and goes on following the files. Has to be asked for by a click.
+ */
+export async function refresh() {
   const player = shown;
-  const answer = await player?.handle
-    ?.requestPermission({ mode: "read" })
-    .catch(() => undefined);
-  if (answer !== "granted" || player !== shown) return;
-  update({ link: "live" });
+  const found: Chosen[] = [];
+  for (const folder of folders)
+    if (await allowed(folder))
+      found.push(...(await linkedExports(folder).catch(() => [])));
+  // One that was dropped is not in any of them.
+  if (player?.handle && (await linkOf(player)) === "paused")
+    await allowed(player.handle);
+  if (found.length) await open(found, false, true);
+  else if (player && player === shown) show(player, await linkOf(player));
   await check();
 }
 
@@ -675,6 +725,8 @@ export async function clearFiles() {
   const id = ++session;
   shown = undefined;
   players = [];
+  folders = [];
+  void releaseFiles();
   // First, so that the page only looks closed once nothing is kept.
   await database("readwrite", (store) => store.clear()).catch(() => {});
   if (id !== session) return;
@@ -684,6 +736,7 @@ export async function clearFiles() {
     players: [],
     player: undefined,
     link: "once",
+    canRefresh: false,
     problem: undefined,
   });
 }

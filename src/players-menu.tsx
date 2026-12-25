@@ -11,12 +11,18 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { chooseExports, chooseLabel, ExportInput } from "./file-status";
-import { clearFiles, onPhone, showPlayer, useLinkedFile } from "./linked-file";
+import {
+  clearFiles,
+  onPhone,
+  refresh,
+  showPlayer,
+  useLinkedFile,
+} from "./linked-file";
 import { age, useNow } from "./time";
 
 /** Swaps between the characters whose files are open, adds more or closes all. */
 export function PlayersMenu() {
-  const { players, player } = useLinkedFile();
+  const { players, player, canRefresh } = useLinkedFile();
   const now = useNow();
   const input = useRef<HTMLInputElement>(null);
   const shown = players.find(({ id }) => id === player);
@@ -49,6 +55,11 @@ export function PlayersMenu() {
             ))}
           </DropdownMenuRadioGroup>
           <DropdownMenuSeparator />
+          {canRefresh && (
+            <DropdownMenuItem onClick={() => void refresh()}>
+              Refresh
+            </DropdownMenuItem>
+          )}
           <DropdownMenuItem onClick={() => chooseExports(input.current)}>
             {chooseLabel()}
           </DropdownMenuItem>

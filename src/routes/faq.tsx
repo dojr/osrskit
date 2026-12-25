@@ -16,13 +16,14 @@ const browsers = [
     name: "Chrome, Edge or Opera on a computer",
     updates: "Yes",
     reload:
-      "Carries on by itself. If the page says Paused, press Resume and pick Allow on every visit.",
+      "Carries on by itself. If the page says Paused, press Refresh and pick Allow on every visit.",
   },
   {
     id: "follow",
     name: "Firefox on a computer",
     updates: "Yes",
-    reload: "Choose the folder again to carry on.",
+    reload:
+      "Carries on by itself after a reload. If you closed the site, choose the folder again.",
   },
   {
     id: "once",
@@ -193,8 +194,8 @@ const sections: { title: string; questions: [string, ReactNode][] }[] = [
             <li>
               <b>Not live</b>: this browser can't update by itself, or you
               opened a CSV. Press your character's name, or <b>Players</b>, at
-              the top right, then choose the folder again to see your newest
-              export.
+              the top right, then <b>Refresh</b> to see your newest export. If
+              it isn't there, choose the folder again.
             </li>
           </ul>
         </>,
@@ -392,7 +393,8 @@ const sections: { title: string; questions: [string, ReactNode][] }[] = [
             each character.
           </p>
           <p>
-            Choose the folder again after exporting a new character. Leagues and
+            After exporting a new character, press <b>Refresh</b> in the same
+            place, or choose the folder again if it isn't there. Leagues and
             Deadman are listed separately, as your character has other storage
             there.
           </p>
