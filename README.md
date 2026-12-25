@@ -28,7 +28,7 @@ This builds the site and replaces the live one straight away. Merging does not d
 Storage Log and Ships show the file the plugin saves. Pick the plugin on either page to get the file picker and the path to copy, or drop the file anywhere on the site.
 
 ```text
-~/.runelite/plugin-data/osrskit/storage.json
+~/.runelite/plugin-data/osrskit/<character>/storage.json
 ```
 
 Enable OSRSKit in RuneLite, log in and open the storage locations you want to record. Then press **Export now** in the plugin's sidebar panel, or turn on **Export automatically** in its settings to export at most once an hour. Closing RuneLite leaves the last export in place.
@@ -45,7 +45,7 @@ The browser keeps a copy of the last export in IndexedDB, so it is still there a
 
 The button beside the GP total lists everyone whose export is open, to swap between them. **Add players** in it takes several files at once, and so does dropping them. The browser keeps one export for each character. Opening a newer one replaces it, and **Close file** only closes the character shown.
 
-The plugin saves every character to the same `storage.json`, one at a time. When a followed file moves on to another character, the page keeps the last export of the one before. Someone new is shown straight away, while someone already in the list is only updated there. Files without a name, such as CSVs, are added as **Unnamed** and the page asks whose they are once there are several. **Open latest** and **Change file** replace the one shown instead. `src/players.ts` decides whose a file is, and `npm test` tests it.
+The plugin saves each character's `storage.json` in a folder with their name. Leagues, Deadman and other special worlds have their own, such as `Iron Al (Deadman)`. Earlier versions saved every character to the same file, one at a time. When a followed file moves on to another character, the page keeps the last export of the one before. Someone new is shown straight away, while someone already in the list is only updated there. Files without a name, such as CSVs, are added as **Unnamed** and the page asks whose they are once there are several. **Open latest** and **Change file** replace the one shown instead. `src/players.ts` decides whose a file is, and `npm test` tests it.
 
 ### Dude, Where's My Stuff?
 

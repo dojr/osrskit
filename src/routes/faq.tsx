@@ -115,8 +115,9 @@ const sections: { title: string; questions: [string, ReactNode][] }[] = [
           It's in a hidden folder, so it's hard to find by browsing. Use{" "}
           <b>Open export folder</b> in the plugin's sidebar panel, or pick your
           plugin on the <Link to="/storage-log">Storage Log</Link> to copy the
-          path. If the plugin says nothing has been exported yet, log in to your
-          character and press <b>Export now</b>.
+          path. Each character's file is in a folder with their name. If the
+          plugin says nothing has been exported yet, log in to your character
+          and press <b>Export now</b>.
         </p>,
       ],
       [
@@ -378,10 +379,10 @@ const sections: { title: string; questions: [string, ReactNode][] }[] = [
             once. Favourites are kept separately for each character.
           </p>
           <p>
-            The OSRSKit plugin saves every character to the same file, one at a
-            time. Log in to each and press <b>Export now</b> with this page
-            open, and it adds them as they're exported. A CSV doesn't say whose
-            it is, so the page asks you.
+            The OSRSKit plugin saves each character's <b>storage.json</b> in a
+            folder with their name. Log in to each and press <b>Export now</b>,
+            then open their files here. A CSV doesn't say whose it is, so the
+            page asks you.
           </p>
         </>,
       ],
