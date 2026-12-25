@@ -176,24 +176,23 @@ function OpenFile() {
           title="Open your OSRSKit export"
           intro={
             <>
-              Choose the storage.json saved by the OSRSKit plugin, or drop it
-              anywhere on this page.{" "}
+              Choose or drop your storage.json.{" "}
               {canFollow()
-                ? "The page then updates whenever the plugin saves."
-                : "This browser can't follow the file, so open it again to see changes. Chrome, Edge and Firefox on a computer update by themselves."}
+                ? "The page updates whenever the plugin saves."
+                : "This browser can't follow it, so open it again to see changes."}
             </>
           }
-          finding="It's in a hidden folder. Press Open export folder in the plugin's sidebar panel, then drag the file here."
-          copying={`Or copy its path. Press Choose file, then ${pasteHint("file")}`}
+          finding="To find it, press Open export folder in the plugin."
+          copying={`Or copy this path and ${pasteHint("file")}`}
           path="~/.runelite/plugin-data/osrskit/storage.json"
           back={back}
         />
       ) : plugin === "dwms" ? (
         <PluginFile
           title="Open your DWMS export"
-          intro="Choose the CSV that Dude, Where's My Stuff? saved, or drop it anywhere on this page. It has your items but not your ships."
-          finding="To make one, right-click your name at the top of the plugin's sidebar panel and press Export items to CSV."
-          copying={`It's in a hidden folder. Copy the path, press Choose file, then ${pasteHint("file")} Open the folder with your name and pick the newest file.`}
+          intro="Choose or drop your newest CSV. It doesn't include ships."
+          finding="To make one, right-click your name in the plugin and press Export items to CSV."
+          copying={`Then copy this path and ${pasteHint("file")} It's in the folder with your name.`}
           path="~/.runelite/plugin-data/dude-wheres-my-stuff"
           back={back}
         />
