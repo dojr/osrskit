@@ -14,11 +14,12 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import type { Item } from "../data";
-import { CopyPath, localPath, pasteHint } from "../copy-path";
+import { CopyPath, CopyPathItem, localPath, pasteHint } from "../copy-path";
 import { ItemMenu } from "../favourites";
 import type { MissingPiece } from "../house-sets";
 import { onPhone } from "../linked-file";
@@ -46,6 +47,7 @@ import {
 import {
   addLoot,
   dismissStatus,
+  downloadLoot,
   ensureLoot,
   forgetLoot,
   openLoot,
@@ -99,6 +101,9 @@ export const Route = createFileRoute("/loot")({
   component: LootPage,
 });
 
+const trackerPath = "~/.runelite/profiles2/$rsprofile--1.properties";
+const loggerPath = "~/.runelite/loots";
+
 const allItems = "items";
 const itemSorts = [
   { value: "value", label: "Value" },
@@ -127,6 +132,7 @@ function characterLabel(key: string, names: Loot["characters"]) {
 function useFilePickers() {
   const folder = useRef<HTMLInputElement>(null);
   const profile = useRef<HTMLInputElement>(null);
+  const backup = useRef<HTMLInputElement>(null);
   const input = (ref: typeof folder, label: string, props: object) => (
     <input
       ref={ref}
@@ -147,10 +153,12 @@ function useFilePickers() {
       <>
         {input(folder, "Loots folder", { webkitdirectory: "" })}
         {input(profile, "Loot Tracker file", { accept: ".properties" })}
+        {input(backup, "Loot backup", { accept: ".json,application/json" })}
       </>
     ),
     pickFolder: () => folder.current?.click(),
     pickProfile: () => profile.current?.click(),
+    pickBackup: () => backup.current?.click(),
   };
 }
 
@@ -183,10 +191,12 @@ function Welcome({
   busy,
   pickFolder,
   pickProfile,
+  pickBackup,
 }: {
   busy?: boolean;
   pickFolder: () => void;
   pickProfile: () => void;
+  pickBackup: () => void;
 }) {
   return (
     <div className="loot-welcome">
@@ -197,7 +207,7 @@ function Welcome({
       </p>
       <LootSection
         title="Loot Tracker"
-        path="~/.runelite/profiles2/$rsprofile--1.properties"
+        path={trackerPath}
         choose={
           <Button size="sm" disabled={busy} onClick={pickProfile}>
             Choose file
@@ -208,7 +218,7 @@ function Welcome({
       </LootSection>
       <LootSection
         title="Loot Logger"
-        path="~/.runelite/loots"
+        path={loggerPath}
         choose={
           <Button size="sm" disabled={busy} onClick={pickFolder}>
             Choose folder
@@ -224,6 +234,15 @@ function Welcome({
           <b>.runelite</b> folder here. Only these two are read.
         </p>
       )}
+      <section>
+        <h2 className="osrs-text-bold">Backup</h2>
+        <p>Loot you downloaded from this page before.</p>
+        <div className="loot-buttons">
+          <Button size="sm" disabled={busy} onClick={pickBackup}>
+            Choose backup
+          </Button>
+        </div>
+      </section>
       <p className="loot-hint">
         Your loot stays in this browser and isn't uploaded.
       </p>
@@ -498,14 +517,18 @@ function LootPage() {
   const [query, setQuery] = useState("");
   useEffect(() => void openLoot(), []);
 
-  const { inputs, pickFolder, pickProfile } = useFilePickers();
+  const { inputs, pickFolder, pickProfile, pickBackup } = useFilePickers();
 
   const characters = useMemo(() => {
     const last = new Map<string, number>();
     for (const { character, log, tracker } of loot?.sources ?? [])
       last.set(
         character,
-        Math.max(last.get(character) ?? 0, log?.last ?? 0, tracker?.last ?? 0),
+        Math.max(
+          last.get(character) ?? 0,
+          log?.last ?? 0,
+          ...(tracker ?? []).map(({ last }) => last),
+        ),
       );
     return [...last].sort((a, b) => b[1] - a[1]).map(([key]) => key);
   }, [loot]);
@@ -551,6 +574,7 @@ function LootPage() {
           busy={status?.busy}
           pickFolder={pickFolder}
           pickProfile={pickProfile}
+          pickBackup={pickBackup}
         />
       </Shell>
     );
@@ -704,11 +728,40 @@ function LootPage() {
               <DropdownMenuItem onClick={pickFolder}>
                 Add Loot Logger folder
               </DropdownMenuItem>
+              <DropdownMenuItem onClick={pickBackup}>
+                Add backup
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              {!onPhone() && (
+                <>
+                  <CopyPathItem
+                    path={localPath(trackerPath)}
+                    title={
+                      "Press Add Loot Tracker file, then " + pasteHint("file")
+                    }
+                  >
+                    Copy Loot Tracker path
+                  </CopyPathItem>
+                  <CopyPathItem
+                    path={localPath(loggerPath)}
+                    title={
+                      "Press Add Loot Logger folder, then " +
+                      pasteHint("folder")
+                    }
+                  >
+                    Copy Loot Logger path
+                  </CopyPathItem>
+                  <DropdownMenuSeparator />
+                </>
+              )}
+              <DropdownMenuItem onClick={() => void downloadLoot()}>
+                Download backup
+              </DropdownMenuItem>
               <DropdownMenuItem
                 onClick={() => {
                   if (
                     confirm(
-                      "Remove all loot from this browser? Your RuneLite files are not changed.",
+                      "Remove all loot from this browser? Your RuneLite files are not changed, but they may no longer have all of it. Download a backup first to keep everything.",
                     )
                   )
                     void forgetLoot().then(() => navigate({ search: {} }));

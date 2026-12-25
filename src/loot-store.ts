@@ -1,3 +1,4 @@
+import { readBackup, type Backup } from "./loot-backup";
 import {
   logCharacter,
   mergeKills,
@@ -48,6 +49,11 @@ function open() {
   }));
 }
 
+/** Loot Tracker's totals were saved on their own before resets were noticed. */
+type Saved = Omit<Source, "tracker"> & { tracker?: Totals | Totals[] };
+const readSource = ({ tracker, ...source }: Saved): Source =>
+  tracker ? { ...source, tracker: [tracker].flat() } : source;
+
 export type Loot = {
   sources: Source[];
   /** Character names by account hash. */
@@ -59,11 +65,15 @@ export async function loadLoot(): Promise<Loot> {
   const transaction = (await open()).transaction([sourcesStore, namesStore]);
   const names = transaction.objectStore(namesStore);
   const [sources, characters, items] = await Promise.all([
-    done<Source[]>(transaction.objectStore(sourcesStore).getAll()),
+    done<Saved[]>(transaction.objectStore(sourcesStore).getAll()),
     done<Loot["characters"] | undefined>(names.get("characters")),
     done<Loot["items"] | undefined>(names.get("items")),
   ]);
-  return { sources, characters: characters ?? {}, items: items ?? {} };
+  return {
+    sources: sources.map(readSource),
+    characters: characters ?? {},
+    items: items ?? {},
+  };
 }
 
 /** A source's kills, oldest first. Read them with `decodeKill`. */
@@ -71,6 +81,35 @@ export async function loadKills(key: string) {
   const store = (await open()).transaction(killsStore).objectStore(killsStore);
   const kills = await done<string | undefined>(store.get(key));
   return kills?.split("\n") ?? [];
+}
+
+/** Everything that is saved, for every character. */
+export async function backUpLoot(): Promise<Backup> {
+  const transaction = (await open()).transaction(stores);
+  const names = transaction.objectStore(namesStore);
+  const kills = transaction.objectStore(killsStore);
+  const [sources, keys, texts, characters, items] = await Promise.all([
+    done<Saved[]>(transaction.objectStore(sourcesStore).getAll()),
+    // Both in the order of their keys.
+    done(kills.getAllKeys()),
+    done<string[]>(kills.getAll()),
+    done<Backup["characters"] | undefined>(names.get("characters")),
+    done<Backup["items"] | undefined>(names.get("items")),
+  ]);
+  const killsOf = new Map(keys.map((key, i) => [key, texts[i].split("\n")]));
+  return {
+    characters: characters ?? {},
+    items: items ?? {},
+    sources: sources
+      .map(readSource)
+      .map(({ key, character, type, name, tracker }) => ({
+        character,
+        type,
+        name,
+        kills: killsOf.get(key) ?? [],
+        tracker: tracker ?? [],
+      })),
+  };
 }
 
 export async function nameCharacter(hash: string, name: string) {
@@ -91,10 +130,14 @@ export type ImportResult = {
   /** Kills with dates that were not saved before. */
   kills: number;
   logs: number;
-  /** Sources in Loot Tracker's totals. */
+  /** Backups with kills in them. */
+  backups: number;
+  /** Sources with Loot Tracker totals. */
   tracked: number;
   /** Lines that could not be read. */
   skipped: number;
+  /** JSON files that are not a backup this version of the site can read. */
+  invalid: number;
   /** Logs left out, as their folder does not say which character they are for. */
   unknown: number;
 };
@@ -109,7 +152,7 @@ export async function importLoot(
     type: LootType;
     name: string;
     kills: string[];
-    tracker?: Totals;
+    tracker?: Totals[];
   };
   const added = new Map<string, Added>();
   function add(character: string, type: LootType, name: string) {
@@ -119,17 +162,47 @@ export async function importLoot(
   }
   const characters: Record<string, string> = {};
   const items: Record<string, string> = {};
-  const result = { kills: 0, logs: 0, tracked: 0, skipped: 0, unknown: 0 };
+  // A backup can be older than what is saved, so its names only fill gaps.
+  const backedUp: Pick<Backup, "characters" | "items"> = {
+    characters: {},
+    items: {},
+  };
+  const result: ImportResult = {
+    kills: 0,
+    logs: 0,
+    backups: 0,
+    tracked: 0,
+    skipped: 0,
+    invalid: 0,
+    unknown: 0,
+  };
 
   for (const [i, { path, file }] of files.entries()) {
     progress(i);
+    if (/\.json$/i.test(path)) {
+      const backup = readBackup(await file.text());
+      if (!backup) {
+        result.invalid++;
+        continue;
+      }
+      result.skipped += backup.skipped;
+      if (backup.sources.some(({ kills }) => kills.length)) result.backups++;
+      Object.assign(backedUp.characters, backup.characters);
+      Object.assign(backedUp.items, backup.items);
+      for (const { character, type, name, kills, tracker } of backup.sources) {
+        const source = add(character, type, name);
+        source.kills = mergeKills(source.kills, kills);
+        if (tracker.length)
+          source.tracker = mergeTracker(source.tracker, tracker);
+      }
+      continue;
+    }
     if (path.endsWith(".properties")) {
       const { sources, names } = parseTracker(await file.text());
-      result.tracked += sources.length;
       if (sources.length) Object.assign(characters, Object.fromEntries(names));
       for (const { character, type, name, totals } of sources) {
         const source = add(character, type, name);
-        source.tracker = mergeTracker(source.tracker, totals);
+        source.tracker = mergeTracker(source.tracker, [totals]);
       }
       continue;
     }
@@ -148,6 +221,7 @@ export async function importLoot(
     }
   }
   if (!added.size) return result;
+  result.tracked = [...added.values()].filter(({ tracker }) => tracker).length;
 
   // One transaction, so another tab adding files at the same time has to wait.
   const transaction = (await open()).transaction(stores, "readwrite");
@@ -159,10 +233,16 @@ export async function importLoot(
     ...[...added].map(async ([key, source]) => {
       const { character, type, name } = source;
       const [saved, before] = await Promise.all([
-        done<Source | undefined>(sources.get(key)),
+        done<Saved | undefined>(sources.get(key)),
         done<string | undefined>(kills.get(key)),
       ]);
-      const next: Source = { ...saved, key, character, type, name };
+      const next: Source = {
+        ...(saved && readSource(saved)),
+        key,
+        character,
+        type,
+        name,
+      };
       if (source.kills.length) {
         const old = before?.split("\n") ?? [];
         const all = mergeKills(old, source.kills);
@@ -171,14 +251,17 @@ export async function importLoot(
         kills.put(all.join("\n"), key);
       }
       if (source.tracker)
-        next.tracker = mergeTracker(saved?.tracker, source.tracker);
+        next.tracker = mergeTracker(next.tracker, source.tracker);
       sources.put(next);
     }),
     done(names.get("characters")).then((saved) =>
-      names.put({ ...saved, ...characters }, "characters"),
+      names.put(
+        { ...backedUp.characters, ...saved, ...characters },
+        "characters",
+      ),
     ),
     done(names.get("items")).then((saved) =>
-      names.put({ ...saved, ...items }, "items"),
+      names.put({ ...backedUp.items, ...saved, ...items }, "items"),
     ),
   ]);
   await complete;

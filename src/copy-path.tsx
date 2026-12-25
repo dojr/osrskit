@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { Button, type ButtonProps } from "@/components/ui/button";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 
 const onWindows = () => navigator.userAgent.includes("Windows");
 
@@ -14,7 +15,31 @@ export function pasteHint(kind: string) {
 export const localPath = (path: string) =>
   onWindows() ? "%USERPROFILE%" + path.slice(1).replaceAll("/", "\\") : path;
 
-/** Copies something, and says for a moment whether that worked. */
+/** Copies something when pressed, and says for a moment whether that worked. */
+function useCopy(copy: () => Promise<void>, label: ReactNode) {
+  const [result, setResult] = useState<string>();
+  return {
+    onClick: async () => {
+      // Browsers without a way to copy it throw right away.
+      const copying = (async () => copy())();
+      setResult(
+        await copying.then(
+          () => "Copied",
+          () => "Couldn't copy",
+        ),
+      );
+      setTimeout(() => setResult(undefined), 2000);
+    },
+    // Kept under the result, so that what is pressed stays as wide.
+    children: (
+      <span className="copy-label">
+        <span className={result && "invisible"}>{label}</span>
+        {result && <span>{result}</span>}
+      </span>
+    ),
+  };
+}
+
 export function CopyButton({
   copy,
   children,
@@ -23,29 +48,7 @@ export function CopyButton({
   copy: () => Promise<void>;
   children: ReactNode;
 }) {
-  const [result, setResult] = useState<string>();
-  return (
-    <Button
-      {...props}
-      onClick={async () => {
-        // Browsers without a way to copy it throw right away.
-        const copying = (async () => copy())();
-        setResult(
-          await copying.then(
-            () => "Copied",
-            () => "Couldn't copy",
-          ),
-        );
-        setTimeout(() => setResult(undefined), 2000);
-      }}
-    >
-      {/* Kept under the result, so that the button stays as wide. */}
-      <span className="copy-label">
-        <span className={result && "invisible"}>{children}</span>
-        {result && <span>{result}</span>}
-      </span>
-    </Button>
-  );
+  return <Button {...props} {...useCopy(copy, children)} />;
 }
 
 export const CopyPath = ({ path }: { path: string }) => (
@@ -57,3 +60,17 @@ export const CopyPath = ({ path }: { path: string }) => (
     Copy path
   </CopyButton>
 );
+
+/** Copies a path from a menu, which stays open to show that it did. */
+export function CopyPathItem({
+  path,
+  children,
+  ...props
+}: {
+  path: string;
+  title: string;
+  children: ReactNode;
+}) {
+  const copy = useCopy(() => navigator.clipboard.writeText(path), children);
+  return <DropdownMenuItem {...props} {...copy} closeOnClick={false} />;
+}

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  addTracker,
   combine,
   decodeKill,
   logCharacter,
@@ -135,7 +136,7 @@ test("takes the larger record instead of adding them", () => {
     type: "NPC" as const,
     name: "Imp",
     log,
-    tracker,
+    tracker: [tracker],
   };
   assert.deepEqual(combine(source), {
     kills: 5,
@@ -147,7 +148,55 @@ test("takes the larger record instead of adding them", () => {
       [1, 7],
     ],
   });
-  const reset = { ...tracker, kills: 1, last: 5000 };
-  assert.equal(mergeTracker(tracker, reset), tracker);
-  assert.equal(mergeTracker(reset, tracker), tracker);
+});
+
+const totals = (kills: number, first: number, last: number) => ({
+  kills,
+  first,
+  last,
+  items: [[536, kills]] as [number, number][],
+});
+
+test("keeps the latest total for each time Loot Tracker started", () => {
+  const before = totals(500, 100, 900);
+  const reset = totals(1, 5000, 5000);
+  const later = totals(80, 5000, 7000);
+  assert.deepEqual(mergeTracker([before], [reset]), [before, reset]);
+  // In any order, and any number of times.
+  for (const files of [
+    [before, reset, later],
+    [later, before, reset, before],
+  ])
+    assert.deepEqual(
+      files.reduce<(typeof before)[]>(
+        (saved, file) => mergeTracker(saved, [file]),
+        [],
+      ),
+      [before, later],
+    );
+});
+
+test("adds up totals from before and after a reset", () => {
+  assert.equal(addTracker([]), undefined);
+  assert.deepEqual(
+    addTracker([totals(500, 100, 900), totals(80, 5000, 7000)]),
+    totals(580, 100, 7000),
+  );
+  assert.equal(
+    addTracker([totals(5, 1, 2), totals(6, 3, 4), totals(7, 5, 6)])?.kills,
+    18,
+  );
+});
+
+test("does not add up totals that may have counted the same loot", () => {
+  // They overlap, so the most that did not is 50 + 70.
+  assert.deepEqual(
+    addTracker([totals(50, 1, 10), totals(60, 5, 20), totals(70, 15, 30)]),
+    totals(120, 1, 30),
+  );
+  // No start is known for the first one, so the second may include it.
+  assert.deepEqual(
+    addTracker([totals(500, 0, 900), totals(501, 5000, 7000)]),
+    totals(501, 5000, 7000),
+  );
 });

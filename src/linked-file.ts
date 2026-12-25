@@ -9,6 +9,7 @@ import {
   type Chosen,
 } from "./export-folder";
 import { heldFiles, holdFiles, releaseFiles } from "./kept-files";
+import { isBackup } from "./loot-backup";
 import {
   characterOf,
   findPlayer,
@@ -658,7 +659,7 @@ export const openFiles = (files: File[]) =>
 
 /**
  * Opens dropped files, or the exports in dropped folders, and follows them if
- * the browser can. Returns whether there were any.
+ * the browser can. Backups of loot are left out. Returns whether there were any.
  */
 export async function dropFiles(items: DataTransferItem[]) {
   const dropped = await Promise.all(
@@ -683,7 +684,8 @@ export async function dropFiles(items: DataTransferItem[]) {
         } catch {
           return [];
         }
-      return file ? [{ file, handle: linked }] : [];
+      if (!file || (await isBackup(file))) return [];
+      return [{ file, handle: linked }];
     }),
   );
   const chosen = dropped.flat();

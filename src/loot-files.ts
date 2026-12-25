@@ -1,3 +1,5 @@
+import { isBackup } from "./loot-backup.ts";
+
 /** A dropped or chosen file, with its path from the folder it came in. */
 export type LootFile = { path: string; file: File };
 
@@ -11,6 +13,8 @@ function isLoot(path: string) {
   // one has loot in it.
   if (name.endsWith(".properties"))
     return !folders.length || name.startsWith("$rsprofile");
+  // A backup, checked when it is read. Folders can have any others in them.
+  if (/\.json$/i.test(name)) return !folders.length;
   // RuneLite keeps its own logs in .runelite/logs.
   return name.endsWith(".log") && !folders.includes("logs");
 }
@@ -48,9 +52,14 @@ async function walk(entry: FileSystemEntry): Promise<LootFile[]> {
   return (await Promise.all(entries.map(walk))).flat();
 }
 
-/** Finds the loot in dropped files and folders. */
-export const findLoot = async (entries: FileSystemEntry[]) =>
-  (await Promise.all(entries.map(walk))).flat();
+/** Finds the loot in dropped files and folders, leaving out other JSON files. */
+export async function findLoot(entries: FileSystemEntry[]) {
+  const found = (await Promise.all(entries.map(walk))).flat();
+  const wanted = await Promise.all(
+    found.map(({ path, file }) => !/\.json$/i.test(path) || isBackup(file)),
+  );
+  return found.filter((_, i) => wanted[i]);
+}
 
 /** Finds the loot in files or a folder picked with a file input. */
 export const chosenFiles = (files: FileList): LootFile[] =>
