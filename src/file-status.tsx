@@ -24,7 +24,7 @@ import {
   useLinkedFile,
 } from "./linked-file";
 import { CopyButton } from "./copy-path";
-import type { Item } from "./data";
+import type { Snapshot } from "./data";
 import { copyFavourites } from "./favourites";
 import { gearscapeText } from "./gearscape";
 import { NameForm } from "./name-form";
@@ -203,7 +203,7 @@ const gearscapeHint =
   "Copies the items in all your storages. In GearScape's Best Setup, press Include, then the RuneLite icon, and paste.";
 
 /** Copies what the shown character has, to find their best setups with. */
-const GearscapeButton = ({ rows }: { rows: Item[] }) => (
+const GearscapeButton = ({ data }: { data: Snapshot }) => (
   <Tooltip>
     <TooltipTrigger
       aria-description={gearscapeHint}
@@ -211,7 +211,7 @@ const GearscapeButton = ({ rows }: { rows: Item[] }) => (
         <CopyButton
           size="sm"
           variant="tile"
-          copy={() => navigator.clipboard.writeText(gearscapeText(rows))}
+          copy={() => navigator.clipboard.writeText(gearscapeText(data))}
         >
           Copy for GearScape
         </CopyButton>
@@ -246,7 +246,7 @@ export function FileStatus() {
         <span>Prices unavailable, retrying</span>
       )}
       <ShareButton />
-      <GearscapeButton rows={data.rows} />
+      <GearscapeButton data={data} />
     </footer>
   );
 }

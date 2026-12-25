@@ -418,6 +418,11 @@ const sections: { title: string; questions: [string, ReactNode][] }[] = [
             turn on the switch above its list. Clear the list before you import
             another character, as it adds to what's there.
           </p>
+          <p>
+            Ultimate Ironmen can't take a piece out of the costume room until
+            its whole set is stored there, so pieces of incomplete sets aren't
+            copied for them.
+          </p>
         </>,
       ],
       [

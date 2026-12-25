@@ -1,5 +1,5 @@
 import type { Item } from "./data";
-import sets from "./costume-sets.json";
+import sets from "./costume-sets.json" with { type: "json" };
 
 // Piece order follows the OSRS Wiki costume room furniture tables.
 // https://oldschool.runescape.wiki/w/Costume_room (CC BY-NC-SA 3.0)
@@ -82,6 +82,33 @@ function choicesFor(item: Item) {
   const key = item.item_name.toLowerCase();
   const base = key.replace(/ ?(?:\(l\))?\((?:or|t)\)$/, "");
   return membership.get(key) ?? membership.get(aliases.get(base) ?? base) ?? [];
+}
+
+/**
+ * The costume room pieces whose set is not all in there. A piece shared by
+ * several sets only needs one of them.
+ */
+export function incompletePieces(rows: Item[]) {
+  const stored = rows
+    .filter(
+      ({ storage }) =>
+        locations.has(storage) || storage === "POH Uncategorised",
+    )
+    .map((item) => ({ item, choices: choicesFor(item) }));
+  const present = new Map<string, Set<number>>();
+  for (const { name, order } of stored.flatMap(({ choices }) => choices))
+    present.set(name, (present.get(name) ?? new Set()).add(order));
+  return new Set(
+    stored
+      .filter(
+        ({ choices }) =>
+          choices.length &&
+          choices.every(
+            ({ name }) => present.get(name)!.size < catalog.get(name)!.length,
+          ),
+      )
+      .map(({ item }) => item),
+  );
 }
 
 export function houseSets(

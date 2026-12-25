@@ -63,7 +63,7 @@ It also reads a `dwms-items.csv` synced from the plugin's saved data by a script
 
 ### GearScape
 
-**Copy for GearScape** in the footer copies the shown character's items from every storage, to paste in the Best Setup calculator of [GearScape](https://gearscape.net/calculators/best) under **Include**, then the RuneLite icon. `src/gearscape.ts` writes them the way the RuneLite plugin Bank Memory copies a bank, as GearScape reads that without choosing anything else. The site sends nothing to GearScape itself.
+**Copy for GearScape** in the footer copies the shown character's items from every storage, to paste in the Best Setup calculator of [GearScape](https://gearscape.net/calculators/best) under **Include**, then the RuneLite icon. `src/gearscape.ts` writes them the way the RuneLite plugin Bank Memory copies a bank, as GearScape reads that without choosing anything else. The site sends nothing to GearScape itself. Ultimate Ironmen, whose exports have no bank, cannot take a piece out of the costume room until its whole set is in there, so theirs leave out the pieces of incomplete sets.
 
 ### Plugin development
 
