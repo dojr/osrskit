@@ -59,7 +59,9 @@ This launches a separate RuneLite development client with OSRSKit loaded. It use
 
 Shared exports are kept in a Workers KV namespace, the `SHARES` binding in `cloudflare.config.ts`, which the first deploy creates. KV deletes them after 24 hours, or sooner if a shorter time was chosen. The choices are `lifetimes` in `src/shares.ts`. The browser that created a link keeps a secret for it in local storage, which is the only way to delete it sooner. Deleting can take a minute to reach every Cloudflare location. The server only accepts valid exports up to 1 MB, and five new links a minute from one address. Local development keeps its own shares in `.cloudflare/state`.
 
-`src/shares.server.ts` stores the exports, `src/shares.ts` creates and opens links, and `src/share-dialog.tsx` is the dialog.
+Discord and other chats show a preview with the link: the location, how many items it has, what they are worth and a picture of the 32 most valuable ones. The browser sums this up when it creates the link, as the server has no time to look up prices, and it is kept beside the export. The server draws the picture itself, at `/share-image/<id>`, instead of accepting one, so that links cannot be used to publish other images. Chats keep their own copy, so a preview that was already posted may outlive the link. Links from before previews have none.
+
+`src/shares.server.ts` stores the exports, `src/shares.ts` creates and opens links, and `src/share-dialog.tsx` is the dialog. `src/share-preview.ts` sums up an export and `src/share-image.server.ts` draws the picture.
 
 ## Ships
 

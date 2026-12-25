@@ -100,7 +100,8 @@ export function ShareButton({ place }: { place?: Place }) {
           {place
             ? "what's in it, but nothing else you have stored,"
             : "everything you have stored, and your ships,"}{" "}
-          until it expires or you delete it.
+          until it expires or you delete it. Chats like Discord show its most
+          valuable items with the link, and may keep showing them after that.
         </DialogDescription>
         <div className="share-lifetime">
           <span>Link works for:</span>

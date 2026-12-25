@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import type { Item, Snapshot } from "../data";
-import { ExportPage, unlisted } from "../export-page";
+import { ExportPage } from "../export-page";
 import {
   optionGroups,
   OptionSelect,
@@ -23,6 +23,7 @@ import {
   tabClass,
 } from "../shell";
 import { ShareButton } from "../share-dialog";
+import { loadPreview, shareMeta } from "../shares";
 import { age, useNow } from "../time";
 import {
   categoryInfo,
@@ -80,10 +81,14 @@ export const Route = createFileRoute("/storage-log")({
     value: search.value === "alch" ? "alch" : undefined,
     share: typeof search.share === "string" ? search.share : undefined,
   }),
-  head: ({ match }) => ({
+  loaderDeps: ({ search: { share } }) => ({ share }),
+  loader: ({ deps }) => loadPreview(deps.share),
+  // A link's preview never changes.
+  staleTime: Infinity,
+  head: ({ match, loaderData }) => ({
     meta: [
       { title: "Storage Log | OSRSKit" },
-      ...(match.search.share ? [unlisted] : []),
+      ...shareMeta(match.search.share, loaderData),
     ],
   }),
   component: () => (

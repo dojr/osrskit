@@ -4,8 +4,9 @@ import { useState } from "react";
 import { ItemSlot } from "@/components/ui/item-slot";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import type { Item, Snapshot } from "../data";
-import { ExportPage, unlisted } from "../export-page";
+import { ExportPage } from "../export-page";
 import type { MissingPiece } from "../house-sets";
+import { loadPreview, shareMeta } from "../shares";
 import { shipIcon } from "../ship-icons";
 import { OptionSelect, PaneHeading, Panes, Shell } from "../shell";
 import { ItemMenu } from "../favourites";
@@ -21,10 +22,14 @@ export const Route = createFileRoute("/ships")({
     ship: Number(search.ship) || undefined,
     share: typeof search.share === "string" ? search.share : undefined,
   }),
-  head: ({ match }) => ({
+  loaderDeps: ({ search: { share } }) => ({ share }),
+  loader: ({ deps }) => loadPreview(deps.share),
+  // A link's preview never changes.
+  staleTime: Infinity,
+  head: ({ match, loaderData }) => ({
     meta: [
       { title: "Ships | OSRSKit" },
-      ...(match.search.share ? [unlisted] : []),
+      ...shareMeta(match.search.share, loaderData),
     ],
   }),
   component: () => (
