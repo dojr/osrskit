@@ -167,8 +167,8 @@ function OpenFile() {
         <PluginFile
           title="Open your OSRSKit export"
           finding="To find it, press Open export folder in the plugin."
-          copying={`Or copy this path and ${pasteHint("file")}`}
-          path="~/.runelite/plugin-data/osrskit/storage.json"
+          copying={`Or copy this path and ${pasteHint("file")} It's in the folder with your name.`}
+          path="~/.runelite/plugin-data/osrskit"
           back={back}
         />
       ) : plugin === "dwms" ? (

@@ -46,8 +46,9 @@ type Saved = {
   shown?: number;
 };
 /**
- * The plugin saves every character to the same file, one at a time. So several
- * players can follow one file, and each keeps their own last export from it.
+ * The plugin used to save every character to the same file, one at a time. So
+ * several players can follow one file, and each keeps their own last export
+ * from it.
  */
 type Player = Saved &
   Owned & {
