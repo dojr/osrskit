@@ -200,7 +200,7 @@ export function ShareStatus({ id }: { id: string }) {
 }
 
 const gearscapeHint =
-  "Copies the items in all your storages. In GearScape's Best Setup, press Include, then the RuneLite icon, and paste.";
+  "Copies the items in all your storages. For UIMs, only full sets from the POH. In GearScape's Best Setup, press Include, then the RuneLite icon, and paste.";
 
 /** Copies what the shown character has, to find their best setups with. */
 const GearscapeButton = ({ data }: { data: Snapshot }) => (
