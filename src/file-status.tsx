@@ -118,7 +118,9 @@ export function ShareStatus({ id }: { id: string }) {
     <footer>
       <span>Shared copy</span>
       <ExportAge saved={data.saved} />
-      {!data.priced && <span>Prices unavailable, reload to try again</span>}
+      {data.prices?.complete === false && (
+        <span>Prices unavailable, reload to try again</span>
+      )}
     </footer>
   );
 }
@@ -134,7 +136,9 @@ export function FileStatus() {
         {live ? "Live" : link === "once" ? "Not live" : "Paused"}
       </span>
       <ExportAge saved={data.saved} />
-      {!data.priced && <span>Prices unavailable, retrying</span>}
+      {data.prices?.complete === false && (
+        <span>Prices unavailable, retrying</span>
+      )}
       <ShareButton />
       <ChooseFile variant="tile" size="sm">
         {link === "once" ? "Open latest" : "Change file"}

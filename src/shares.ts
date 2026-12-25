@@ -3,6 +3,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { readSnapshot, type Snapshot } from "./data";
 import { shareableExport } from "./export-file";
 import type { Place } from "./favourites";
+import { getLookups, known } from "./prices";
 import { createShare, deleteShare, readShare } from "./shares.server";
 
 /** The text of a storage.json last changed then. */
@@ -141,14 +142,14 @@ async function view(id: string) {
   show(loading);
   try {
     const shared = await download({ data: { id } });
-    show(
-      shared
-        ? {
-            status: "open",
-            data: await readSnapshot(shared.text, shared.modified),
-          }
-        : { status: "gone" },
-    );
+    if (!shared) return show({ status: "gone" });
+    const { text, modified } = shared;
+    const shown = known;
+    show({ status: "open", data: readSnapshot(text, modified, shown) });
+    // Filled in once they arrive, as the items need not wait.
+    const prices = await getLookups();
+    if (prices !== shown)
+      show({ status: "open", data: readSnapshot(text, modified, prices) });
   } catch {
     show({ status: "failed" });
   }

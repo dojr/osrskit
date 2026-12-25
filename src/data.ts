@@ -1,5 +1,5 @@
 import { formatTimestamp, parseExport } from "./export-file";
-import { deathValues, fillPrices } from "./prices";
+import { deathValues, fillPrices, type Lookups } from "./prices";
 
 export type Item = {
   category: string;
@@ -34,10 +34,13 @@ export type StorageInfo = {
   imported?: boolean;
 };
 
-/** What the pages show, from the text of a storage.json last changed then. */
-export async function readSnapshot(text: string, modified: number) {
+/**
+ * What the pages show, from the text of a storage.json last changed then. Throws
+ * if it is anything else.
+ */
+export function readSnapshot(text: string, modified: number, prices?: Lookups) {
   const { character, rows, storages, boats } = parseExport(text);
-  const priced = await fillPrices(rows);
+  fillPrices(rows, prices);
   const cargo = rows.filter((row) => row.category === "sailing");
   // Bank coins also count as a balance. Ultimate Ironmen have no bank, so no rows.
   const bankCoins = rows
@@ -54,8 +57,8 @@ export async function readSnapshot(text: string, modified: number) {
     rows,
     storages,
     values: deathValues(rows),
-    /** False if a price list was unavailable, so values are too low. */
-    priced,
+    /** Undefined while they load, when only coins have a value. */
+    prices,
     /** The boats with what is in their cargo holds. */
     ships: boats.map((boat) => ({
       ...boat,
@@ -65,4 +68,4 @@ export async function readSnapshot(text: string, modified: number) {
     saved: formatTimestamp(new Date(modified).toISOString()),
   };
 }
-export type Snapshot = Awaited<ReturnType<typeof readSnapshot>>;
+export type Snapshot = ReturnType<typeof readSnapshot>;

@@ -225,7 +225,10 @@ export const PotionList = memo(function PotionList({
   );
 });
 
-export function DeathWarnings({ values }: { values: Snapshot["values"] }) {
+export function DeathWarnings({
+  values,
+  prices,
+}: Pick<Snapshot, "values" | "prices">) {
   const locations = Object.entries(values);
   if (!locations.length) return null;
   return (
@@ -233,16 +236,20 @@ export function DeathWarnings({ values }: { values: Snapshot["values"] }) {
       {locations.map(([name, { gp, unpriced }]) => {
         const bank = name.startsWith("Deathbank");
 
-        const estimate = gp
-          ? compact.format(gp) + (unpriced.length ? "+" : "") + " GP"
-          : "GP unknown";
+        const estimate = !prices
+          ? "Loading..."
+          : gp
+            ? compact.format(gp) + (unpriced.length ? "+" : "") + " GP"
+            : "GP unknown";
         const label = name.replace(/^Active /, "");
         const risk = bank
           ? "Unsafe death wipes items"
           : "Retrieve before expiry";
-        const detail = gp
-          ? "Estimated value: " + fmt(gp) + " GP"
-          : "Value unavailable";
+        const detail = !prices
+          ? "Loading value"
+          : gp
+            ? "Estimated value: " + fmt(gp) + " GP"
+            : "Value unavailable";
         return (
           <div
             key={name}
@@ -251,7 +258,9 @@ export function DeathWarnings({ values }: { values: Snapshot["values"] }) {
               label,
               detail,
               risk,
-              unpriced.length ? "Unpriced: " + unpriced.join(", ") : "",
+              prices && unpriced.length
+                ? "Unpriced: " + unpriced.join(", ")
+                : "",
             ]
               .filter(Boolean)
               .join("\n")}

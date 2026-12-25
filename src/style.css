@@ -1,6 +1,24 @@
 @import "tailwindcss";
 @import "./styles/osrs.css";
 
+/* The fonts in use, from osrs.css. Its own copies are dropped in vite.config.ts,
+   and src/routes/__root.tsx preloads these. */
+@font-face {
+  font-family: "RuneScape Plain 11";
+  src: url("./fonts/runescape-plain-11.woff2") format("woff2");
+  font-display: swap;
+}
+@font-face {
+  font-family: "RuneScape Plain 12";
+  src: url("./fonts/runescape-plain-12.woff2") format("woff2");
+  font-display: swap;
+}
+@font-face {
+  font-family: "RuneScape Bold 12";
+  src: url("./fonts/runescape-bold-12.woff2") format("woff2");
+  font-display: swap;
+}
+
 /* One game pixel. Every size below is a multiple of it, so it has to land on
    whole device pixels: 2px or 1px on standard displays, 1.5px on 2x displays
    and 4/3px on 3x phones. */

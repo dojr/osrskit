@@ -21,7 +21,13 @@ async function fetchList(
  * more time than Cloudflare's free plan allows for a request.
  */
 const passOn = (list: Response) =>
-  new Response(list.body, { headers: { "Content-Type": "application/json" } });
+  new Response(list.body, {
+    headers: {
+      "Content-Type": "application/json",
+      // So reloading the page does not download the lists again.
+      "Cache-Control": "public, max-age=3600",
+    },
+  });
 
 /** Guide prices, as RuneLite shows them. */
 export async function guidePrices() {
@@ -39,9 +45,18 @@ export async function guidePrices() {
   );
 }
 
-/** Tradeable items with their high alchemy values, from the OSRS Wiki. */
-export const tradeableItems = async () =>
-  passOn(await fetchList("https://prices.runescape.wiki/api/v1/osrs/mapping"));
+const wikiData = async (module: string) =>
+  passOn(
+    await fetchList(
+      `https://oldschool.runescape.wiki/?title=Module:${module}/data.json&action=raw&ctype=application%2Fjson`,
+    ),
+  );
+// Together these are the wiki's item list without the parts that are not used,
+// which are most of it: https://prices.runescape.wiki/api/v1/osrs/mapping
+/** Tradeable items' IDs by their wiki name. */
+export const tradeableIds = () => wikiData("GEIDs");
+/** Tradeable items' high alchemy values by their wiki name. */
+export const highAlchs = () => wikiData("GEHighAlchs");
 
 /** Every item's name by ID, noted and untradeable ones included. */
 export const itemNames = async () =>

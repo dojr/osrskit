@@ -1,6 +1,11 @@
 import { createServerFn } from "@tanstack/react-start";
 import type { Item } from "./data";
-import { guidePrices, itemNames, tradeableItems } from "./prices.server";
+import {
+  guidePrices,
+  highAlchs,
+  itemNames,
+  tradeableIds,
+} from "./prices.server";
 
 /** What an item is worth each, which is 0 if unknown. */
 export type Price = { id: number; name: string; price: number };
@@ -8,8 +13,11 @@ export type Price = { id: number; name: string; price: number };
 const loadGuidePrices = createServerFn({ method: "GET" }).handler(() =>
   guidePrices(),
 );
-const loadTradeableItems = createServerFn({ method: "GET" }).handler(() =>
-  tradeableItems(),
+const loadTradeableIds = createServerFn({ method: "GET" }).handler(() =>
+  tradeableIds(),
+);
+const loadHighAlchs = createServerFn({ method: "GET" }).handler(() =>
+  highAlchs(),
 );
 const loadNames = createServerFn({ method: "GET" }).handler(() => itemNames());
 
@@ -19,16 +27,16 @@ async function loadPrices() {
     loadGuidePrices()
       .then((list): Promise<Price[]> => list.json())
       .catch(() => []),
-    loadTradeableItems()
-      .then((list): Promise<(Omit<Price, "price"> & { highalch?: number })[]> =>
-        list.json(),
-      )
-      .then((items) =>
-        items.map(({ id, name, highalch }) => ({
-          id,
-          name,
-          price: highalch ?? 0,
-        })),
+    Promise.all(
+      [loadTradeableIds(), loadHighAlchs()].map((loading) =>
+        loading.then((list): Promise<Record<string, number>> => list.json()),
+      ),
+    )
+      .then(([ids, alchs]) =>
+        Object.entries(ids)
+          // When the list was last updated.
+          .filter(([name]) => !name.startsWith("%"))
+          .map(([name, id]): Price => ({ id, name, price: alchs[name] ?? 0 })),
       )
       .catch(() => []),
   ]);
@@ -60,38 +68,46 @@ function lookup(prices: Price[]) {
   };
 }
 
-type Lookups = Record<"prices" | "alchs", ReturnType<typeof lookup>> & {
+export type Lookups = Record<"prices" | "alchs", ReturnType<typeof lookup>> & {
+  /** False if a price list was unavailable, so values are too low. */
   complete: boolean;
 };
+const none: Lookups = {
+  prices: lookup([]),
+  alchs: lookup([]),
+  complete: false,
+};
 
+/** The last complete price lists, to use until newer ones arrive. */
+export let known: Lookups | undefined;
 let lookups: Promise<Lookups> | undefined;
 let expires = 0;
-/** Keeps complete price lists for an hour. Coins count even without them. */
-function getLookups() {
+/** Keeps complete price lists for an hour, and longer if newer ones fail. */
+export function getLookups() {
   if (!lookups || Date.now() >= expires) {
     expires = Date.now() + 60 * 60_000;
     lookups = loadPrices().then(({ prices, alchs }) => {
       const complete = prices.length > 0 && alchs.length > 0;
-      if (!complete) expires = 0;
-      return { prices: lookup(prices), alchs: lookup(alchs), complete };
+      const next = { prices: lookup(prices), alchs: lookup(alchs), complete };
+      if (complete) return (known = next);
+      expires = 0;
+      return known ?? next;
     });
   }
   return lookups;
 }
 
 /**
- * Sets each item's prices, and an icon if it is only known by name. Returns
- * whether the price lists were available.
+ * Sets each item's prices, and an icon if it is only known by name. Coins count
+ * even without price lists.
  */
-export async function fillPrices(rows: Item[]) {
-  const { prices, alchs, complete } = await getLookups();
+export function fillPrices(rows: Item[], { prices, alchs } = none) {
   for (const row of rows) {
     row.price = prices.price(row.item_id, row.item_name);
     row.alch = alchs.price(row.item_id, row.item_name);
     if (!row.item_id)
       row.iconId ??= prices.id(row.item_name) ?? alchs.id(row.item_name);
   }
-  return complete;
 }
 
 /** An item's name, guide price and high alch value. */
