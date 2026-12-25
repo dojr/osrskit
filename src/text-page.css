@@ -1,0 +1,110 @@
+.text-page {
+  /* Short lines are easier to read. */
+  max-width: calc(560 * var(--osrs-px));
+  margin: auto;
+  padding: calc(6 * var(--osrs-px)) calc(12 * var(--osrs-px))
+    calc(20 * var(--osrs-px));
+  line-height: calc(16 * var(--osrs-px));
+  color: #e4dccb;
+}
+.text-page * + section {
+  margin-top: calc(20 * var(--osrs-px));
+}
+.text-page h2 {
+  padding-bottom: calc(4 * var(--osrs-px));
+  border-bottom: calc(2 * var(--osrs-px)) solid var(--line);
+  color: var(--osrs-yellow);
+}
+.text-page :is(h2, p, ul) + p,
+.text-page p + ul {
+  margin-top: calc(6 * var(--osrs-px));
+}
+.text-page article {
+  margin-top: calc(12 * var(--osrs-px));
+}
+.text-page h3 {
+  margin-bottom: calc(3 * var(--osrs-px));
+  color: var(--osrs-orange);
+}
+.text-page b {
+  color: var(--osrs-white);
+}
+.text-page ol,
+.text-page ul {
+  padding-left: calc(18 * var(--osrs-px));
+  list-style: disc;
+}
+.text-page ol {
+  list-style: decimal;
+}
+.text-page li + li {
+  margin-top: calc(3 * var(--osrs-px));
+}
+.faq-end {
+  margin-top: calc(20 * var(--osrs-px));
+  text-align: center;
+}
+.text-page a {
+  color: var(--osrs-white);
+  text-decoration: underline;
+}
+.text-page a:is(:hover, :focus-visible) {
+  color: var(--osrs-yellow);
+}
+
+/* ---------- Browsers ---------- */
+.faq-browsers {
+  width: 100%;
+  margin-top: calc(8 * var(--osrs-px));
+  background: rgb(0 0 0 / 0.2);
+  text-align: left;
+}
+.faq-browsers :is(th, td) {
+  padding: calc(5 * var(--osrs-px)) calc(7 * var(--osrs-px));
+  border: var(--osrs-px) solid var(--line);
+  font-weight: inherit;
+  vertical-align: top;
+}
+.faq-browsers thead th {
+  color: var(--osrs-orange);
+}
+.faq-browsers tbody th {
+  width: 34%;
+  color: var(--osrs-white);
+}
+.faq-browsers th span {
+  display: block;
+  color: var(--osrs-yellow);
+}
+.faq-current {
+  background: rgb(255 255 255 / 0.07);
+}
+.faq-browsers .faq-yes {
+  color: var(--osrs-green);
+}
+.faq-browsers .faq-no {
+  color: #ff5a3c;
+}
+/* Each browser gets its own block, as three columns are too narrow to read. */
+@media (max-width: 760px) {
+  .faq-browsers :is(tbody, tr, th, td) {
+    display: block;
+    width: auto !important;
+  }
+  .faq-browsers thead {
+    display: none;
+  }
+  .faq-browsers :is(th, td) {
+    border: 0;
+  }
+  .faq-browsers td {
+    padding-top: 0;
+  }
+  .faq-browsers tr {
+    border: var(--osrs-px) solid var(--line);
+  }
+  .faq-browsers td::before {
+    content: attr(data-label) " ";
+    color: var(--osrs-orange);
+  }
+}

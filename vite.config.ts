@@ -6,4 +6,6 @@ export default defineConfig({
   plugins: [tailwindcss(), tanstackStart(), react()],
   resolve: { tsconfigPaths: true },
   server: { port: 5174 },
+  // The Credits page links to it.
+  build: { license: { fileName: "package-licenses.txt" } },
 });

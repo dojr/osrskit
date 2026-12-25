@@ -1,5 +1,5 @@
 // Display icons for counters and stacks without an item ID. Tradeable items are
-// matched by name in prices.server.ts, so they only need listing as a fallback.
+// matched by name in prices.ts, so they only need listing as a fallback.
 // Representative minigame icons based on Thource's mappings.
 // https://github.com/Thource/dude-wheres-my-stuff/tree/main/src/main/java/dev/thource/runelite/dudewheresmystuff/minigames
 export const storageIcons = new Map<string, string>([

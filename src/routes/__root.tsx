@@ -4,6 +4,7 @@ import {
   Scripts,
   Outlet,
 } from "@tanstack/react-router";
+import { FileDrop } from "../file-drop";
 import "../style.css";
 export const Route = createRootRoute({
   head: () => ({
@@ -21,6 +22,7 @@ export const Route = createRootRoute({
       </head>
       <body className="osrs osrs-text">
         <Outlet />
+        <FileDrop />
         <Scripts />
       </body>
     </html>
