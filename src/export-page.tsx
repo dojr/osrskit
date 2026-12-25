@@ -7,7 +7,7 @@ import {
 } from "@/components/ui/button-sprites";
 import { CopyPath, localPath, pasteHint } from "./copy-path";
 import type { Snapshot } from "./data";
-import { ChooseFile, ChooseFolder } from "./file-status";
+import { ChooseExports } from "./file-status";
 import { dismissProblem, onPhone, useLinkedFile } from "./linked-file";
 import { useShare } from "./shares";
 import { Shell } from "./shell";
@@ -109,21 +109,17 @@ function PluginFile({
   finding,
   copying,
   path,
-  folder,
   back,
 }: {
   title: string;
-  /** Where the file is, on the computer it was saved on. */
+  /** Where the folder is, on the computer it is on. */
   finding: string;
   /** How to get there with the path instead. */
   copying: string;
   path: string;
-  /** Set when choosing the folder opens every character in it. */
-  folder?: boolean;
   back: () => void;
 }) {
   const { status } = useLinkedFile();
-  const opening = status === "opening";
   const local = localPath(path);
   return (
     <>
@@ -140,14 +136,7 @@ function PluginFile({
         <LeftArrowHoveredBtn />
       </button>
       <h1 className="osrs-text-bold">{title}</h1>
-      <div className="open-buttons">
-        {folder && !onPhone() && (
-          <ChooseFolder disabled={opening}>Choose folder</ChooseFolder>
-        )}
-        <ChooseFile disabled={opening}>
-          {opening ? "Opening..." : "Choose file"}
-        </ChooseFile>
-      </div>
+      <ChooseExports disabled={status === "opening"} />
       <Problem />
       {!onPhone() && (
         <div className="open-path">
@@ -175,16 +164,15 @@ function OpenFile() {
         <PluginFile
           title="Open your OSRSKit export"
           finding="To find it, press Open export folder in the plugin."
-          copying={`Or copy this path and ${pasteHint("file or folder")} It has a folder for each character.`}
+          copying={`Or copy this path and ${pasteHint("folder")}`}
           path="~/.runelite/plugin-data/osrskit"
-          folder
           back={back}
         />
       ) : plugin === "dwms" ? (
         <PluginFile
           title="Open your DWMS export"
           finding="To make one, right-click your name in the plugin and press Export items to CSV."
-          copying={`Then copy this path and ${pasteHint("file")} It's in the folder with your name.`}
+          copying={`Then copy this path and ${pasteHint("folder")}`}
           path="~/.runelite/plugin-data/dude-wheres-my-stuff"
           back={back}
         />
@@ -199,7 +187,7 @@ function OpenFile() {
             </Button>
           </div>
           <Problem />
-          <p>Or drop the file or its folder anywhere on this page.</p>
+          <p>Or drop its folder anywhere on this page.</p>
         </>
       )}
       <p className="open-private">

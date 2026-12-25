@@ -10,20 +10,15 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { FileInput, FolderInput, pickFiles, pickFolder } from "./file-status";
-import { closeFile, onPhone, showPlayer, useLinkedFile } from "./linked-file";
+import { chooseExports, chooseLabel, ExportInput } from "./file-status";
+import { clearFiles, onPhone, showPlayer, useLinkedFile } from "./linked-file";
 import { age, useNow } from "./time";
 
-/**
- * Swaps between the characters whose files are open, adds more, and changes or
- * closes the file of the one shown.
- */
+/** Swaps between the characters whose files are open, adds more or closes all. */
 export function PlayersMenu() {
-  const { players, player, link } = useLinkedFile();
+  const { players, player } = useLinkedFile();
   const now = useNow();
-  const files = useRef<HTMLInputElement>(null);
-  const folder = useRef<HTMLInputElement>(null);
-  const change = useRef<HTMLInputElement>(null);
+  const input = useRef<HTMLInputElement>(null);
   const shown = players.find(({ id }) => id === player);
   if (!shown) return null;
   return (
@@ -54,30 +49,19 @@ export function PlayersMenu() {
             ))}
           </DropdownMenuRadioGroup>
           <DropdownMenuSeparator />
-          <DropdownMenuItem onClick={() => pickFiles(files.current)}>
-            Add file
-          </DropdownMenuItem>
-          {!onPhone() && (
-            <DropdownMenuItem onClick={() => pickFolder(folder.current)}>
-              Add folder
-            </DropdownMenuItem>
-          )}
-          <DropdownMenuSeparator />
-          <DropdownMenuItem onClick={() => pickFiles(change.current, true)}>
-            {link === "once" ? "Open latest" : "Change file"}
+          <DropdownMenuItem onClick={() => chooseExports(input.current)}>
+            {chooseLabel()}
           </DropdownMenuItem>
           <DropdownMenuItem
-            title="Also deletes this browser's copy. The file itself is kept."
-            onClick={() => void closeFile()}
+            title="Closes everyone listed and deletes this browser's copies. The files themselves are kept."
+            onClick={() => void clearFiles()}
           >
-            Close file
+            {onPhone() ? "Clear files" : "Clear folder"}
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
-      {/* Outside the menu, which is gone once a file is picked. */}
-      <FileInput ref={files} />
-      <FolderInput ref={folder} />
-      <FileInput ref={change} replace />
+      {/* Outside the menu, which is gone once a folder is picked. */}
+      <ExportInput ref={input} />
     </>
   );
 }

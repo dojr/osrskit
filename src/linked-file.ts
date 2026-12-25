@@ -27,11 +27,6 @@ type FileHandle = FileSystemFileHandle & {
 };
 declare global {
   interface Window {
-    showOpenFilePicker?: (options: {
-      id: string;
-      multiple: boolean;
-      types: { description: string; accept: Record<string, string[]> }[];
-    }) => Promise<FileHandle[]>;
     showDirectoryPicker?: (options: {
       id: string;
     }) => Promise<FileSystemDirectoryHandle>;
@@ -101,7 +96,7 @@ const pollMs = 2000;
 const repriceMs = 60_000;
 // A save can make the file unreadable for a moment.
 const missesUntilLost = 3;
-/** Shown after a link is refused, when the ordinary file picker is next. */
+/** Shown after a link is refused, when the ordinary picker is next. */
 export const chooseAgain =
   "This browser won't let the page follow files. Choose again to open it without live updates.";
 const unreadable =
@@ -251,7 +246,7 @@ function setRefused(next: boolean) {
 
 /** Whether this browser can link files, and remember them after a reload. */
 export const canLink = () =>
-  window.showOpenFilePicker !== undefined && !linksRefused();
+  window.showDirectoryPicker !== undefined && !linksRefused();
 
 // Firefox reads what is in a chosen file now, not when it was chosen. Others
 // refuse to read a file that has changed, and nothing tells which is which.
@@ -292,7 +287,7 @@ async function readChange(
 function keep(
   read: Pick<
     Player,
-    "text" | "modified" | "handle" | "file" | "final" | "seen"
+    "text" | "modified" | "handle" | "file" | "final" | "seen" | "nameless"
   >,
   owner?: Player,
 ) {
@@ -301,7 +296,8 @@ function keep(
   const next = {
     ...read,
     name,
-    nameless: !character,
+    // The name may be from its folder instead.
+    nameless: read.nameless ?? !character,
     text: withCharacter(read.text, name),
   };
   const player = owner
@@ -331,24 +327,27 @@ async function shareHandle(handle: FileHandle) {
 }
 
 /** Reads a chosen file, and follows it if it can change and the browser can. */
-async function read({ file, ...chosen }: Chosen, last?: Player) {
+async function read({ file, character, ...chosen }: Chosen, last?: Player) {
   const handle = chosen.handle as FileHandle | undefined;
   const content = await file.text();
   const final = isDwmsCsv(content);
-  const text = toStorageJson(content);
+  const inside = toStorageJson(content);
+  const nameless = !characterOf(inside);
+  const text = withCharacter(inside, character);
   // Throws if it is anything else, before anything is kept.
   readSnapshot(text, file.lastModified, known);
   const linked = final ? undefined : handle;
   const sharing = linked ? await shareHandle(linked) : [];
   const follow = !final && rereadsFiles();
   if (linked) markSeen(linked, version(file));
-  // A CSV does not replace what the plugin exported for someone.
-  const before = [last, ...sharing].find(
-    (player) => player && (player.nameless || characterOf(text)),
-  );
+  // One that does not say whose it is only replaces another like it.
+  const before = characterOf(text)
+    ? sharing[0]
+    : [last, ...sharing].find((player) => player?.nameless);
   return keep(
     {
       text,
+      nameless,
       modified: file.lastModified,
       handle: linked,
       file: !linked && follow ? file : undefined,
@@ -360,28 +359,32 @@ async function read({ file, ...chosen }: Chosen, last?: Player) {
 }
 
 /**
- * Opens files and shows the newest. Each goes to the character it is for, and
- * one that does not say is someone new, unless it is to replace the one shown.
+ * Opens files and shows the newest, or stays with who is shown if theirs is one
+ * of them. Each goes to the character it is for, and one that does not say is
+ * someone new, unless it is `again` for the one shown.
  */
-async function open(chosen: Chosen[], replace = false) {
+async function open(chosen: Chosen[], again = false) {
   const id = ++session;
   update({ status: current.data ? "open" : "opening", problem: undefined });
   await loading;
-  const last = replace ? shown : undefined;
+  const last = again ? shown : undefined;
   const problems: string[] = [];
   let latest: Player | undefined;
+  let stay = false;
   // The newest last, as it is the one to keep if two are for one character.
   for (const next of chosen.toSorted(
     (a, b) => a.file.lastModified - b.file.lastModified,
   ))
     try {
       latest = await read(next, last);
+      stay ||= latest === shown;
     } catch (error) {
       const problem = error instanceof DwmsError ? error.message : unreadable;
       problems.push(
         chosen.length > 1 ? next.file.name + ": " + problem : problem,
       );
     }
+  if (stay) latest = shown;
   if (latest && (id === session || !shown)) {
     pick(latest, followed(latest) ? "live" : "once");
   } else if (shown)
@@ -588,40 +591,17 @@ function pickerFailed(error: unknown) {
     update({ problem: "The browser couldn't open that." });
 }
 
-/**
- * Asks for files and links them. Only for browsers that can. `replace` asks for
- * one, to take the place of the one shown.
- */
-export async function chooseFiles(replace?: boolean) {
-  let chosen: Chosen[];
-  try {
-    const handles = await window.showOpenFilePicker!({
-      id: "osrskit",
-      multiple: !replace,
-      types: [
-        {
-          description: "Storage export",
-          accept: { "application/json": [".json"], "text/csv": [".csv"] },
-        },
-      ],
-    });
-    chosen = await Promise.all(
-      handles.map(async (handle) => ({ file: await handle.getFile(), handle })),
-    );
-  } catch (error) {
-    return pickerFailed(error);
-  }
-  await open(chosen, replace);
-}
-
 /** Opens every export found in a folder. */
-async function openFound(chosen: Chosen[]) {
-  if (chosen.length) await open(chosen);
-  else update({ problem: "There's no storage.json in that folder." });
+async function openFound(chosen: Chosen[], again?: boolean) {
+  if (chosen.length) await open(chosen, again);
+  else update({ problem: "There are no exports in that folder." });
 }
 
-/** Asks for a folder and links the exports in it. Only for browsers that can. */
-export async function chooseFolder() {
+/**
+ * Asks for a folder and links the exports in it. Only for browsers that can.
+ * `again` is to go on following the one shown.
+ */
+export async function chooseFolder(again?: boolean) {
   let chosen: Chosen[];
   try {
     chosen = await linkedExports(
@@ -630,18 +610,16 @@ export async function chooseFolder() {
   } catch (error) {
     return pickerFailed(error);
   }
-  await openFound(chosen);
+  await openFound(chosen, again);
 }
 
 /** Opens a folder from an input, in browsers that cannot link it. */
-export const openFolder = (files: FileList) => openFound(pickedExports(files));
+export const openFolder = async (files: File[], again?: boolean) =>
+  openFound(await pickedExports(files), again);
 
-/** Opens files from an input, in browsers that cannot link them. */
-export const openFiles = (files: File[], replace?: boolean) =>
-  open(
-    files.map((file) => ({ file })),
-    replace,
-  );
+/** Opens files from an input, on phones. */
+export const openFiles = (files: File[]) =>
+  open(files.map((file) => ({ file })));
 
 /**
  * Opens dropped files, or the exports in dropped folders, and follows them if
@@ -678,7 +656,7 @@ export async function dropFiles(items: DataTransferItem[]) {
 /** Says why a dropped folder without exports or loot was not opened. */
 export const rejectFolder = () =>
   update({
-    problem: "There's no storage.json or loot in that folder.",
+    problem: "There are no exports or loot in that folder.",
   });
 
 /** Asks the browser to let a remembered file be read again. */
@@ -692,18 +670,14 @@ export async function resumeFile() {
   await check();
 }
 
-/** Closes the shown file and deletes this browser's copy of it. */
-export async function closeFile() {
-  const player = shown;
-  if (!player) return;
+/** Closes every file and deletes this browser's copies of them. */
+export async function clearFiles() {
   const id = ++session;
   shown = undefined;
-  players = players.filter((other) => other !== player);
+  players = [];
   // First, so that the page only looks closed once nothing is kept.
-  await forget(player);
+  await database("readwrite", (store) => store.clear()).catch(() => {});
   if (id !== session) return;
-  const next = latestPlayer();
-  if (next) return showPlayer(next.id);
   update({
     status: "closed",
     data: undefined,

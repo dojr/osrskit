@@ -14,10 +14,10 @@ import {
 import {
   canLink,
   chooseAgain,
-  chooseFiles,
   chooseFolder,
   dismissProblem,
   namePlayer,
+  onPhone,
   openFiles,
   openFolder,
   resumeFile,
@@ -29,74 +29,53 @@ import { ShareButton } from "./share-dialog";
 import { useShare } from "./shares";
 import { age, useNow } from "./time";
 
-/** Picks files where they cannot be linked. */
-export function FileInput({
+/** Phones do not have the plugins' folders, so files are chosen there instead. */
+export const chooseLabel = () => (onPhone() ? "Choose file" : "Choose folder");
+
+/** For browsers that cannot link a folder. `again` is for the one shown. */
+export const ExportInput = ({
   ref,
-  replace,
+  again,
 }: {
   ref: Ref<HTMLInputElement>;
-  replace?: boolean;
-}) {
-  return (
-    <input
-      ref={ref}
-      type="file"
-      accept=".json,.csv,application/json,text/csv"
-      multiple={!replace}
-      hidden
-      onChange={({ target }) => {
-        if (target.files?.length) void openFiles([...target.files], replace);
-        // So that choosing the same file again counts as a change.
-        target.value = "";
-      }}
-    />
-  );
-}
-
-/** Opens the file picker, or the input's in browsers that cannot link files. */
-export const pickFiles = (input: HTMLInputElement | null, replace?: boolean) =>
-  canLink() ? void chooseFiles(replace) : input?.click();
-
-/** Picks a folder where it cannot be linked. */
-export const FolderInput = ({ ref }: { ref: Ref<HTMLInputElement> }) => (
+  again?: boolean;
+}) => (
   <input
     ref={ref}
     type="file"
-    // React's types leave this out.
-    {...{ webkitdirectory: "" }}
     hidden
+    {...(onPhone()
+      ? { accept: ".json,.csv,application/json,text/csv", multiple: true }
+      : // React's types leave this out.
+        { webkitdirectory: "" })}
     onChange={({ target }) => {
-      if (target.files) void openFolder(target.files);
+      const files = [...(target.files ?? [])];
+      // So that choosing the same again counts as a change.
       target.value = "";
+      if (onPhone()) void openFiles(files);
+      else void openFolder(files, again);
     }}
   />
 );
 
-/** Opens the folder picker, or the input's in browsers that cannot link files. */
-export const pickFolder = (input: HTMLInputElement | null) =>
-  canLink() ? void chooseFolder() : input?.click();
+/** Opens the folder picker, or the input's in browsers that cannot link one. */
+export const chooseExports = (
+  input: HTMLInputElement | null,
+  again?: boolean,
+) => (canLink() && !onPhone() ? void chooseFolder(again) : input?.click());
 
-/** Opens every character in the plugin's folder. */
-export function ChooseFolder(props: ButtonProps) {
-  const input = useRef<HTMLInputElement>(null);
-  return (
-    <>
-      <Button {...props} onClick={() => pickFolder(input.current)} />
-      <FolderInput ref={input} />
-    </>
-  );
-}
-
-/** `replace` asks for one file, to take the place of the one shown. */
-export function ChooseFile({
-  replace,
+/** Opens every character in a plugin's folder. */
+export function ChooseExports({
+  again,
   ...props
-}: ButtonProps & { replace?: boolean }) {
+}: Omit<ButtonProps, "children"> & { again?: boolean }) {
   const input = useRef<HTMLInputElement>(null);
   return (
     <>
-      <Button {...props} onClick={() => pickFiles(input.current, replace)} />
-      <FileInput ref={input} replace={replace} />
+      <Button {...props} onClick={() => chooseExports(input.current, again)}>
+        {chooseLabel()}
+      </Button>
+      <ExportInput ref={input} again={again} />
     </>
   );
 }
@@ -139,7 +118,7 @@ export function FileNotice() {
     ? [
         problem,
         problem === chooseAgain ? (
-          <ChooseFile size="sm">Choose file</ChooseFile>
+          <ChooseExports size="sm" />
         ) : (
           <Button size="sm" onClick={dismissProblem}>
             Dismiss
@@ -148,10 +127,8 @@ export function FileNotice() {
       ]
     : link === "paused" && !canLink()
       ? [
-          "This browser stops following the file when the page reloads. Choose it again to resume live updates.",
-          <ChooseFile size="sm" replace>
-            Choose file
-          </ChooseFile>,
+          "This browser stops following files when the page reloads. Choose the folder again to resume live updates.",
+          <ChooseExports size="sm" again />,
         ]
       : link === "paused"
         ? [
@@ -163,9 +140,7 @@ export function FileNotice() {
         : link === "lost"
           ? [
               "The linked file has been moved or can't be read. This is its last export.",
-              <ChooseFile size="sm" replace>
-                Choose file
-              </ChooseFile>,
+              <ChooseExports size="sm" again />,
             ]
           : [];
   if (!text) return <WhoseFile />;

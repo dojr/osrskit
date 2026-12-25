@@ -22,13 +22,13 @@ const browsers = [
     id: "follow",
     name: "Firefox on a computer",
     updates: "Yes",
-    reload: "Choose the file again to carry on.",
+    reload: "Choose the folder again to carry on.",
   },
   {
     id: "once",
     name: "Safari, browsers built into other apps, and all phones and tablets",
     updates: "No",
-    reload: "Shows your last export. Open the file again to see changes.",
+    reload: "Shows your last export. Choose it again to see changes.",
   },
 ];
 
@@ -130,17 +130,17 @@ const sections: { title: string; questions: [string, ReactNode][] }[] = [
               name at the top and press <b>Export items to CSV</b>.
             </li>
             <li>
-              Drag that file onto this website. It's in{" "}
-              <b>.runelite/plugin-data/dude-wheres-my-stuff</b>, in the folder
-              with your character's name.
+              Pick it on the <Link to="/storage-log">Storage Log</Link>, press{" "}
+              <b>Choose folder</b> and choose{" "}
+              <b>.runelite/plugin-data/dude-wheres-my-stuff</b>. That opens the
+              newest export of each of your characters.
             </li>
           </ol>
           <p>
-            The CSV only lists items, so you won't see your ships, your
-            character's name, bank tabs, when each storage was last updated or
-            which ones are empty. It leaves out a few things too, such as your
-            Forestry shop. Each export is a new file, so open the latest one to
-            see changes.
+            The CSV only lists items, so you won't see your ships, bank tabs,
+            when each storage was last updated or which ones are empty. It
+            leaves out a few things too, such as your Forestry shop. Each export
+            is a new file, so choose the folder again to see changes.
           </p>
         </>,
       ],
@@ -155,7 +155,7 @@ const sections: { title: string; questions: [string, ReactNode][] }[] = [
           <p>
             Every browser can open your file and shows the same things. The
             difference is whether the page shows each new export by itself or
-            you have to open the file again. Chrome or Edge on a computer works
+            you have to choose it again. Chrome or Edge on a computer works
             best.
           </p>
           <Browsers />
@@ -193,7 +193,7 @@ const sections: { title: string; questions: [string, ReactNode][] }[] = [
             <li>
               <b>Not live</b>: this browser can't update by itself, or you
               opened a CSV. Press your character's name, or <b>Players</b>, at
-              the top right, then <b>Open latest</b>, and choose your newest
+              the top right, then choose the folder again to see your newest
               export.
             </li>
           </ul>
@@ -269,6 +269,15 @@ const sections: { title: string; questions: [string, ReactNode][] }[] = [
         </p>,
       ],
       [
+        "Why does my browser ask about the folder?",
+        <p>
+          Browsers ask before a website can read a whole folder, and the page
+          can't turn that off. Some call it uploading, but nothing leaves your
+          computer. The page only looks for exports in it. To skip the question,
+          drag the folder onto the page instead.
+        </p>,
+      ],
+      [
         "How do I share my storage with someone?",
         <>
           <p>
@@ -319,11 +328,10 @@ const sections: { title: string; questions: [string, ReactNode][] }[] = [
         <p>
           Your browser keeps a copy so it's there when you come back. To delete
           it, press your character's name, or <b>Players</b>, at the top right
-          of the Storage Log, then <b>Close file</b>. Do that for each character
-          you opened. For loot, open <b>Loot files</b> on the Loot page and
-          press <b>Clear saved loot</b>. The files on your computer, your
-          favourites and any links you shared stay. Do this if you're on a
-          shared computer.
+          of the Storage Log, then <b>Clear folder</b>. That closes every
+          character. For loot, open <b>Loot files</b> on the Loot page and press{" "}
+          <b>Clear saved loot</b>. The files on your computer, your favourites
+          and any links you shared stay. Do this if you're on a shared computer.
         </p>,
       ],
     ],
@@ -377,17 +385,16 @@ const sections: { title: string; questions: [string, ReactNode][] }[] = [
         "What if I play more than one character?",
         <>
           <p>
-            Open a file for each, then swap between them with the button that
-            has your character's name, at the top right of the Storage Log. To
-            open another, press <b>Add file</b> in it or drop their file.
-            Favourites are kept separately for each character.
+            Press <b>Choose folder</b> and choose your plugin's whole folder,
+            not just one character's, or drop it here. Then swap between your
+            characters with the button that has your character's name, at the
+            top right of the Storage Log. Favourites are kept separately for
+            each character.
           </p>
           <p>
-            The OSRSKit plugin saves each character in a folder with their name.
-            To open them all at once, press <b>Add folder</b> and choose the{" "}
-            <b>osrskit</b> folder that those are in, or drop it here. Leagues
-            and Deadman are listed separately, as your character has other
-            storage there. A CSV doesn't say whose it is, so the page asks you.
+            Choose the folder again after exporting a new character. Leagues and
+            Deadman are listed separately, as your character has other storage
+            there.
           </p>
         </>,
       ],

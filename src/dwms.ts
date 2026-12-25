@@ -21,6 +21,10 @@ export class DwmsError extends Error {}
 /** Whether it is the plugin's own CSV, which is a new file each time. */
 export const isDwmsCsv = (text: string) => text.startsWith(header);
 
+/** Whether a file that starts like this is any CSV that can be opened. */
+export const isCsvExport = (start: string) =>
+  isDwmsCsv(start) || start.startsWith(syncedHeader);
+
 /** Its other names for a location. House ones only lack the "POH". */
 const locations: Record<string, Record<string, string>> = {
   coins: {
