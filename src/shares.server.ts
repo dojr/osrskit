@@ -1,13 +1,26 @@
 import { env } from "cloudflare:workers";
 import { getRequestHeader } from "@tanstack/react-start/server";
 import { parseExport } from "./export-file";
+import { formatQuantity } from "./lib/osrs";
+import { drawItems, readIcon } from "./share-image.server";
 import { lifetimes, type NewShare, type SharedExport } from "./shares";
+import { previewItems, type Preview } from "./share-preview";
 
 // Several times what a character with everything recorded exports.
 const maxLength = 1_000_000;
 
 /** Kept beside the export. The secret lets whoever shared it delete it. */
-type Details = { modified: number; secret: string };
+type Details = {
+  modified: number;
+  secret: string;
+  /** What chats show with the link. Links from before there were any have none. */
+  preview?: StoredPreview;
+};
+/**
+ * Kept in the details, so that previews need not read the export. Those can only
+ * be 1024 bytes, so an item is just its icon's ID and quantity, as in "4151 12K".
+ */
+type StoredPreview = Omit<Preview, "items"> & { items: string[] };
 
 /** 96 random bits, so that links cannot be guessed. */
 const newId = () =>
@@ -23,7 +36,8 @@ export async function createShare({
   text,
   modified,
   minutes,
-}: SharedExport & { minutes: number }) {
+  preview,
+}: SharedExport & { minutes: number; preview: Preview }) {
   if (!lifetimes.includes(minutes)) throw Error("Invalid request");
   const { success } = await env.SHARE_LIMIT.limit({
     key: getRequestHeader("CF-Connecting-IP") ?? "",
@@ -42,6 +56,17 @@ export async function createShare({
     metadata: {
       modified: Math.min(modified, Date.now()),
       secret: share.secret,
+      preview: {
+        title: preview.title.slice(0, 80),
+        description: preview.description.slice(0, 160),
+        items: preview.items
+          .slice(0, previewItems)
+          .map(({ icon, quantity }) =>
+            quantity > 1
+              ? icon + " " + formatQuantity(quantity).text
+              : `${icon}`,
+          ),
+      },
     } satisfies Details,
   });
   return share;
@@ -53,6 +78,51 @@ export async function readShare(id: string): Promise<SharedExport | null> {
   return value === null || !metadata
     ? null
     : { text: value, modified: metadata.modified };
+}
+
+/** What chats show with a link, without reading the export itself. */
+export async function readPreview(id: string) {
+  const { value, metadata } = await env.SHARES.getWithMetadata<Details>(
+    id,
+    "stream",
+  );
+  await value?.cancel();
+  return metadata?.preview;
+}
+
+/** Icons change rarely, so Cloudflare keeps them. One that fails is left out. */
+async function loadIcon(id: string) {
+  try {
+    const response = await fetch(
+      `https://static.runelite.net/cache/item/icon/${id}.png`,
+      {
+        // Chats do not wait long for a preview.
+        signal: AbortSignal.timeout(3000),
+        cf: { cacheTtlByStatus: { "200-299": 24 * 60 * 60, "300-599": -1 } },
+      } as RequestInit,
+    );
+    if (response.ok) return readIcon(await response.bytes());
+  } catch {}
+}
+
+/** A picture of the most valuable items in a shared export. */
+export async function shareImage(id: string) {
+  const preview = await readPreview(id);
+  if (!preview?.items.length) return new Response(null, { status: 404 });
+  const items = await Promise.all(
+    preview.items.map(async (item) => {
+      const [icon, quantity = ""] = item.split(" ");
+      return { icon: await loadIcon(icon), quantity };
+    }),
+  );
+  return new Response(drawItems(items), {
+    headers: {
+      "Content-Type": "image/png",
+      // Not for long, as the link can be deleted.
+      "Cache-Control": "public, max-age=300",
+      "X-Robots-Tag": "noindex",
+    },
+  });
 }
 
 /** Deletes a shared export, if this is who shared it. */

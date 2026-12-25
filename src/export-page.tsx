@@ -7,9 +7,6 @@ import { canFollow, onPhone, useLinkedFile } from "./linked-file";
 import { useShare } from "./shares";
 import { Shell } from "./shell";
 
-/** Keeps shared exports out of search engines. */
-export const unlisted = { name: "robots", content: "noindex" };
-
 type PageProps = {
   title: string;
   closable?: boolean;

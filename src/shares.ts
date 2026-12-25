@@ -1,10 +1,17 @@
 import { useEffect, useMemo, useSyncExternalStore } from "react";
-import { createServerFn } from "@tanstack/react-start";
+import { createIsomorphicFn, createServerFn } from "@tanstack/react-start";
+import { getRequestUrl } from "@tanstack/react-start/server";
 import { readSnapshot, type Snapshot } from "./data";
 import { shareableExport } from "./export-file";
 import type { Place } from "./favourites";
 import { getLookups, known } from "./prices";
-import { createShare, deleteShare, readShare } from "./shares.server";
+import { summarize, type Preview } from "./share-preview";
+import {
+  createShare,
+  deleteShare,
+  readPreview,
+  readShare,
+} from "./shares.server";
 
 /** The text of a storage.json last changed then. */
 export type SharedExport = { text: string; modified: number };
@@ -20,8 +27,20 @@ function strings<K extends string>(data: Record<K, string>, ...keys: K[]) {
   return data;
 }
 const upload = createServerFn({ method: "POST" })
-  .validator((data: SharedExport & { minutes: number }) => {
+  .validator((data: SharedExport & { minutes: number; preview: Preview }) => {
     if (typeof data?.text !== "string" || !(data.modified > 0))
+      throw Error("Invalid request");
+    strings(data.preview, "title", "description");
+    const { items } = data.preview;
+    if (
+      !Array.isArray(items) ||
+      !items.every(
+        (item) =>
+          Number.isSafeInteger(item?.icon) &&
+          item.icon > 0 &&
+          Number.isFinite(item.quantity),
+      )
+    )
       throw Error("Invalid request");
     return data;
   })
@@ -92,11 +111,20 @@ export async function shareExport(
     minutes,
   }: { character?: string; place?: Place; minutes: number },
 ) {
+  const shared = shareableExport(text, {
+    named: character !== undefined,
+    place,
+  });
   const share = await upload({
     data: {
-      text: shareableExport(text, { named: character !== undefined, place }),
+      text: shared,
       modified,
       minutes,
+      // Made here, as the server has no time to look up prices.
+      preview: summarize(
+        readSnapshot(shared, modified, await getLookups()),
+        place?.name,
+      ),
     },
   });
   write([
@@ -118,6 +146,52 @@ export async function unshare({ id, secret }: OwnShare) {
 
 export const shareUrl = ({ id }: OwnShare) =>
   location.origin + "/storage-log?share=" + id;
+
+// ---------- What chats show with a link ----------
+
+/** Only pages from the server need it, as chats do not run them. */
+export const loadPreview = createIsomorphicFn()
+  .server(async (id?: string) => {
+    if (!id) return;
+    // The page works without it.
+    const preview = await readPreview(id).catch(() => undefined);
+    return (
+      preview && {
+        ...preview,
+        image: preview.items.length
+          ? getRequestUrl().origin + "/share-image/" + encodeURIComponent(id)
+          : undefined,
+      }
+    );
+  })
+  .client(async () => undefined);
+
+/** Meta tags for a page that may show a shared export. */
+export function shareMeta(
+  id?: string,
+  preview?: Awaited<ReturnType<typeof loadPreview>>,
+) {
+  if (!id) return [];
+  // Keeps shared exports out of search engines.
+  const unlisted = { name: "robots", content: "noindex" };
+  if (!preview) return [unlisted];
+  const { title, description, image } = preview;
+  return [
+    unlisted,
+    { property: "og:site_name", content: "OSRSKit" },
+    { property: "og:type", content: "website" },
+    { property: "og:title", content: title },
+    { property: "og:description", content: description },
+    ...(image
+      ? [
+          { property: "og:image", content: image },
+          { property: "og:image:alt", content: description },
+          // Discord shows the image small without this.
+          { name: "twitter:card", content: "summary_large_image" },
+        ]
+      : []),
+  ];
+}
 
 // ---------- The shared export being viewed ----------
 

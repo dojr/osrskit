@@ -258,6 +258,12 @@ const sections: { title: string; questions: [string, ReactNode][] }[] = [
             the same browser, then <b>Delete link</b>. That can take a minute to
             work everywhere.
           </p>
+          <p>
+            Discord and other chats show a preview with the link: what it's
+            worth and its most valuable items. They keep their own copy, so it
+            may still show after the link stops working. Delete your message to
+            remove it.
+          </p>
         </>,
       ],
       [
