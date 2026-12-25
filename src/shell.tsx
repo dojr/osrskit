@@ -1,4 +1,4 @@
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { Select as SelectPrimitive } from "@base-ui/react/select";
 import { useEffect, useRef, type ReactNode } from "react";
 import { buttonVariants } from "@/components/ui/button";
@@ -13,7 +13,12 @@ import {
 } from "@/components/ui/select";
 import { Shortcut } from "@/components/ui/shortcut";
 import { Window, WindowClose, WindowHeader } from "@/components/ui/window";
-import { FileNotice, FileStatus } from "./file-status";
+import {
+  FileNotice,
+  FileStatus,
+  ShareNotice,
+  ShareStatus,
+} from "./file-status";
 
 const pages = [
   { to: "/storage-log", label: "Storage Log" },
@@ -51,6 +56,8 @@ export function Shell({
   children: ReactNode;
 }) {
   const navigate = useNavigate();
+  // Someone's shared export stays open between the pages that show it.
+  const { share } = useSearch({ strict: false });
   return (
     <div className={className ? "page " + className : "page"}>
       <header className="page-bar">
@@ -63,6 +70,9 @@ export function Shell({
             <Link
               key={to}
               to={to}
+              search={
+                to === "/storage-log" || to === "/ships" ? { share } : undefined
+              }
               className={buttonVariants({ size: "sm" })}
               activeOptions={{ exact: true, includeSearch: false }}
             >
@@ -72,14 +82,18 @@ export function Shell({
         </nav>
         {bar && <div className="bar-end">{bar}</div>}
       </header>
-      {fromExport && <FileNotice />}
+      {fromExport && (share ? <ShareNotice /> : <FileNotice />)}
       <main>
         <Window className="page-window">
           <WindowHeader
             start={search}
             end={
               closable && (
-                <WindowClose onClick={() => navigate({ to: "/storage-log" })} />
+                <WindowClose
+                  onClick={() =>
+                    navigate({ to: "/storage-log", search: { share } })
+                  }
+                />
               )
             }
           >
@@ -88,7 +102,7 @@ export function Shell({
           <div className="window-content">{children}</div>
         </Window>
       </main>
-      {fromExport && <FileStatus />}
+      {fromExport && (share ? <ShareStatus id={share} /> : <FileStatus />)}
       {footer && <footer>{footer}</footer>}
       <small>{jagexNotice}</small>
     </div>
@@ -219,15 +233,18 @@ export function Panes({
   children,
 }: {
   label: string;
-  list: ReactNode;
-  picker: ReactNode;
+  /** Left out when there is only one entry. */
+  list?: ReactNode;
+  picker?: ReactNode;
   children: ReactNode;
 }) {
   return (
     <div className="panes">
-      <ScrollArea className="pane-list" role="navigation" aria-label={label}>
-        {list}
-      </ScrollArea>
+      {list && (
+        <ScrollArea className="pane-list" role="navigation" aria-label={label}>
+          {list}
+        </ScrollArea>
+      )}
       {picker}
       <div className="pane">{children}</div>
     </div>

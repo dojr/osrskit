@@ -1,6 +1,11 @@
 import { useRef } from "react";
-import { TriangleAlert } from "lucide-react";
-import { Button, type ButtonProps } from "@/components/ui/button";
+import { Link } from "@tanstack/react-router";
+import { Info, TriangleAlert } from "lucide-react";
+import {
+  Button,
+  buttonVariants,
+  type ButtonProps,
+} from "@/components/ui/button";
 import {
   canLink,
   chooseAgain,
@@ -11,6 +16,8 @@ import {
   resumeFile,
   useLinkedFile,
 } from "./linked-file";
+import { ShareButton } from "./share-dialog";
+import { useShare } from "./shares";
 import { age, useNow } from "./time";
 
 /** Opens the file picker. The input is for browsers that cannot link files. */
@@ -80,10 +87,45 @@ export function FileNotice() {
   );
 }
 
+/** Says that the page shows someone's shared export, and how to leave it. */
+export function ShareNotice() {
+  return (
+    <div className="alert pile file-notice" role="status">
+      <Info aria-hidden />
+      <span>This is a shared copy. It doesn't update.</span>
+      <Link to="/storage-log" className={buttonVariants({ size: "sm" })}>
+        Open your own
+      </Link>
+    </div>
+  );
+}
+
+function ExportAge({ saved }: { saved: string }) {
+  const now = useNow();
+  return (
+    <span>
+      Exported {age(saved, now)}
+      <span className="file-date"> ({saved})</span>
+    </span>
+  );
+}
+
+/** How old the shared export is. */
+export function ShareStatus({ id }: { id: string }) {
+  const { data } = useShare(id);
+  if (!data) return null;
+  return (
+    <footer>
+      <span>Shared copy</span>
+      <ExportAge saved={data.saved} />
+      {!data.priced && <span>Prices unavailable, reload to try again</span>}
+    </footer>
+  );
+}
+
 /** Whether the page updates itself, and how old what it shows is. */
 export function FileStatus() {
   const { data, link } = useLinkedFile();
-  const now = useNow();
   if (!data) return null;
   const live = link === "live";
   return (
@@ -91,11 +133,9 @@ export function FileStatus() {
       <span className={live ? "file-live" : undefined}>
         {live ? "Live" : link === "once" ? "Not live" : "Paused"}
       </span>
-      <span>
-        Exported {age(data.saved, now)}
-        <span className="file-date"> ({data.saved})</span>
-      </span>
+      <ExportAge saved={data.saved} />
       {!data.priced && <span>Prices unavailable, retrying</span>}
+      <ShareButton />
       <ChooseFile variant="tile" size="sm">
         {link === "once" ? "Open latest" : "Change file"}
       </ChooseFile>

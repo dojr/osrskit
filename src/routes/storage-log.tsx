@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import type { Item, Snapshot } from "../data";
-import { ExportPage } from "../export-page";
+import { ExportPage, unlisted } from "../export-page";
 import {
   optionGroups,
   OptionSelect,
@@ -22,6 +22,7 @@ import {
   Shell,
   tabClass,
 } from "../shell";
+import { ShareButton } from "../share-dialog";
 import { age, useNow } from "../time";
 import {
   categoryInfo,
@@ -67,6 +68,8 @@ type LogSearch = {
   overview?: string;
   sort?: string;
   value?: "alch";
+  /** Someone's shared export, to show instead of the open one. */
+  share?: string;
 };
 export const Route = createFileRoute("/storage-log")({
   validateSearch: (search: Record<string, unknown>): LogSearch => ({
@@ -75,8 +78,14 @@ export const Route = createFileRoute("/storage-log")({
     location: typeof search.location === "string" ? search.location : undefined,
     sort: typeof search.sort === "string" ? search.sort : undefined,
     value: search.value === "alch" ? "alch" : undefined,
+    share: typeof search.share === "string" ? search.share : undefined,
   }),
-  head: () => ({ meta: [{ title: "Storage Log | OSRSKit" }] }),
+  head: ({ match }) => ({
+    meta: [
+      { title: "Storage Log | OSRSKit" },
+      ...(match.search.share ? [unlisted] : []),
+    ],
+  }),
   component: () => (
     <ExportPage title="Storage Log">
       {(data) => <StorageLog {...data} />}
@@ -271,16 +280,21 @@ function StorageLog({ character, rows, storages, values }: Snapshot) {
     overview,
     sort: rawSort,
     value,
+    share,
   } = Route.useSearch();
   // Carried between views.
-  const kept = { sort: rawSort, value };
+  const kept = { sort: rawSort, value, share };
   const by: Valuation = value ?? "price";
   const navigate = Route.useNavigate();
   const [query, setQuery] = useState("");
+  // Set when only this location was shared, so there is nothing to browse.
+  const only =
+    share && storages.length === 1 && rows.length ? storages[0] : undefined;
   const groups = useMemo(() => {
     const groups = groupItems(rows);
     const key = (group: { category: string; name: string }) =>
       group.category + "/" + group.name;
+    if (only) return groups.filter((group) => key(group) === key(only));
     const recorded = new Set(groups.map(key));
     const units = [...stashRequirements.keys()].map((name) => ({
       category: "stash",
@@ -293,7 +307,7 @@ function StorageLog({ character, rows, storages, values }: Snapshot) {
       groups.push({ ...storage, items: [] });
     }
     return groups;
-  }, [rows, storages]);
+  }, [rows, storages, only]);
   // Links may predate a boat's name or a STASH unit's label.
   const location =
     rawLocation &&
@@ -322,9 +336,10 @@ function StorageLog({ character, rows, storages, values }: Snapshot) {
   const favouriteRows = rows.filter(
     (item) => !item.copy && favouriteItems.has(itemKey(item)),
   );
-  const favouriting = category === favouritesTab;
-  const active =
-    category && (favouriting || tabs.includes(category))
+  const favouriting = !only && category === favouritesTab;
+  const active = only
+    ? only.category
+    : category && (favouriting || tabs.includes(category))
       ? category
       : groups.find((group) => group.name === location)?.category;
   const categoryOption = (key: string): ViewOption => ({
@@ -419,6 +434,13 @@ function StorageLog({ character, rows, storages, values }: Snapshot) {
     ? selected.place
     : {};
   const stash = kind === "stash";
+  // Bank Coins are part of the bank, so they are not in the export themselves.
+  const shareable =
+    !share && kind && place && selected.items.length
+      ? storages.find(
+          ({ category, name }) => category === kind && name === place,
+        )
+      : undefined;
   const selectionSearch = (value: string): LogSearch =>
     active
       ? { category: active, location: value || undefined, ...kept }
@@ -550,94 +572,102 @@ function StorageLog({ character, rows, storages, values }: Snapshot) {
       bar={
         <>
           <DeathWarnings values={values} />
-          <Balance
-            rows={rows}
-            open={(search) => {
-              setQuery("");
-              navigate({ search: { ...search, ...kept } });
-            }}
-          />
+          {!only && (
+            <Balance
+              rows={rows}
+              open={(search) => {
+                setQuery("");
+                navigate({ search: { ...search, ...kept } });
+              }}
+            />
+          )}
         </>
       }
       fromExport
     >
-      <nav className="osrs-tabs-list tab-row" aria-label="Storage categories">
-        {[undefined, favouritesTab, ...tabs].map((key) => (
-          <Link
-            key={key ?? "all"}
-            className={tabClass}
-            to="/storage-log"
-            search={{ category: key, ...kept }}
-            activeOptions={{ exact: true }}
-            aria-current={active === key ? "page" : undefined}
-            data-active={active === key || undefined}
-            onClick={() => setQuery("")}
-          >
-            {key ? categoryInfo(key)[0] : "All"}
-          </Link>
-        ))}
-      </nav>
+      {!only && (
+        <nav className="osrs-tabs-list tab-row" aria-label="Storage categories">
+          {[undefined, favouritesTab, ...tabs].map((key) => (
+            <Link
+              key={key ?? "all"}
+              className={tabClass}
+              to="/storage-log"
+              search={{ category: key, ...kept }}
+              activeOptions={{ exact: true }}
+              aria-current={active === key ? "page" : undefined}
+              data-active={active === key || undefined}
+              onClick={() => setQuery("")}
+            >
+              {key ? categoryInfo(key)[0] : "All"}
+            </Link>
+          ))}
+        </nav>
+      )}
       <Panes
         label={menuLabel}
         list={
-          <PlaceMenu character={character}>
-            <div className="osrs-list" key={active ?? "all"}>
-              {optionGroups(options).map(([group, items]) => (
-                <section key={group ?? ""}>
-                  {group && <h2>{group}</h2>}
-                  {items.map((option) => (
-                    <Link
-                      key={option.value}
-                      {...(option.place &&
-                        placeData(
-                          placeKey(option.place),
-                          option.place.name ?? option.label,
-                        ))}
-                      className={
-                        option.items.length
-                          ? "osrs-list-item"
-                          : "osrs-list-item muted"
-                      }
-                      title={
-                        option.items.length ? undefined : emptyLabel(option)
-                      }
-                      aria-label={
-                        option.items.length
-                          ? undefined
-                          : option.label + " · " + emptyLabel(option)
-                      }
-                      to="/storage-log"
-                      search={selectionSearch(option.value)}
-                      activeOptions={{ exact: true }}
-                      aria-current={option === selected ? "page" : undefined}
-                      data-selected={option === selected || undefined}
-                      ref={option === selected ? locationLink : undefined}
-                    >
-                      {option.label}
-                    </Link>
-                  ))}
-                </section>
-              ))}
-            </div>
-          </PlaceMenu>
+          !only && (
+            <PlaceMenu character={character}>
+              <div className="osrs-list" key={active ?? "all"}>
+                {optionGroups(options).map(([group, items]) => (
+                  <section key={group ?? ""}>
+                    {group && <h2>{group}</h2>}
+                    {items.map((option) => (
+                      <Link
+                        key={option.value}
+                        {...(option.place &&
+                          placeData(
+                            placeKey(option.place),
+                            option.place.name ?? option.label,
+                          ))}
+                        className={
+                          option.items.length
+                            ? "osrs-list-item"
+                            : "osrs-list-item muted"
+                        }
+                        title={
+                          option.items.length ? undefined : emptyLabel(option)
+                        }
+                        aria-label={
+                          option.items.length
+                            ? undefined
+                            : option.label + " · " + emptyLabel(option)
+                        }
+                        to="/storage-log"
+                        search={selectionSearch(option.value)}
+                        activeOptions={{ exact: true }}
+                        aria-current={option === selected ? "page" : undefined}
+                        data-selected={option === selected || undefined}
+                        ref={option === selected ? locationLink : undefined}
+                      >
+                        {option.label}
+                      </Link>
+                    ))}
+                  </section>
+                ))}
+              </div>
+            </PlaceMenu>
+          )
         }
         picker={
-          <OptionSelect
-            className={empty ? "pane-picker muted" : "pane-picker"}
-            label={menuLabel}
-            options={options.map((option) => ({
-              value: option.value,
-              label:
-                option.label +
-                (option.items.length
-                  ? ""
-                  : " (" + emptyLabel(option).toLowerCase() + ")"),
-              group: option.group,
-              muted: !option.items.length,
-            }))}
-            value={selected.value}
-            onChange={(value) => navigate({ search: selectionSearch(value) })}
-          />
+          !only && (
+            <OptionSelect
+              className={empty ? "pane-picker muted" : "pane-picker"}
+              label={menuLabel}
+              options={options.map((option) => ({
+                value: option.value,
+                label:
+                  option.label +
+                  (option.items.length
+                    ? ""
+                    : " (" + emptyLabel(option).toLowerCase() + ")"),
+                group: option.group,
+                muted: !option.items.length,
+              }))}
+              value={selected.value}
+              onChange={(value) => navigate({ search: selectionSearch(value) })}
+            />
+          )
         }
       >
         <PaneHeading
@@ -668,6 +698,7 @@ function StorageLog({ character, rows, storages, values }: Snapshot) {
                   />
                 </div>
               )}
+              {shareable && <ShareButton key={place} place={shareable} />}
             </div>
           }
         >
