@@ -1,12 +1,51 @@
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
 import { cloudflare } from "@cloudflare/vite-plugin";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
+
+/**
+ * Drops the fonts embedded in osrs.css, as they hold up the first paint and two
+ * are never used. src/style.css loads the others as files, which leaves osrs.css
+ * as it comes from the registry.
+ */
+const dropEmbeddedFonts = (): Plugin => ({
+  name: "drop-embedded-fonts",
+  // After Tailwind has put the imported stylesheets into one.
+  enforce: "pre",
+  transform: {
+    filter: { id: /\/src\/style\.css$/ },
+    handler(css) {
+      // Builds are minified by now, which takes the quotes away.
+      const rest = css.replace(
+        /@font-face\s*\{[^}]*url\(["']?data:font[^}]*\}/g,
+        "",
+      );
+      if (rest.includes("data:font"))
+        this.error("osrs.css still embeds a font");
+      return rest;
+    },
+  },
+});
+
 export default defineConfig({
-  plugins: [cloudflare(), tailwindcss(), tanstackStart(), react()],
+  plugins: [
+    cloudflare(),
+    tailwindcss(),
+    dropEmbeddedFonts(),
+    tanstackStart(),
+    react(),
+  ],
   resolve: { tsconfigPaths: true },
   server: { port: 5174 },
-  // The Credits page links to it.
-  build: { license: { fileName: "package-licenses.txt" } },
+  build: {
+    // The Credits page links to it.
+    license: { fileName: "package-licenses.txt" },
+    // Small ones too, so that they can be preloaded.
+    assetsInlineLimit: (file) => (file.endsWith(".woff2") ? false : undefined),
+    // Leaves out OSRS UI's sprites that are not used, which is most of them.
+    rolldownOptions: {
+      treeshake: { manualPureFunctions: ["createSprite"] },
+    },
+  },
 });
