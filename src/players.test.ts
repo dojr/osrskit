@@ -48,6 +48,23 @@ test("a name typed in is saved in the file's text", () => {
   assert.equal(withCharacter(file()), file());
 });
 
+test("keeps a character's special worlds apart", () => {
+  const deadman = JSON.stringify({
+    ...JSON.parse(file("Main")),
+    mode: "Deadman",
+  });
+  assert.equal(characterOf(deadman), "Main (Deadman)");
+  const [main, other] = [
+    plugin("Main"),
+    { name: "Main (Deadman)", text: deadman },
+  ];
+  assert.equal(ownerOf([main], deadman, main), undefined);
+  assert.equal(ownerOf([main, other], deadman), other);
+  assert.equal(ownerOf([main, other], file("Main"), other), main);
+  // It says so itself, so that is not written into it again.
+  assert.equal(withCharacter(deadman, "Main (Deadman)"), deadman);
+});
+
 test("lists players by name, then those without one from oldest to newest", () => {
   const labels = playerLabels([
     { ...csv(), modified: 9 },

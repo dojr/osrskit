@@ -7,13 +7,29 @@ export type Owned = {
   text: string;
 };
 
-/** Whose storage.json this is, if it says so. */
-export const characterOf = (text: string): string | undefined =>
-  JSON.parse(text).character || undefined;
+/**
+ * What an export's character is called here. They have other storages in special
+ * worlds, so those are kept apart as another character, such as "Zezima
+ * (Deadman)", which is what the plugin calls their folder too.
+ */
+export const characterName = ({
+  character,
+  mode,
+}: {
+  character?: string;
+  mode?: string;
+}) => (character && mode ? `${character} (${mode})` : character || undefined);
 
-/** Writes whose it is in the text of a storage.json that does not say. */
-export const withCharacter = (text: string, name?: string) =>
-  name ? JSON.stringify({ ...JSON.parse(text), character: name }) : text;
+/** Whose storage.json this is, if it says so. */
+export const characterOf = (text: string) => characterName(JSON.parse(text));
+
+/** Writes whose it is in the text of a storage.json, unless it says so. */
+export function withCharacter(text: string, name?: string) {
+  const { mode, ...file } = JSON.parse(text);
+  return name && !file.character
+    ? JSON.stringify({ ...file, character: name })
+    : text;
+}
 
 /** The game does not tell names apart by case, or spaces from underscores. */
 const sameName = (a: string, b: string) => {

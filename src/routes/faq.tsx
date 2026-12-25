@@ -383,8 +383,9 @@ const sections: { title: string; questions: [string, ReactNode][] }[] = [
           <p>
             The OSRSKit plugin saves each character in a folder with their name.
             To open them all at once, drag the <b>osrskit</b> folder that those
-            are in onto this website. A CSV doesn't say whose it is, so the page
-            asks you.
+            are in onto this website. Leagues and Deadman are listed separately,
+            as your character has other storage there. A CSV doesn't say whose
+            it is, so the page asks you.
           </p>
         </>,
       ],
