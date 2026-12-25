@@ -13,19 +13,19 @@ import {
 } from "@/components/ui/select";
 import { Shortcut } from "@/components/ui/shortcut";
 import { Window, WindowClose, WindowHeader } from "@/components/ui/window";
+import { BrandMenu } from "./brand-menu";
 import {
   FileNotice,
   FileStatus,
   ShareNotice,
   ShareStatus,
 } from "./file-status";
+import { PlayersMenu } from "./players-menu";
 
 const pages = [
   { to: "/storage-log", label: "Storage Log" },
   { to: "/ships", label: "Ships" },
   { to: "/loot", label: "Loot" },
-  { to: "/faq", label: "FAQ" },
-  { to: "/credits", label: "Credits" },
 ] as const;
 
 /** Jagex's Fan Content Policy requires this exact wording, in plain sight. */
@@ -58,13 +58,11 @@ export function Shell({
   const navigate = useNavigate();
   // Someone's shared export stays open between the pages that show it.
   const { share } = useSearch({ strict: false });
+  const own = fromExport && !share;
   return (
     <div className={className ? "page " + className : "page"}>
       <header className="page-bar">
-        <Link to="/storage-log" className="brand osrs-text-bold">
-          <img src="/vault.svg" alt="" />
-          OSRSKit
-        </Link>
+        <BrandMenu />
         <nav aria-label="Pages">
           {pages.map(({ to, label }) => (
             <Link
@@ -80,7 +78,12 @@ export function Shell({
             </Link>
           ))}
         </nav>
-        {bar && <div className="bar-end">{bar}</div>}
+        {(bar || own) && (
+          <div className="bar-end">
+            {bar}
+            {own && <PlayersMenu />}
+          </div>
+        )}
       </header>
       {fromExport && (share ? <ShareNotice /> : <FileNotice />)}
       <main>

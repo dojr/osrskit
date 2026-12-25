@@ -316,10 +316,11 @@ const sections: { title: string; questions: [string, ReactNode][] }[] = [
         "How do I remove my data from this browser?",
         <p>
           Your browser keeps a copy so it's there when you come back. To delete
-          it, press <b>Close file</b> at the bottom of the Storage Log. For
-          loot, open <b>Loot files</b> on the Loot page and press{" "}
-          <b>Clear saved loot</b>. The files on your computer, your favourites
-          and any links you shared stay. Do this if you're on a shared computer.
+          it, press <b>Close file</b> at the bottom of the Storage Log, once for
+          each character you opened. For loot, open <b>Loot files</b> on the
+          Loot page and press <b>Clear saved loot</b>. The files on your
+          computer, your favourites and any links you shared stay. Do this if
+          you're on a shared computer.
         </p>,
       ],
     ],
@@ -369,11 +370,20 @@ const sections: { title: string; questions: [string, ReactNode][] }[] = [
       ],
       [
         "What if I play more than one character?",
-        <p>
-          The file holds one character at a time: the last one you exported. To
-          see another, log in to it and press <b>Export now</b>. Favourites are
-          kept separately for each character.
-        </p>,
+        <>
+          <p>
+            Open a file for each, then swap between them with the button that
+            has your character's name, at the top right of the Storage Log. To
+            open more, press <b>Add players</b> in it or drop several files at
+            once. Favourites are kept separately for each character.
+          </p>
+          <p>
+            The OSRSKit plugin saves every character to the same file, one at a
+            time. Log in to each and press <b>Export now</b> with this page
+            open, and it adds them as they're exported. A CSV doesn't say whose
+            it is, so the page asks you.
+          </p>
+        </>,
       ],
       [
         "How do I save favourites?",

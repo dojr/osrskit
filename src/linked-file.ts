@@ -1,6 +1,15 @@
 import { useSyncExternalStore } from "react";
 import { readSnapshot, type Snapshot } from "./data";
 import { DwmsError, isDwmsCsv, toStorageJson } from "./dwms";
+import { formatTimestamp, parseExport } from "./export-file";
+import {
+  characterOf,
+  findPlayer,
+  ownerOf,
+  playerLabels,
+  withCharacter,
+  type Owned,
+} from "./players";
 import { getLookups, known } from "./prices";
 
 // Chromium's file linking, which TypeScript's DOM types leave out. Firefox
@@ -14,6 +23,7 @@ declare global {
   interface Window {
     showOpenFilePicker?: (options: {
       id: string;
+      multiple: boolean;
       types: { description: string; accept: Record<string, string[]> }[];
     }) => Promise<FileHandle[]>;
   }
@@ -22,14 +32,30 @@ declare global {
   }
 }
 
-/** The file as last read, which reopens it after a reload. */
+/** A character's file as last read, which reopens it after a reload. */
 type Saved = {
   text: string;
   modified: number;
   handle?: FileHandle;
   /** Set for a file that never changes, as each export makes a new one. */
   final?: boolean;
+  nameless?: boolean;
+  /** Which version of the linked file was read last. */
+  seen?: string;
+  /** When this character was last picked, to come back to the latest one. */
+  shown?: number;
 };
+/**
+ * The plugin saves every character to the same file, one at a time. So several
+ * players can follow one file, and each keeps their own last export from it.
+ */
+type Player = Saved &
+  Owned & {
+    /** Its key in the database. */
+    id: string;
+    /** What Firefox follows. A saved one would be a copy that never updates. */
+    file?: File;
+  };
 
 type LinkedFile = {
   /**
@@ -38,6 +64,16 @@ type LinkedFile = {
    */
   status: "starting" | "reopening" | "closed" | "opening" | "open";
   data?: Snapshot;
+  /** Everyone whose file is open. */
+  players: {
+    id: string;
+    label: string;
+    name?: string;
+    nameless?: boolean;
+    saved: string;
+  }[];
+  /** Whose is shown. */
+  player?: string;
   /**
    * - `once`: read when it was opened, as the browser cannot follow it or the
    *   file never changes.
@@ -62,18 +98,14 @@ export const chooseAgain =
 const unreadable =
   "That file can't be read. Choose the OSRSKit plugin's storage.json, or an items CSV from Dude, Where's My Stuff?";
 
-const starting: LinkedFile = { status: "starting", link: "once" };
+const starting: LinkedFile = { status: "starting", players: [], link: "once" };
 let current = starting;
-/** What is followed: a handle to the file, or in Firefox the file itself. */
-let handle: FileHandle | File | undefined;
-/** The text and time that the data came from. */
-let source: Pick<Saved, "text" | "modified"> | undefined;
+let players: Player[] = [];
+let shown: Player | undefined;
 let nextPricing = 0;
-/** Which version of the file was read last. */
-let seen = "";
 let misses = 0;
 let checking = false;
-/** Goes up with every file opened or closed, so slower reads of others stop. */
+/** Goes up when others are opened, shown or closed, so slower reads stop. */
 let session = 0;
 const listeners = new Set<() => void>();
 
@@ -118,35 +150,58 @@ function database<T>(
     };
   });
 }
-const key = "storage";
 // Without a copy, the file only has to be opened again after a reload.
-const save = (saved: Saved) =>
-  database("readwrite", (store) => store.put(saved, key)).catch(() => {});
-const forget = () =>
-  database("readwrite", (store) => store.delete(key)).catch(() => {});
+function save({ id, name, file, ...saved }: Player) {
+  // Firefox's versions are the whole text, for a file that is not kept.
+  if (file) saved.seen = undefined;
+  return database("readwrite", (store) => store.put(saved, id)).catch(() => {});
+}
+const forget = ({ id }: Player) =>
+  database("readwrite", (store) => store.delete(id)).catch(() => {});
+
+const listed = () =>
+  playerLabels(players).map(({ player, label }) => ({
+    id: player.id,
+    label,
+    name: player.name,
+    nameless: player.nameless,
+    saved: formatTimestamp(new Date(player.modified).toISOString()),
+  }));
 
 /** What the page shows, as it was read, to share a copy of it. */
-export const openExport = () => source;
+export const openExport = () =>
+  shown && { text: shown.text, modified: shown.modified };
 
-/** Shows what was read from the file. */
-function show(
-  data: Snapshot,
-  text: string,
-  modified: number,
-  changes?: Partial<LinkedFile>,
-) {
-  source = { text, modified };
+/** Shows a player's file as it was last read. */
+function show(player: Player, link: LinkedFile["link"]) {
+  const data = readSnapshot(player.text, player.modified, known);
+  shown = player;
+  misses = 0;
   nextPricing = Date.now() + repriceMs;
-  update({ status: "open", data, problem: undefined, ...changes });
+  update({
+    status: "open",
+    data,
+    players: listed(),
+    player: player.id,
+    problem: undefined,
+    link,
+  });
   void price();
+}
+
+/** Shows a player who was not shown before, and comes back to them later. */
+function pick(player: Player, link: LinkedFile["link"]) {
+  player.shown = Date.now();
+  void save(player);
+  show(player, link);
 }
 
 /** Fills in the latest prices once they arrive, as the items need not wait. */
 async function price() {
-  const shown = source;
+  const { data } = current;
   const prices = await getLookups();
-  // The file may have changed or been closed in the meantime.
-  if (!shown || shown !== source || prices === current.data?.prices) return;
+  // Another file may be shown by now, or this one closed.
+  if (!shown || data !== current.data || prices === data?.prices) return;
   update({ data: readSnapshot(shown.text, shown.modified, prices) });
 }
 
@@ -199,16 +254,18 @@ export const canFollow = () => canLink() || rereadsFiles();
 
 const version = (file: File) => file.lastModified + "/" + file.size;
 
+const followed = ({ handle, file }: Player) => handle ?? file;
+
 /** Reads what is followed, unless it is still the version that was seen. */
-async function readChange(followed: FileHandle | File) {
-  if (followed instanceof File) {
+async function readChange(source: FileHandle | File, seen?: string) {
+  if (source instanceof File) {
     // Its date and size never change, so only the text tells. It is checked
     // often enough for the time of a change to be now.
-    const text = await followed.text();
+    const text = await source.text();
     if (text === seen) return undefined;
     return { text, modified: Date.now(), version: text };
   }
-  const file = await followed.getFile();
+  const file = await source.getFile();
   if (version(file) === seen) return undefined;
   return {
     text: await file.text(),
@@ -217,70 +274,159 @@ async function readChange(followed: FileHandle | File) {
   };
 }
 
-/** Shows a file, and follows it if it can change and the browser can. */
-async function open(file: File, linked?: FileHandle) {
-  const id = ++session;
-  const { status } = current;
-  update({
-    status: status === "open" ? "open" : "opening",
-    problem: undefined,
-  });
-  try {
-    const content = await file.text();
-    if (id !== session) return;
-    const final = isDwmsCsv(content);
-    const text = toStorageJson(content);
-    const data = readSnapshot(text, file.lastModified, known);
-    const next = final ? undefined : linked;
-    handle = next ?? (rereadsFiles() && !final ? file : undefined);
-    seen = next ? version(file) : content;
-    misses = 0;
-    show(data, text, file.lastModified, { link: handle ? "live" : "once" });
-    void save({ text, modified: file.lastModified, handle: next, final });
-  } catch (error) {
-    if (id === session)
-      update({
-        status: status === "open" ? "open" : "closed",
-        problem: error instanceof DwmsError ? error.message : unreadable,
-      });
+/** Saves what was read for its player, who may be new. */
+function keep(
+  read: Pick<
+    Player,
+    "text" | "modified" | "handle" | "file" | "final" | "seen"
+  >,
+  owner?: Player,
+) {
+  const character = characterOf(read.text);
+  const name = character ?? owner?.name;
+  const next = {
+    ...read,
+    name,
+    nameless: !character,
+    text: withCharacter(read.text, name),
+  };
+  const player = owner
+    ? Object.assign(owner, next)
+    : { ...next, id: crypto.randomUUID() };
+  if (!owner) players.push(player);
+  void save(player);
+  return player;
+}
+
+/** Notes which version was read for everyone who follows the same file. */
+function markSeen(source: FileHandle | File, seen: string) {
+  for (const player of players) {
+    if (followed(player) !== source) continue;
+    player.seen = seen;
+    void save(player);
   }
+}
+
+/** Everyone who follows this file, who then share this handle to it. */
+async function shareHandle(handle: FileHandle) {
+  const sharing: Player[] = [];
+  for (const player of players)
+    if (await player.handle?.isSameEntry(handle)) sharing.push(player);
+  for (const player of sharing) player.handle = handle;
+  return sharing;
+}
+
+type Chosen = { file: File; handle?: FileHandle };
+
+/** Reads a chosen file, and follows it if it can change and the browser can. */
+async function read({ file, handle }: Chosen, last?: Player) {
+  const content = await file.text();
+  const final = isDwmsCsv(content);
+  const text = toStorageJson(content);
+  // Throws if it is anything else, before anything is kept.
+  readSnapshot(text, file.lastModified, known);
+  const linked = final ? undefined : handle;
+  const sharing = linked ? await shareHandle(linked) : [];
+  const follow = !final && rereadsFiles();
+  if (linked) markSeen(linked, version(file));
+  // A CSV does not replace what the plugin exported for someone.
+  const before = [last, ...sharing].find(
+    (player) => player && (player.nameless || characterOf(text)),
+  );
+  return keep(
+    {
+      text,
+      modified: file.lastModified,
+      handle: linked,
+      file: !linked && follow ? file : undefined,
+      final,
+      seen: linked ? version(file) : follow ? content : undefined,
+    },
+    ownerOf(players, text, before),
+  );
+}
+
+/**
+ * Opens files and shows the newest. Each goes to the character it is for, and
+ * one that does not say is someone new, unless it is to replace the one shown.
+ */
+async function open(chosen: Chosen[], replace = false) {
+  const id = ++session;
+  update({ status: current.data ? "open" : "opening", problem: undefined });
+  await loading;
+  const last = replace ? shown : undefined;
+  const problems: string[] = [];
+  let latest: Player | undefined;
+  // The newest last, as it is the one to keep if two are for one character.
+  for (const next of chosen.toSorted(
+    (a, b) => a.file.lastModified - b.file.lastModified,
+  ))
+    try {
+      latest = await read(next, last);
+    } catch (error) {
+      const problem = error instanceof DwmsError ? error.message : unreadable;
+      problems.push(
+        chosen.length > 1 ? next.file.name + ": " + problem : problem,
+      );
+    }
+  if (latest && (id === session || !shown)) {
+    pick(latest, followed(latest) ? "live" : "once");
+  } else if (shown)
+    // Its last file stays, or someone else was picked while reading.
+    update({ status: "open", players: listed() });
+  else {
+    const before = latestPlayer();
+    if (before) await showPlayer(before.id);
+    else update({ status: "closed" });
+  }
+  if (problems.length) update({ problem: problems.join(" ") });
 }
 
 /** Reads the linked file again if it has changed. */
 async function check() {
-  if (!handle || checking || current.link === "paused") return;
+  const player = shown;
+  const source = player && followed(player);
+  if (!source || checking) return;
+  if (current.link !== "live" && current.link !== "lost") return;
   // In the background too in Firefox, which cannot say when a file changed.
-  if (document.hidden && !(handle instanceof File)) return;
+  if (document.hidden && !(source instanceof File)) return;
   const id = session;
   checking = true;
   try {
-    const followed = handle;
-    const change = await readChange(followed);
+    const change = await readChange(source, player.seen);
     if (id !== session) return;
     if (change) {
-      const { modified } = change;
-      let { text } = change;
-      seen = change.version;
-      let data: Snapshot | undefined;
+      const { modified, version } = change;
+      markSeen(source, version);
       try {
-        text = toStorageJson(text);
-        data = readSnapshot(text, modified, known);
+        const text = toStorageJson(change.text);
+        readSnapshot(text, modified, known);
+        const owner = ownerOf(players, text, player);
+        // Firefox has no date for it, and this one was read before.
+        const same = owner?.text === withCharacter(text, owner?.name);
+        if (!(source instanceof File && same)) {
+          const latest = keep(
+            {
+              text,
+              modified,
+              seen: version,
+              handle: source instanceof File ? undefined : source,
+              file: source instanceof File ? source : undefined,
+            },
+            owner,
+          );
+          // Someone who was here already waits in the list of players.
+          if (!owner) pick(latest, "live");
+          else if (latest === player) show(latest, "live");
+          else update({ players: listed() });
+        }
       } catch {
-        // Said below, and the last one stays.
-      }
-      if (data) {
-        show(data, text, modified);
-        void save({
-          text,
-          modified,
-          // A saved File would be a copy, which nothing updates.
-          handle: followed instanceof File ? undefined : followed,
-        });
-      } else
+        // The last one stays.
         update({
           problem:
             "The latest export can't be read, so this is the one before.",
         });
+      }
     }
     misses = 0;
     if (current.link !== "live") update({ link: "live" });
@@ -294,51 +440,109 @@ async function check() {
   }
 }
 
-let started = false;
-/** Reopens the file from the last visit and starts following it. */
+/** Whether a player's file can be followed right now. */
+async function linkOf(player: Player): Promise<LinkedFile["link"]> {
+  if (player.file) return "live";
+  const answer = await player.handle
+    ?.queryPermission({ mode: "read" })
+    .catch(() => undefined);
+  if (answer === "granted") return "live";
+  // Asking to resume does nothing once it is denied.
+  if (answer === "prompt") return "paused";
+  return rereadsFiles() && !player.final ? "paused" : "once";
+}
+
+/** Swaps to another character's file. */
+export async function showPlayer(id: string) {
+  const player = players.find((player) => player.id === id);
+  if (!player || player === shown) return;
+  const asked = ++session;
+  const link = await linkOf(player);
+  if (asked !== session) return;
+  pick(player, link);
+  await check();
+}
+
+/** Says whose the shown file is, replacing the one they had before. */
+export function namePlayer(name: string) {
+  const player = shown;
+  if (!player) return;
+  const before = findPlayer(players, name);
+  if (before && before !== player) {
+    players = players.filter((other) => other !== before);
+    void forget(before);
+  }
+  player.name = before?.name ?? name;
+  player.text = withCharacter(player.text, player.name);
+  void save(player);
+  show(player, current.link);
+}
+
+/** Reads everyone's files from the last visit. */
+async function load() {
+  // Both in the order of their keys.
+  const [keys, files] = await Promise.all([
+    database("readonly", (store) => store.getAllKeys()),
+    database<Saved[]>("readonly", (store) => store.getAll()),
+  ]);
+  for (const [i, saved] of files.entries())
+    try {
+      // Throws if it is from a version that is no longer read.
+      const { character: name } = parseExport(saved.text);
+      const player: Player = {
+        ...saved,
+        id: String(keys[i]),
+        name,
+        nameless: saved.nameless ?? !name,
+      };
+      if (player.handle) await shareHandle(player.handle);
+      players.push(player);
+    } catch {
+      // Not usable, so this one has to be opened again.
+    }
+}
+
+const latestPlayer = () =>
+  players.toSorted((a, b) => (b.shown ?? 0) - (a.shown ?? 0)).at(0);
+
+let loading: Promise<void> | undefined;
+/** Reopens the files from the last visit and starts following the one shown. */
 export async function startLinkedFile() {
-  if (started) return;
-  started = true;
+  if (loading) return;
   setInterval(() => {
     void check();
     reprice();
   }, pollMs);
   document.addEventListener("visibilitychange", check);
   const id = session;
+  // Without a copy, it asks for the file.
+  loading = load().catch(() => {});
+  await loading;
+  if (id !== session) return;
+  const player = latestPlayer();
+  if (!player) return update({ status: "closed" });
+  update({ status: "reopening" });
   try {
-    const saved = await database<Saved | undefined>("readonly", (store) =>
-      store.get(key),
-    );
-    if (saved) {
-      if (id === session) update({ status: "reopening" });
-      const data = readSnapshot(saved.text, saved.modified, known);
-      const answer = await saved.handle?.queryPermission({ mode: "read" });
-      if (id !== session) return;
-      // Asking to resume does nothing once it is denied.
-      handle = answer === "denied" ? undefined : saved.handle;
-      show(data, saved.text, saved.modified, {
-        link:
-          answer === "granted"
-            ? "live"
-            : handle || (rereadsFiles() && !saved.final)
-              ? "paused"
-              : "once",
-      });
-      return check();
-    }
+    const link = await linkOf(player);
+    if (id !== session) return;
+    show(player, link);
   } catch {
-    // Nothing usable was kept, so ask for the file.
+    if (id === session) update({ status: "closed" });
+    return;
   }
-  if (id === session) update({ status: "closed" });
+  await check();
 }
 
-/** Asks for the file and links it. Only for browsers that can. */
-export async function chooseFile() {
-  let next: FileHandle;
-  let file: File;
+/**
+ * Asks for files and links them. Only for browsers that can. `replace` asks for
+ * one, to take the place of the one shown.
+ */
+export async function chooseFiles(replace?: boolean) {
+  let chosen: Chosen[];
   try {
-    [next] = await window.showOpenFilePicker!({
+    const handles = await window.showOpenFilePicker!({
       id: "osrskit",
+      multiple: !replace,
       types: [
         {
           description: "Storage export",
@@ -346,7 +550,9 @@ export async function chooseFile() {
         },
       ],
     });
-    file = await next.getFile();
+    chosen = await Promise.all(
+      handles.map(async (handle) => ({ file: await handle.getFile(), handle })),
+    );
   } catch (error) {
     const name = error instanceof DOMException ? error.name : "";
     if (name === "NotAllowedError") {
@@ -357,23 +563,37 @@ export async function chooseFile() {
       update({ problem: "The browser couldn't open that file." });
     return;
   }
-  await open(file, next);
+  await open(chosen, replace);
 }
 
-/** Opens a file from an input, in browsers that cannot link it. */
-export const openFile = (file: File) => open(file);
+/** Opens files from an input, in browsers that cannot link them. */
+export const openFiles = (files: File[], replace?: boolean) =>
+  open(
+    files.map((file) => ({ file })),
+    replace,
+  );
 
-/** Opens a dropped file, and follows it if the browser can. */
-export async function dropFile(item: DataTransferItem) {
-  // Both have to be asked for before anything is awaited.
-  const file = item.getAsFile();
-  const dropped = item.getAsFileSystemHandle?.();
-  const next = (await dropped?.catch(() => null)) as FileHandle | null;
-  // Dropping a file allows reading it, unless the browser refuses all links.
-  const answer = await next?.queryPermission({ mode: "read" });
-  if (answer) setRefused(answer === "denied");
-  if (file)
-    await open(file, answer === "denied" ? undefined : (next ?? undefined));
+/** Opens dropped files, and follows them if the browser can. */
+export async function dropFiles(items: DataTransferItem[]) {
+  const dropped = await Promise.all(
+    // All of them have to be asked for before anything is awaited.
+    items.map(async (item) => {
+      const file = item.getAsFile();
+      const asked = item.getAsFileSystemHandle?.();
+      const handle = (await asked?.catch(() => null)) as FileHandle | null;
+      // Dropping a file allows reading it, unless the browser refuses all links.
+      const answer = await handle?.queryPermission({ mode: "read" });
+      if (answer) setRefused(answer === "denied");
+      return {
+        file,
+        handle: answer === "denied" ? undefined : (handle ?? undefined),
+      };
+    }),
+  );
+  const chosen = dropped.flatMap(({ file, handle }) =>
+    file ? [{ file, handle }] : [],
+  );
+  if (chosen.length) await open(chosen);
 }
 
 /** Says why a dropped folder without loot was not opened. */
@@ -384,27 +604,32 @@ export const rejectFolder = () =>
 
 /** Asks the browser to let a remembered file be read again. */
 export async function resumeFile() {
-  const asked = handle;
-  if (!asked || asked instanceof File) return;
-  const answer = await asked
-    .requestPermission({ mode: "read" })
+  const player = shown;
+  const answer = await player?.handle
+    ?.requestPermission({ mode: "read" })
     .catch(() => undefined);
-  if (answer !== "granted" || asked !== handle) return;
+  if (answer !== "granted" || player !== shown) return;
   update({ link: "live" });
   await check();
 }
 
-/** Stops following the file and deletes this browser's copy. */
+/** Closes the shown file and deletes this browser's copy of it. */
 export async function closeFile() {
+  const player = shown;
+  if (!player) return;
   const id = ++session;
-  handle = undefined;
-  source = undefined;
+  shown = undefined;
+  players = players.filter((other) => other !== player);
   // First, so that the page only looks closed once nothing is kept.
-  await forget();
+  await forget(player);
   if (id !== session) return;
+  const next = latestPlayer();
+  if (next) return showPlayer(next.id);
   update({
     status: "closed",
     data: undefined,
+    players: [],
+    player: undefined,
     link: "once",
     problem: undefined,
   });

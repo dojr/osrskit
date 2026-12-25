@@ -41,6 +41,12 @@ The browser reads the file itself. The site's server only receives it when it is
 
 The browser keeps a copy of the last export in IndexedDB, so it is still there after a reload. **Close file** deletes it. The footer shows whether the page is live and how old the export is. `src/linked-file.ts` does all of this.
 
+### Several characters
+
+The button beside the GP total lists everyone whose export is open, to swap between them. **Add players** in it takes several files at once, and so does dropping them. The browser keeps one export for each character. Opening a newer one replaces it, and **Close file** only closes the character shown.
+
+The plugin saves every character to the same `storage.json`, one at a time. When a followed file moves on to another character, the page keeps the last export of the one before. Someone new is shown straight away, while someone already in the list is only updated there. Files without a name, such as CSVs, are added as **Unnamed** and the page asks whose they are once there are several. **Open latest** and **Change file** replace the one shown instead. `src/players.ts` decides whose a file is, and `npm test` tests it.
+
 ### Dude, Where's My Stuff?
 
 The items CSV from [Dude, Where's My Stuff?](https://github.com/Thource/dude-wheres-my-stuff) opens the same way as `storage.json`. Right-click the character's name at the top of its sidebar panel and press **Export items to CSV**. It saves a new file each time, so the page never follows one.
@@ -101,7 +107,7 @@ Loot Logger records what Loot Tracker sends it, so the two are never added toget
 
 ## FAQ
 
-[FAQ](http://localhost:5174/faq) explains the site to players, including how browsers differ, and marks the row for the visitor's own browser. Update `src/routes/faq.tsx` when any of that changes.
+[FAQ](http://localhost:5174/faq) explains the site to players, including how browsers differ, and marks the row for the visitor's own browser. It and Credits are in the menu that the chest in the top left opens, `src/brand-menu.tsx`, which has its own copy of `public/vault.svg` to open the lid. Update `src/routes/faq.tsx` when any of that changes.
 
 ## Design
 

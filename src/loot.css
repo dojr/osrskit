@@ -11,9 +11,6 @@
   padding: calc(2 * var(--osrs-px)) calc(6 * var(--osrs-px));
   text-align: center;
 }
-.loot-notice .osrs-input {
-  width: calc(110 * var(--osrs-px));
-}
 
 /* ---------- Before any loot is added ---------- */
 .loot-welcome {

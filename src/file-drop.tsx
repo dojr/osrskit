@@ -1,6 +1,6 @@
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { dropFile, rejectFolder, startLinkedFile } from "./linked-file";
+import { dropFiles, rejectFolder, startLinkedFile } from "./linked-file";
 import { findLoot } from "./loot-files";
 import { addLoot } from "./loot-state";
 
@@ -10,7 +10,7 @@ const mayBeLoot = (entry: FileSystemEntry) =>
   entry.isDirectory || /\.(log|properties)$/.test(entry.name);
 
 /**
- * Opens an export and adds loot, whichever were dropped. Returns the page that
+ * Opens exports and adds loot, whichever were dropped. Returns the page that
  * shows them. Files that are neither are explained on the page they are for.
  */
 async function openDrop(transfer: DataTransfer, page: string) {
@@ -21,12 +21,14 @@ async function openDrop(transfer: DataTransfer, page: string) {
     const entry = item.webkitGetAsEntry();
     return entry ? { item, entry } : [];
   });
-  const exported =
-    dropped.find(
-      ({ entry }) => entry.isFile && /\.(json|csv)$/i.test(entry.name),
-    ) ?? (onLoot ? undefined : dropped.find(({ entry }) => !mayBeLoot(entry)));
-  if (exported) void dropFile(exported.item);
-  const others = dropped.filter((drop) => drop !== exported);
+  const exports = dropped.filter(
+    ({ entry }) => entry.isFile && /\.(json|csv)$/i.test(entry.name),
+  );
+  if (!exports.length && !onLoot)
+    exports.push(...dropped.filter(({ entry }) => !mayBeLoot(entry)));
+  const exported = exports.length > 0;
+  if (exported) void dropFiles(exports.map(({ item }) => item));
+  const others = dropped.filter((drop) => !exports.includes(drop));
   const looking = findLoot(others.map(({ entry }) => entry));
   if (onLoot && (others.length || !exported)) {
     void addLoot(looking);
@@ -82,7 +84,7 @@ export function FileDrop() {
         <div className="alert pile">
           {location.pathname === "/loot"
             ? "Drop to add your loot"
-            : "Drop your storage export or loot"}
+            : "Drop your storage exports or loot"}
         </div>
       </div>
     )

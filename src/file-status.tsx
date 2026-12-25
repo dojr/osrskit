@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useRef, type Ref } from "react";
 import { Link } from "@tanstack/react-router";
 import { Info, TriangleAlert } from "lucide-react";
 import {
@@ -14,38 +14,89 @@ import {
 import {
   canLink,
   chooseAgain,
-  chooseFile,
+  chooseFiles,
   closeFile,
   dismissProblem,
-  openFile,
+  namePlayer,
+  openFiles,
   resumeFile,
   useLinkedFile,
 } from "./linked-file";
+import { copyFavourites } from "./favourites";
+import { NameForm } from "./name-form";
 import { ShareButton } from "./share-dialog";
 import { useShare } from "./shares";
 import { age, useNow } from "./time";
 
-/** Opens the file picker. The input is for browsers that cannot link files. */
-export function ChooseFile(props: ButtonProps) {
+/** Picks files where they cannot be linked. */
+export function FileInput({
+  ref,
+  replace,
+}: {
+  ref: Ref<HTMLInputElement>;
+  replace?: boolean;
+}) {
+  return (
+    <input
+      ref={ref}
+      type="file"
+      accept=".json,.csv,application/json,text/csv"
+      multiple={!replace}
+      hidden
+      onChange={({ target }) => {
+        if (target.files?.length) void openFiles([...target.files], replace);
+        // So that choosing the same file again counts as a change.
+        target.value = "";
+      }}
+    />
+  );
+}
+
+/** Opens the file picker, or the input's in browsers that cannot link files. */
+export const pickFiles = (input: HTMLInputElement | null, replace?: boolean) =>
+  canLink() ? void chooseFiles(replace) : input?.click();
+
+/** `replace` asks for one file, to take the place of the one shown. */
+export function ChooseFile({
+  replace,
+  ...props
+}: ButtonProps & { replace?: boolean }) {
   const input = useRef<HTMLInputElement>(null);
   return (
     <>
-      <Button
-        {...props}
-        onClick={() => (canLink() ? chooseFile() : input.current?.click())}
-      />
-      <input
-        ref={input}
-        type="file"
-        accept=".json,.csv,application/json,text/csv"
-        hidden
-        onChange={({ target }) => {
-          if (target.files?.[0]) openFile(target.files[0]);
-          // So that choosing the same file again counts as a change.
-          target.value = "";
-        }}
-      />
+      <Button {...props} onClick={() => pickFiles(input.current, replace)} />
+      <FileInput ref={input} replace={replace} />
     </>
+  );
+}
+
+/** Asks whose the shown file is, once there are others to tell it from. */
+function WhoseFile() {
+  const { players, player } = useLinkedFile();
+  const shown = players.find(({ id }) => id === player);
+  if (!shown || shown.name || players.length < 2) return null;
+  function save(name: string) {
+    copyFavourites(name);
+    namePlayer(name);
+  }
+  return (
+    <NameForm
+      key={shown.id}
+      className="alert pile file-notice"
+      label="This file doesn't say whose it is. Who is this?"
+      save={save}
+    >
+      {/* This may be a newer file of theirs. */}
+      {players.map(
+        ({ id, name, nameless }) =>
+          name &&
+          nameless && (
+            <Button key={id} size="sm" onClick={() => save(name)}>
+              {name}
+            </Button>
+          ),
+      )}
+    </NameForm>
   );
 }
 
@@ -67,7 +118,9 @@ export function FileNotice() {
     : link === "paused" && !canLink()
       ? [
           "This browser stops following the file when the page reloads. Choose it again to resume live updates.",
-          <ChooseFile size="sm">Choose file</ChooseFile>,
+          <ChooseFile size="sm" replace>
+            Choose file
+          </ChooseFile>,
         ]
       : link === "paused"
         ? [
@@ -79,10 +132,12 @@ export function FileNotice() {
         : link === "lost"
           ? [
               "The linked file has been moved or can't be read. This is its last export.",
-              <ChooseFile size="sm">Choose file</ChooseFile>,
+              <ChooseFile size="sm" replace>
+                Choose file
+              </ChooseFile>,
             ]
           : [];
-  if (!text) return null;
+  if (!text) return <WhoseFile />;
   return (
     <div className="alert pile file-notice" role="status">
       <TriangleAlert aria-hidden />
@@ -155,7 +210,7 @@ export function FileStatus() {
         <span>Prices unavailable, retrying</span>
       )}
       <ShareButton />
-      <ChooseFile variant="tile" size="sm">
+      <ChooseFile variant="tile" size="sm" replace>
         {link === "once" ? "Open latest" : "Change file"}
       </ChooseFile>
       <Button
