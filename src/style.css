@@ -201,7 +201,8 @@ button {
 .file-drop {
   position: fixed;
   inset: 0;
-  z-index: 50;
+  /* Above an open dialog. */
+  z-index: 60;
   display: grid;
   place-items: center;
   background: #0b0906d9;
@@ -218,17 +219,13 @@ button {
 .open-problem {
   color: #ff5a3c;
 }
-.open-path {
+.open-plugins {
   display: flex;
-  flex-direction: column;
-  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: calc(6 * var(--osrs-px));
-  margin-top: calc(8 * var(--osrs-px));
 }
-.open-other {
-  margin-top: calc(8 * var(--osrs-px));
-}
-.open-path code {
+.open-path {
   font-family: inherit;
   color: var(--osrs-white);
   overflow-wrap: anywhere;

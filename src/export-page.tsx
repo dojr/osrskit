@@ -1,9 +1,22 @@
 import { Link, useSearch } from "@tanstack/react-router";
 import type { ReactNode } from "react";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { CopyPath, localPath, pasteHint } from "./copy-path";
 import type { Snapshot } from "./data";
 import { ChooseFile } from "./file-status";
-import { canFollow, onPhone, useLinkedFile } from "./linked-file";
+import {
+  canFollow,
+  dismissProblem,
+  onPhone,
+  useLinkedFile,
+} from "./linked-file";
 import { useShare } from "./shares";
 import { Shell } from "./shell";
 
@@ -87,44 +100,87 @@ function LinkedPage({ title, closable, children }: PageProps) {
   );
 }
 
-function OpenFile() {
-  const { status, problem } = useLinkedFile();
-  const path = localPath("~/.runelite/plugin-data/osrskit/storage.json");
+const Problem = () => {
+  const { problem } = useLinkedFile();
+  return (
+    problem && (
+      <p className="open-problem" role="alert">
+        {problem}
+      </p>
+    )
+  );
+};
+
+/** One of the plugins to open a file from, and where it saves that file. */
+function PluginFile({
+  name,
+  path,
+  steps,
+  children,
+}: {
+  name: string;
+  path: string;
+  /** How to get the file, up to copying its path. */
+  steps: ReactNode;
+  /** What to know once it is open. */
+  children: ReactNode;
+}) {
+  const { status } = useLinkedFile();
   const opening = status === "opening";
+  const local = localPath(path);
+  return (
+    // What was wrong with the last file is not about the next one.
+    <Dialog onOpenChange={(open) => open && dismissProblem()}>
+      <DialogTrigger render={<Button />}>{name}</DialogTrigger>
+      <DialogContent title={name} className="share-dialog">
+        <ScrollArea className="share-body">
+          <DialogDescription>{steps}</DialogDescription>
+          {!onPhone() && (
+            <>
+              <p>Copy the path, press Choose file, then {pasteHint("file")}</p>
+              <code className="open-path">{local}</code>
+            </>
+          )}
+          <div className="share-actions">
+            {!onPhone() && <CopyPath path={local} />}
+            <ChooseFile size="sm" variant="tile" disabled={opening}>
+              {opening ? "Opening..." : "Choose file"}
+            </ChooseFile>
+          </div>
+          <Problem />
+          <p className="open-private">{children}</p>
+        </ScrollArea>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function OpenFile() {
   return (
     <div className="empty open-file">
-      <h1 className="osrs-text-bold">Open your OSRSKit export</h1>
-      <p>
-        Choose the storage.json saved by the OSRSKit plugin, or drop it anywhere
-        on this page.{" "}
-        {canFollow()
-          ? "The page then updates whenever the plugin saves."
-          : "This browser can't follow the file, so open it again to see changes. Chrome, Edge and Firefox on a computer update by themselves."}
-      </p>
-      <ChooseFile disabled={opening}>
-        {opening ? "Opening..." : "Choose file"}
-      </ChooseFile>
-      {problem && (
-        <p className="open-problem" role="alert">
-          {problem}
-        </p>
-      )}
-      {!onPhone() && (
-        <div className="open-path">
-          <p>
-            It's in a hidden folder. Press Open export folder in the plugin's
-            sidebar panel, then drag the file here.
-          </p>
-          <p>Or copy its path. Press Choose file, then {pasteHint("file")}</p>
-          <code>{path}</code>
-          <CopyPath path={path} />
-        </div>
-      )}
-      <p className="open-other">
-        You can also open the CSV from Dude, Where's My Stuff? To make one,
-        right-click your name at the top of its sidebar panel and press Export
-        items to CSV. It has your items but not your ships.
-      </p>
+      <h1 className="osrs-text-bold">Open your storage</h1>
+      <p>Which RuneLite plugin do you use?</p>
+      <div className="open-plugins">
+        <PluginFile
+          name="OSRSKit"
+          path="~/.runelite/plugin-data/osrskit/storage.json"
+          steps="Press Export now in the plugin's sidebar panel. Then press Open export folder and drag storage.json here, or open it by its path."
+        >
+          {canFollow()
+            ? "The page then updates whenever the plugin saves."
+            : "This browser can't follow the file, so open it again to see changes. Chrome, Edge and Firefox on a computer update by themselves."}
+        </PluginFile>
+        <PluginFile
+          name="Dude, Where's My Stuff?"
+          path="~/.runelite/plugin-data/dude-wheres-my-stuff"
+          steps="Right-click your name at the top of the plugin's sidebar panel and press Export items to CSV. It saves a new file each time, in a hidden folder with your character's name."
+        >
+          Open the newest file to see changes. It has your items but not your
+          ships.
+        </PluginFile>
+      </div>
+      <Problem />
+      <p>Or drop the file anywhere on this page.</p>
       <p className="open-private">
         Your export stays in this browser unless you share it.
       </p>

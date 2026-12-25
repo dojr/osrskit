@@ -113,9 +113,10 @@ const sections: { title: string; questions: [string, ReactNode][] }[] = [
         "I can't find the file. Where is it?",
         <p>
           It's in a hidden folder, so it's hard to find by browsing. Use{" "}
-          <b>Open export folder</b> in the plugin's sidebar panel. If the plugin
-          says nothing has been exported yet, log in to your character and press{" "}
-          <b>Export now</b>.
+          <b>Open export folder</b> in the plugin's sidebar panel, or pick your
+          plugin on the <Link to="/storage-log">Storage Log</Link> to copy the
+          path. If the plugin says nothing has been exported yet, log in to your
+          character and press <b>Export now</b>.
         </p>,
       ],
       [
