@@ -95,7 +95,9 @@ export function FileStatus() {
         Exported {age(data.saved, now)}
         <span className="file-date"> ({data.saved})</span>
       </span>
-      {!data.priced && <span>Prices unavailable, retrying</span>}
+      {data.prices?.complete === false && (
+        <span>Prices unavailable, retrying</span>
+      )}
       <ChooseFile variant="tile" size="sm">
         {link === "once" ? "Open latest" : "Change file"}
       </ChooseFile>

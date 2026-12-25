@@ -1,7 +1,7 @@
 import { compareStashes, stashLabel, stashParts } from "../stash";
 import requirements from "../stash-requirements.json";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useMemo, useState, useRef, useEffect } from "react";
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeftRight, ChevronDown } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import {
@@ -92,7 +92,11 @@ const stashRequirements = new Map(
   ]),
 );
 
+/** Enough to fill a screen. */
+const drawnAtOnce = 500;
+
 function LogEntries({
+  term,
   character,
   sections,
   house,
@@ -103,6 +107,8 @@ function LogEntries({
   by,
   now,
 }: {
+  /** What was searched for. */
+  term: string;
   character?: string;
   sections: LogSection[];
   house: boolean;
@@ -122,13 +128,22 @@ function LogEntries({
     picked,
     sections.flatMap(({ items, slots }) => slots ?? items),
   );
+  // Drawing a whole bank takes long enough to hold up typing, so a new search
+  // shows the first ones and then the rest. Other views are drawn in one go, as
+  // going back to one has to find the place it was scrolled to.
+  let left = useDeferredValue(term) === term ? Infinity : drawnAtOnce;
   if (!sections.length)
     return <div className="empty">{empty ?? "No matching entries"}</div>;
   return (
     <>
-      <ScrollArea className="pane-scroll">
+      {/* A new search starts at the top. */}
+      <ScrollArea className="pane-scroll" key={term}>
         <ItemMenu character={character}>
           {sections.map(({ name, items, slots }) => {
+            if (left <= 0) return null;
+            const all = slots ?? items;
+            const drawn = all.length > left ? all.slice(0, left) : all;
+            left -= all.length;
             if (vials !== undefined) {
               // Counted in every heading, so only listed when searched for.
               if (name === "Vials" && sections.length > 1) return null;
@@ -145,7 +160,7 @@ function LogEntries({
               );
             }
             const grid = (
-              <ItemGrid key={name} items={slots ?? items} inspect={inspect} />
+              <ItemGrid key={name} items={drawn} inspect={inspect} />
             );
             if (!name) return grid;
             if (house) {
@@ -263,7 +278,7 @@ type ViewOption = {
   place?: Place;
 };
 
-function StorageLog({ character, rows, storages, values }: Snapshot) {
+function StorageLog({ character, rows, storages, values, prices }: Snapshot) {
   const now = useNow();
   const {
     category,
@@ -549,7 +564,7 @@ function StorageLog({ character, rows, storages, values }: Snapshot) {
       title={"Storage Log" + (character ? " - " + character : "")}
       bar={
         <>
-          <DeathWarnings values={values} />
+          <DeathWarnings values={values} prices={prices} />
           <Balance
             rows={rows}
             open={(search) => {
@@ -688,12 +703,13 @@ function StorageLog({ character, rows, storages, values }: Snapshot) {
             }
           >
             {by === "alch" ? "High alch" : "GE value"}:{" "}
-            <b>{fmt(totalValue(owned, by))} GP</b>
+            <b>{prices ? fmt(totalValue(owned, by)) + " GP" : "Loading..."}</b>
             <ArrowLeftRight aria-hidden />
           </button>
         </PaneHeading>
         <LogEntries
-          key={JSON.stringify([active, selected.value, term, sort])}
+          key={JSON.stringify([active, selected.value, sort])}
+          term={term}
           character={character}
           sections={visible}
           house={house}

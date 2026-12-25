@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { readSnapshot, type Snapshot } from "./data";
+import { getLookups, known } from "./prices";
 
 // Chromium's file linking, which TypeScript's DOM types leave out. Firefox
 // follows the chosen file itself instead, and other browsers open it once.
@@ -26,7 +27,7 @@ type Saved = { text: string; modified: number; handle?: FileHandle };
 type LinkedFile = {
   /**
    * The first render, on the server too, does not know of a file yet. It is
-   * `reopening` while one from the last visit is read and priced.
+   * `reopening` while one from the last visit is read.
    */
   status: "starting" | "reopening" | "closed" | "opening" | "open";
   data?: Snapshot;
@@ -126,19 +127,24 @@ function show(
   source = { text, modified };
   nextPricing = Date.now() + repriceMs;
   update({ status: "open", data, problem: undefined, ...changes });
+  void price();
 }
 
-/** Fills in the prices once they are available, if they were not at first. */
-async function reprice() {
-  if (!source || !current.data || current.data.priced || document.hidden)
-    return;
+/** Fills in the latest prices once they arrive, as the items need not wait. */
+async function price() {
+  const shown = source;
+  const prices = await getLookups();
+  // The file may have changed or been closed in the meantime.
+  if (!shown || shown !== source || prices === current.data?.prices) return;
+  update({ data: readSnapshot(shown.text, shown.modified, prices) });
+}
+
+/** Tries again each minute while the prices are unavailable. */
+function reprice() {
+  if (current.data?.prices?.complete !== false || document.hidden) return;
   if (Date.now() < nextPricing) return;
   nextPricing = Date.now() + repriceMs;
-  const { text, modified } = source;
-  const id = session;
-  const data = await readSnapshot(text, modified);
-  // The file may have changed in the meantime.
-  if (id === session && source?.text === text && data.priced) update({ data });
+  void price();
 }
 
 /** RuneLite is on a computer, so neither it nor its folders are on these. */
@@ -210,8 +216,8 @@ async function open(file: File, next?: FileHandle) {
   });
   try {
     const text = await file.text();
-    const data = await readSnapshot(text, file.lastModified);
     if (id !== session) return;
+    const data = readSnapshot(text, file.lastModified, known);
     handle = next ?? (rereadsFiles() ? file : undefined);
     seen = next ? version(file) : text;
     misses = 0;
@@ -239,9 +245,13 @@ async function check() {
     if (id !== session) return;
     if (change) {
       const { text, modified } = change;
-      const data = await readSnapshot(text, modified).catch(() => undefined);
-      if (id !== session) return;
       seen = change.version;
+      let data: Snapshot | undefined;
+      try {
+        data = readSnapshot(text, modified, known);
+      } catch {
+        // Said below, and the last one stays.
+      }
       if (data) {
         show(data, text, modified);
         void save({
@@ -256,7 +266,6 @@ async function check() {
             "The latest export can't be read, so this is the one before.",
         });
     }
-    if (id !== session) return;
     misses = 0;
     if (current.link !== "live") update({ link: "live" });
   } catch (error) {
@@ -276,7 +285,7 @@ export async function startLinkedFile() {
   started = true;
   setInterval(() => {
     void check();
-    void reprice();
+    reprice();
   }, pollMs);
   document.addEventListener("visibilitychange", check);
   const id = session;
@@ -286,7 +295,7 @@ export async function startLinkedFile() {
     );
     if (saved) {
       if (id === session) update({ status: "reopening" });
-      const data = await readSnapshot(saved.text, saved.modified);
+      const data = readSnapshot(saved.text, saved.modified, known);
       const answer = await saved.handle?.queryPermission({ mode: "read" });
       if (id !== session) return;
       // Asking to resume does nothing once it is denied.
