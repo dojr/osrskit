@@ -16,19 +16,20 @@ const browsers = [
     name: "Chrome, Edge or Opera on a computer",
     updates: "Yes",
     reload:
-      "Carries on by itself. If the page says Paused, press Resume and pick Allow on every visit.",
+      "Carries on by itself. If the page says Paused, press Refresh and pick Allow on every visit.",
   },
   {
     id: "follow",
     name: "Firefox on a computer",
     updates: "Yes",
-    reload: "Choose the file again to carry on.",
+    reload:
+      "Carries on by itself after a reload. If you closed the site, choose the folder again.",
   },
   {
     id: "once",
     name: "Safari, browsers built into other apps, and all phones and tablets",
     updates: "No",
-    reload: "Shows your last export. Open the file again to see changes.",
+    reload: "Shows your last export. Choose it again to see changes.",
   },
 ];
 
@@ -113,10 +114,36 @@ const sections: { title: string; questions: [string, ReactNode][] }[] = [
         "I can't find the file. Where is it?",
         <p>
           It's in a hidden folder, so it's hard to find by browsing. Use{" "}
-          <b>Open export folder</b> in the plugin's sidebar panel. If the plugin
-          says nothing has been exported yet, log in to your character and press{" "}
-          <b>Export now</b>.
+          <b>Open export folder</b> in the plugin's sidebar panel, or pick your
+          plugin on the <Link to="/storage-log">Storage Log</Link> to copy the
+          path. Each character's file is in a folder with their name. If the
+          plugin says nothing has been exported yet, log in to your character
+          and press <b>Export now</b>.
         </p>,
+      ],
+      [
+        "Can I use Dude, Where's My Stuff? instead of the plugin?",
+        <>
+          <p>Yes. Its CSV export opens here too:</p>
+          <ol>
+            <li>
+              Open its sidebar panel in RuneLite, right-click your character's
+              name at the top and press <b>Export items to CSV</b>.
+            </li>
+            <li>
+              Pick it on the <Link to="/storage-log">Storage Log</Link>, press{" "}
+              <b>Choose folder</b> and choose{" "}
+              <b>.runelite/plugin-data/dude-wheres-my-stuff</b>. That opens the
+              newest export of each of your characters.
+            </li>
+          </ol>
+          <p>
+            The CSV only lists items, so you won't see your ships, bank tabs,
+            when each storage was last updated or which ones are empty. It
+            leaves out a few things too, such as your Forestry shop. Each export
+            is a new file, so choose the folder again to see changes.
+          </p>
+        </>,
       ],
     ],
   },
@@ -129,7 +156,7 @@ const sections: { title: string; questions: [string, ReactNode][] }[] = [
           <p>
             Every browser can open your file and shows the same things. The
             difference is whether the page shows each new export by itself or
-            you have to open the file again. Chrome or Edge on a computer works
+            you have to choose it again. Chrome or Edge on a computer works
             best.
           </p>
           <Browsers />
@@ -165,8 +192,10 @@ const sections: { title: string; questions: [string, ReactNode][] }[] = [
               the top of the page tells you how to start them again.
             </li>
             <li>
-              <b>Not live</b>: this browser can't update by itself. Press{" "}
-              <b>Open latest</b> and choose the file again.
+              <b>Not live</b>: this browser can't update by itself, or you
+              opened a CSV. Press your character's name, or <b>Players</b>, at
+              the top right, then <b>Refresh</b> to see your newest export. If
+              it isn't there, choose the folder again.
             </li>
           </ul>
         </>,
@@ -241,6 +270,15 @@ const sections: { title: string; questions: [string, ReactNode][] }[] = [
         </p>,
       ],
       [
+        "Why does my browser ask about the folder?",
+        <p>
+          Browsers ask before a website can read a whole folder, and the page
+          can't turn that off. Some call it uploading, but nothing leaves your
+          computer. The page only looks for exports in it. To skip the question,
+          drag the folder onto the page instead.
+        </p>,
+      ],
+      [
         "How do I share my storage with someone?",
         <>
           <p>
@@ -290,8 +328,9 @@ const sections: { title: string; questions: [string, ReactNode][] }[] = [
         "How do I remove my data from this browser?",
         <p>
           Your browser keeps a copy so it's there when you come back. To delete
-          it, press <b>Close file</b> at the bottom of the Storage Log. For
-          loot, open <b>Loot files</b> on the Loot page and press{" "}
+          it, press your character's name, or <b>Players</b>, at the top right
+          of the Storage Log, then <b>Clear folder</b>. That closes every
+          character. For loot, open <b>Loot files</b> on the Loot page and press{" "}
           <b>Clear saved loot</b>. The files on your computer, your favourites
           and any links you shared stay. Do this if you're on a shared computer.
         </p>,
@@ -306,7 +345,9 @@ const sections: { title: string; questions: [string, ReactNode][] }[] = [
         <p>
           The Storage Log shows your last export, so press <b>Export now</b>{" "}
           first. If it's still wrong, open that storage in the game and export
-          again. The plugin can only record most storage when you open it.
+          again. The plugin can only record most storage when you open it. Older
+          versions of the plugin saved to a different file, so if you've updated
+          it, press <b>Open export folder</b> and open the new file here once.
         </p>,
       ],
       [
@@ -343,11 +384,46 @@ const sections: { title: string; questions: [string, ReactNode][] }[] = [
       ],
       [
         "What if I play more than one character?",
-        <p>
-          The file holds one character at a time: the last one you exported. To
-          see another, log in to it and press <b>Export now</b>. Favourites are
-          kept separately for each character.
-        </p>,
+        <>
+          <p>
+            Press <b>Choose folder</b> and choose your plugin's whole folder,
+            not just one character's, or drop it here. Then swap between your
+            characters with the button that has your character's name, at the
+            top right of the Storage Log. Favourites are kept separately for
+            each character.
+          </p>
+          <p>
+            After exporting a new character, press <b>Refresh</b> in the same
+            place, or choose the folder again if it isn't there. Leagues and
+            Deadman are listed separately, as your character has other storage
+            there.
+          </p>
+        </>,
+      ],
+      [
+        "How do I find my best gear setups?",
+        <>
+          <p>
+            Press <b>Copy for GearScape</b> at the bottom of the page. It copies
+            the shown character's items from every storage, not only the bank.
+            Then open{" "}
+            <a href="https://gearscape.net/calculators/best" target="_blank">
+              GearScape's Best Setup
+            </a>
+            , press <b>Include</b>, then the RuneLite icon, paste and press{" "}
+            <b>Import</b>.
+          </p>
+          <p>
+            GearScape may still suggest items to buy. To only use what you have,
+            turn on the switch above its list. Clear the list before you import
+            another character, as it adds to what's there.
+          </p>
+          <p>
+            Ultimate Ironmen can't take a piece out of the costume room until
+            its whole set is stored there, so pieces of incomplete sets aren't
+            copied for them.
+          </p>
+        </>,
       ],
       [
         "How do I save favourites?",

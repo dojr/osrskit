@@ -15,8 +15,8 @@
   border-bottom: calc(2 * var(--osrs-px)) solid var(--line);
   color: var(--osrs-yellow);
 }
-.text-page :is(h2, p, ul) + p,
-.text-page p + ul {
+.text-page :is(h2, p, ol, ul) + p,
+.text-page p + :is(ol, ul) {
   margin-top: calc(6 * var(--osrs-px));
 }
 .text-page article {

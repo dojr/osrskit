@@ -16,13 +16,13 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import type { Item } from "../data";
 import { CopyPath, localPath, pasteHint } from "../copy-path";
 import { ItemMenu } from "../favourites";
 import type { MissingPiece } from "../house-sets";
 import { onPhone } from "../linked-file";
+import { NameForm } from "../name-form";
 import {
   alphabetical,
   itemValue,
@@ -231,34 +231,6 @@ function Welcome({
         Need help? Read the FAQ
       </Link>
     </div>
-  );
-}
-
-/** Asks for a name when only the logs were added, as they do not have one. */
-function NameForm({ save }: { save: (name: string) => void }) {
-  const [name, setName] = useState("");
-  return (
-    <form
-      className="loot-notice"
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (name.trim()) save(name.trim());
-      }}
-    >
-      <label htmlFor="character-name">
-        Loot Logger does not save character names. Who is this?
-      </label>
-      <Input
-        id="character-name"
-        value={name}
-        maxLength={12}
-        autoComplete="off"
-        onChange={(event) => setName(event.target.value)}
-      />
-      <Button size="sm" type="submit" disabled={!name.trim()}>
-        Save
-      </Button>
-    </form>
   );
 }
 
@@ -759,7 +731,12 @@ function LootPage() {
       {inputs}
       {notice}
       {!loot.characters[hash] && (
-        <NameForm key={hash} save={(name) => void saveName(hash, name)} />
+        <NameForm
+          key={hash}
+          className="loot-notice"
+          label="Loot Logger does not save character names. Who is this?"
+          save={(name) => void saveName(hash, name)}
+        />
       )}
       <nav className="osrs-tabs-list tab-row" aria-label="Loot categories">
         {[undefined, ...tabs].map((key) => (

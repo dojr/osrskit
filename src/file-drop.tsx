@@ -1,6 +1,6 @@
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { dropFile, rejectFolder, startLinkedFile } from "./linked-file";
+import { dropFiles, rejectFolder, startLinkedFile } from "./linked-file";
 import { findLoot } from "./loot-files";
 import { addLoot } from "./loot-state";
 
@@ -10,7 +10,7 @@ const mayBeLoot = (entry: FileSystemEntry) =>
   entry.isDirectory || /\.(log|properties)$/.test(entry.name);
 
 /**
- * Opens an export and adds loot, whichever were dropped. Returns the page that
+ * Opens exports and adds loot, whichever were dropped. Returns the page that
  * shows them. Files that are neither are explained on the page they are for.
  */
 async function openDrop(transfer: DataTransfer, page: string) {
@@ -21,13 +21,18 @@ async function openDrop(transfer: DataTransfer, page: string) {
     const entry = item.webkitGetAsEntry();
     return entry ? { item, entry } : [];
   });
-  const exported =
-    dropped.find(({ entry }) => entry.isFile && /\.json$/i.test(entry.name)) ??
-    (onLoot ? undefined : dropped.find(({ entry }) => !mayBeLoot(entry)));
-  if (exported) void dropFile(exported.item);
-  const others = dropped.filter((drop) => drop !== exported);
+  const files = dropped.filter(
+    ({ entry }) => entry.isFile && /\.(json|csv)$/i.test(entry.name),
+  );
+  if (!files.length && !onLoot)
+    files.push(...dropped.filter(({ entry }) => !mayBeLoot(entry)));
+  // Folders can have either in them.
+  const folders = dropped.filter(({ entry }) => entry.isDirectory);
+  const opening = dropFiles([...files, ...folders].map(({ item }) => item));
+  const others = dropped.filter((drop) => !files.includes(drop));
   const looking = findLoot(others.map(({ entry }) => entry));
-  if (onLoot && (others.length || !exported)) {
+  const opened = await opening;
+  if (onLoot && !opened) {
     void addLoot(looking);
     return page;
   }
@@ -36,7 +41,7 @@ async function openDrop(transfer: DataTransfer, page: string) {
     void addLoot(loot);
     return "/loot";
   }
-  if (!exported) rejectFolder();
+  if (!opened) rejectFolder();
   return page === "/ships" ? page : "/storage-log";
 }
 
@@ -81,7 +86,7 @@ export function FileDrop() {
         <div className="alert pile">
           {location.pathname === "/loot"
             ? "Drop to add your loot"
-            : "Drop storage.json or your loot"}
+            : "Drop your storage exports or loot"}
         </div>
       </div>
     )

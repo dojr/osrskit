@@ -121,8 +121,45 @@ button {
   color: var(--osrs-yellow);
   margin-right: calc(8 * var(--osrs-px));
 }
-.brand img {
+.brand svg:first-child {
   height: calc(24 * var(--osrs-px));
+  /* The open lid goes above the chest. */
+  overflow: visible;
+}
+.brand-arrow {
+  width: calc(10 * var(--osrs-px));
+  height: calc(10 * var(--osrs-px));
+}
+.brand:is(:hover, [data-popup-open]) {
+  color: var(--osrs-white);
+}
+/* The lid lifts off the gold in it, and the menu then rolls down out of it. Both
+   move in steps, like the game's own animations. */
+.chest-lid {
+  transition: transform 160ms steps(4);
+}
+.brand[data-popup-open] .chest-lid {
+  transform: translateY(-6px);
+}
+.brand-menu {
+  /* Leaves room for the frame, which is drawn around the menu. */
+  --frame: calc(-8 * var(--osrs-px));
+  clip-path: inset(var(--frame));
+  transition: clip-path 160ms steps(6);
+}
+.brand-menu[data-starting-style],
+.brand-menu[data-ending-style] {
+  clip-path: inset(var(--frame) var(--frame) 100%);
+}
+.brand-menu [aria-current="page"] {
+  background: rgb(255 255 255 / 0.16);
+  color: var(--osrs-white);
+}
+@media (prefers-reduced-motion: reduce) {
+  .chest-lid,
+  .brand-menu {
+    transition: none;
+  }
 }
 .page-bar nav a[aria-current="page"] {
   --osrs-frame-image: var(--osrs-frame-equipment-metal-hover);
@@ -187,8 +224,16 @@ button {
 }
 
 /* ---------- Linked file ---------- */
+.copy-label {
+  display: inline-grid;
+  justify-items: center;
+}
+.copy-label > * {
+  grid-area: 1 / 1;
+}
 .file-live {
   color: var(--osrs-green);
+  cursor: help;
 }
 .file-notice {
   justify-content: center;
@@ -198,10 +243,17 @@ button {
   flex: 0 1 auto;
   min-width: 0;
 }
+.name-form {
+  row-gap: calc(4 * var(--osrs-px));
+}
+.name-form .osrs-input {
+  width: calc(110 * var(--osrs-px));
+}
 .file-drop {
   position: fixed;
   inset: 0;
-  z-index: 50;
+  /* Above an open dialog. */
+  z-index: 60;
   display: grid;
   place-items: center;
   background: #0b0906d9;
@@ -217,6 +269,25 @@ button {
 }
 .open-problem {
   color: #ff5a3c;
+}
+.open-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: calc(6 * var(--osrs-px));
+}
+.open-file {
+  position: relative;
+}
+.open-back {
+  position: absolute;
+  top: calc(4 * var(--osrs-px));
+  left: calc(4 * var(--osrs-px));
+  cursor: pointer;
+}
+.open-back:not(:hover, :focus-visible) > :last-child,
+.open-back:is(:hover, :focus-visible) > :first-child {
+  display: none;
 }
 .open-path {
   display: flex;
@@ -574,6 +645,11 @@ button {
   }
   .window-content {
     padding-inline: var(--osrs-px);
+  }
+  /* The question gets its own line, with its answers under it. */
+  .name-form label {
+    flex-basis: 100%;
+    text-align: center;
   }
   .page-bar nav {
     order: 1;

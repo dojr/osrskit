@@ -1,4 +1,5 @@
 import { storageIcons } from "./storage-icons";
+import { characterName } from "./players";
 import { stashLabel } from "./stash";
 import type { Item, StorageInfo } from "./data";
 import type { Place } from "./favourites";
@@ -23,10 +24,12 @@ export type Boat = {
 };
 
 /** The parts of the companion plugin's storage.json (version 1) shown here. */
-type Export = {
+export type Export = {
   version: number;
   /** Whose storage this is. */
   character?: string;
+  /** The special worlds it is from, such as "Deadman". Not set for the main game. */
+  mode?: string;
   containers: {
     category: string;
     name: string;
@@ -67,10 +70,10 @@ export function shareableExport(
   text: string,
   { named, place }: { named: boolean; place?: Place },
 ) {
-  const { character, containers, ...rest }: Export = JSON.parse(text);
+  const { character, mode, containers, ...rest }: Export = JSON.parse(text);
   return JSON.stringify({
     ...rest,
-    character: named ? character : undefined,
+    ...(named && { character, mode }),
     containers: place
       ? containers
           .filter(
@@ -89,7 +92,7 @@ export function shareableExport(
 
 /** Reads the plugin's storage.json. Throws if the text is anything else. */
 export function parseExport(text: string) {
-  const { version, character, containers }: Export = JSON.parse(text);
+  const { version, character, mode, containers }: Export = JSON.parse(text);
   if (version !== 1 || !Array.isArray(containers))
     throw Error("Unsupported storage.json");
   const rows: Item[] = [];
@@ -127,7 +130,7 @@ export function parseExport(text: string) {
   )
     throw Error("Invalid storage.json");
   return {
-    character,
+    character: characterName({ character, mode }),
     rows,
     storages,
     boats,

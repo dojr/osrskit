@@ -102,6 +102,15 @@ export function parsePlace(key: string): Place {
     : { category: key.slice(0, at), name: key.slice(at + 1) };
 }
 
+/** Gives a character that was just named what was saved without a name. */
+export function copyFavourites(name: string) {
+  for (const key of [itemsKey, placesKey]) {
+    const saved = parse<unknown>(read(key));
+    if (saved[""]?.length && !saved[name]?.length)
+      write(key, { ...saved, [name]: saved[""] });
+  }
+}
+
 const samePlace = (key: string) => key;
 /** Favourite categories and locations, as their `placeKey`. */
 export const useFavouritePlaces = (character = "") =>

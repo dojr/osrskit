@@ -7,7 +7,7 @@ const onWindows = () => navigator.userAgent.includes("Windows");
 export function pasteHint(kind: string) {
   if (onWindows()) return `paste it as the ${kind} name.`;
   const keys = navigator.userAgent.includes("Mac") ? "Cmd+Shift+G" : "Ctrl+L";
-  return `press ${keys} in the file window and paste it.`;
+  return `paste it in the file window with ${keys}.`;
 }
 
 /** A path in the home folder, as this computer writes it. */
@@ -39,7 +39,11 @@ export function CopyButton({
         setTimeout(() => setResult(undefined), 2000);
       }}
     >
-      {result ?? children}
+      {/* Kept under the result, so that the button stays as wide. */}
+      <span className="copy-label">
+        <span className={result && "invisible"}>{children}</span>
+        {result && <span>{result}</span>}
+      </span>
     </Button>
   );
 }

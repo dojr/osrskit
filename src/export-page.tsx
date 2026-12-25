@@ -1,9 +1,14 @@
 import { Link, useSearch } from "@tanstack/react-router";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import { Button } from "@/components/ui/button";
+import {
+  LeftArrowBtn,
+  LeftArrowHoveredBtn,
+} from "@/components/ui/button-sprites";
 import { CopyPath, localPath, pasteHint } from "./copy-path";
 import type { Snapshot } from "./data";
-import { ChooseFile } from "./file-status";
-import { canFollow, onPhone, useLinkedFile } from "./linked-file";
+import { ChooseExports } from "./file-status";
+import { dismissProblem, onPhone, useLinkedFile } from "./linked-file";
 import { useShare } from "./shares";
 import { Shell } from "./shell";
 
@@ -87,38 +92,103 @@ function LinkedPage({ title, closable, children }: PageProps) {
   );
 }
 
-function OpenFile() {
-  const { status, problem } = useLinkedFile();
-  const path = localPath("~/.runelite/plugin-data/osrskit/storage.json");
-  const opening = status === "opening";
+const Problem = () => {
+  const { problem } = useLinkedFile();
   return (
-    <div className="empty open-file">
-      <h1 className="osrs-text-bold">Open your OSRSKit export</h1>
-      <p>
-        Choose the storage.json saved by the OSRSKit plugin, or drop it anywhere
-        on this page.{" "}
-        {canFollow()
-          ? "The page then updates whenever the plugin saves."
-          : "This browser can't follow the file, so open it again to see changes. Chrome, Edge and Firefox on a computer update by themselves."}
+    problem && (
+      <p className="open-problem" role="alert">
+        {problem}
       </p>
-      <ChooseFile disabled={opening}>
-        {opening ? "Opening..." : "Choose file"}
-      </ChooseFile>
-      {problem && (
-        <p className="open-problem" role="alert">
-          {problem}
-        </p>
-      )}
+    )
+  );
+};
+
+/** Where to find a plugin's file and how to open it, with a way back. */
+function PluginFile({
+  title,
+  finding,
+  copying,
+  path,
+  back,
+}: {
+  title: string;
+  /** Where the folder is, on the computer it is on. */
+  finding: string;
+  /** How to get there with the path instead. */
+  copying: string;
+  path: string;
+  back: () => void;
+}) {
+  const { status } = useLinkedFile();
+  const local = localPath(path);
+  return (
+    <>
+      <button
+        type="button"
+        className="open-back"
+        aria-label="Choose another plugin"
+        title="Back"
+        onClick={back}
+        // The button that was pressed to get here is gone.
+        autoFocus
+      >
+        <LeftArrowBtn />
+        <LeftArrowHoveredBtn />
+      </button>
+      <h1 className="osrs-text-bold">{title}</h1>
+      <ChooseExports disabled={status === "opening"} />
+      <Problem />
       {!onPhone() && (
         <div className="open-path">
-          <p>
-            It's in a hidden folder. Press Open export folder in the plugin's
-            sidebar panel, then drag the file here.
-          </p>
-          <p>Or copy its path. Press Choose file, then {pasteHint("file")}</p>
-          <code>{path}</code>
-          <CopyPath path={path} />
+          <p>{finding}</p>
+          <p>{copying}</p>
+          <code>{local}</code>
+          <CopyPath path={local} />
         </div>
+      )}
+    </>
+  );
+}
+
+function OpenFile() {
+  const [plugin, setPlugin] = useState<"osrskit" | "dwms">();
+  function show(next: typeof plugin) {
+    // What was wrong with the last file is not about the next one.
+    dismissProblem();
+    setPlugin(next);
+  }
+  const back = () => show(undefined);
+  return (
+    <div className="empty open-file">
+      {plugin === "osrskit" ? (
+        <PluginFile
+          title="Open your OSRSKit export"
+          finding="To find it, press Open export folder in the plugin."
+          copying={`Or copy this path and ${pasteHint("folder")}`}
+          path="~/.runelite/plugin-data/osrskit"
+          back={back}
+        />
+      ) : plugin === "dwms" ? (
+        <PluginFile
+          title="Open your DWMS export"
+          finding="To make one, right-click your name in the plugin and press Export items to CSV."
+          copying={`Then copy this path and ${pasteHint("folder")}`}
+          path="~/.runelite/plugin-data/dude-wheres-my-stuff"
+          back={back}
+        />
+      ) : (
+        <>
+          <h1 className="osrs-text-bold">Open your storage</h1>
+          <p>Which RuneLite plugin do you use?</p>
+          <div className="open-buttons">
+            <Button onClick={() => show("osrskit")}>OSRSKit</Button>
+            <Button onClick={() => show("dwms")}>
+              Dude, Where's My Stuff?
+            </Button>
+          </div>
+          <Problem />
+          <p>Or drop its folder anywhere on this page.</p>
+        </>
       )}
       <p className="open-private">
         Your export stays in this browser unless you share it.

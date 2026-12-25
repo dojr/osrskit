@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useRef, type Ref } from "react";
 import { Link } from "@tanstack/react-router";
 import { Info, TriangleAlert } from "lucide-react";
 import {
@@ -7,77 +7,151 @@ import {
   type ButtonProps,
 } from "@/components/ui/button";
 import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import {
   canLink,
   chooseAgain,
-  chooseFile,
-  closeFile,
+  chooseFolder,
   dismissProblem,
-  openFile,
-  resumeFile,
+  namePlayer,
+  onPhone,
+  openFiles,
+  openFolder,
+  refresh,
   useLinkedFile,
 } from "./linked-file";
+import { CopyButton } from "./copy-path";
+import type { Snapshot } from "./data";
+import { copyFavourites } from "./favourites";
+import { gearscapeText } from "./gearscape";
+import { NameForm } from "./name-form";
 import { ShareButton } from "./share-dialog";
 import { useShare } from "./shares";
 import { age, useNow } from "./time";
 
-/** Opens the file picker. The input is for browsers that cannot link files. */
-export function ChooseFile(props: ButtonProps) {
+/** Phones do not have the plugins' folders, so files are chosen there instead. */
+export const chooseLabel = () => (onPhone() ? "Choose file" : "Choose folder");
+
+/** For browsers that cannot link a folder. `again` is for the one shown. */
+export const ExportInput = ({
+  ref,
+  again,
+}: {
+  ref: Ref<HTMLInputElement>;
+  again?: boolean;
+}) => (
+  <input
+    ref={ref}
+    type="file"
+    hidden
+    {...(onPhone()
+      ? { accept: ".json,.csv,application/json,text/csv", multiple: true }
+      : // React's types leave this out.
+        { webkitdirectory: "" })}
+    onChange={({ target }) => {
+      const files = [...(target.files ?? [])];
+      // So that choosing the same again counts as a change.
+      target.value = "";
+      if (onPhone()) void openFiles(files);
+      else void openFolder(files, again);
+    }}
+  />
+);
+
+/** Opens the folder picker, or the input's in browsers that cannot link one. */
+export const chooseExports = (
+  input: HTMLInputElement | null,
+  again?: boolean,
+) => (canLink() && !onPhone() ? void chooseFolder(again) : input?.click());
+
+/** Opens every character in a plugin's folder. */
+export function ChooseExports({
+  again,
+  ...props
+}: Omit<ButtonProps, "children"> & { again?: boolean }) {
   const input = useRef<HTMLInputElement>(null);
   return (
     <>
-      <Button
-        {...props}
-        onClick={() => (canLink() ? chooseFile() : input.current?.click())}
-      />
-      <input
-        ref={input}
-        type="file"
-        accept=".json,application/json"
-        hidden
-        onChange={({ target }) => {
-          if (target.files?.[0]) openFile(target.files[0]);
-          // So that choosing the same file again counts as a change.
-          target.value = "";
-        }}
-      />
+      <Button {...props} onClick={() => chooseExports(input.current, again)}>
+        {chooseLabel()}
+      </Button>
+      <ExportInput ref={input} again={again} />
     </>
+  );
+}
+
+/** Asks whose the shown file is, once there are others to tell it from. */
+function WhoseFile() {
+  const { players, player } = useLinkedFile();
+  const shown = players.find(({ id }) => id === player);
+  if (!shown || shown.name || players.length < 2) return null;
+  function save(name: string) {
+    copyFavourites(name);
+    namePlayer(name);
+  }
+  return (
+    <NameForm
+      key={shown.id}
+      className="alert pile file-notice"
+      label="This file doesn't say whose it is. Who is this?"
+      save={save}
+    >
+      {/* This may be a newer file of theirs. */}
+      {players.map(
+        ({ id, name, nameless }) =>
+          name &&
+          nameless && (
+            <Button key={id} size="sm" onClick={() => save(name)}>
+              {name}
+            </Button>
+          ),
+      )}
+    </NameForm>
   );
 }
 
 /** Says what is wrong with the open file, if anything, and how to fix it. */
 export function FileNotice() {
-  const { data, link, problem } = useLinkedFile();
+  const { data, link, problem, canRefresh } = useLinkedFile();
   if (!data) return null;
+  const again = (
+    <>
+      {canRefresh && (
+        <Button size="sm" onClick={() => void refresh()}>
+          Refresh
+        </Button>
+      )}
+      <ChooseExports size="sm" again />
+    </>
+  );
   const [text, action] = problem
     ? [
         problem,
         problem === chooseAgain ? (
-          <ChooseFile size="sm">Choose file</ChooseFile>
+          <ChooseExports size="sm" />
         ) : (
           <Button size="sm" onClick={dismissProblem}>
             Dismiss
           </Button>
         ),
       ]
-    : link === "paused" && !canLink()
+    : link === "paused"
       ? [
-          "This browser stops following the file when the page reloads. Choose it again to resume live updates.",
-          <ChooseFile size="sm">Choose file</ChooseFile>,
+          canRefresh
+            ? 'Live updates are paused. Press Refresh, then "Allow on every visit" to skip this next time.'
+            : "This browser stops following files once the site is closed. Choose the folder again to resume live updates.",
+          again,
         ]
-      : link === "paused"
+      : link === "lost"
         ? [
-            'Live updates are paused. Press Resume, then "Allow on every visit" to skip this next time.',
-            <Button size="sm" onClick={resumeFile}>
-              Resume
-            </Button>,
+            "The linked file has been moved or can't be read. This is its last export.",
+            again,
           ]
-        : link === "lost"
-          ? [
-              "The linked file has been moved or can't be read. This is its last export.",
-              <ChooseFile size="sm">Choose file</ChooseFile>,
-            ]
-          : [];
-  if (!text) return null;
+        : [];
+  if (!text) return <WhoseFile />;
   return (
     <div className="alert pile file-notice" role="status">
       <TriangleAlert aria-hidden />
@@ -125,6 +199,31 @@ export function ShareStatus({ id }: { id: string }) {
   );
 }
 
+const gearscapeHint =
+  "Copies the items in all your storages. For UIMs, only full sets from the POH. In GearScape's Best Setup, press Include, then the RuneLite icon, and paste.";
+
+/** Copies what the shown character has, to find their best setups with. */
+const GearscapeButton = ({ data }: { data: Snapshot }) => (
+  <Tooltip>
+    <TooltipTrigger
+      aria-description={gearscapeHint}
+      render={
+        <CopyButton
+          size="sm"
+          variant="tile"
+          copy={() => navigator.clipboard.writeText(gearscapeText(data))}
+        >
+          Copy for GearScape
+        </CopyButton>
+      }
+    />
+    <TooltipContent>{gearscapeHint}</TooltipContent>
+  </Tooltip>
+);
+
+const liveHint =
+  "Updates after each export. That's about once an hour with Export automatically turned on in OSRSKit.";
+
 /** Whether the page updates itself, and how old what it shows is. */
 export function FileStatus() {
   const { data, link } = useLinkedFile();
@@ -132,25 +231,22 @@ export function FileStatus() {
   const live = link === "live";
   return (
     <footer>
-      <span className={live ? "file-live" : undefined}>
-        {live ? "Live" : link === "once" ? "Not live" : "Paused"}
-      </span>
+      {live ? (
+        <Tooltip>
+          <TooltipTrigger className="file-live" aria-description={liveHint}>
+            Live
+          </TooltipTrigger>
+          <TooltipContent>{liveHint}</TooltipContent>
+        </Tooltip>
+      ) : (
+        <span>{link === "once" ? "Not live" : "Paused"}</span>
+      )}
       <ExportAge saved={data.saved} />
       {data.prices?.complete === false && (
         <span>Prices unavailable, retrying</span>
       )}
       <ShareButton />
-      <ChooseFile variant="tile" size="sm">
-        {link === "once" ? "Open latest" : "Change file"}
-      </ChooseFile>
-      <Button
-        variant="tile"
-        size="sm"
-        title="Also deletes this browser's copy. The file itself is kept."
-        onClick={closeFile}
-      >
-        Close file
-      </Button>
+      <GearscapeButton data={data} />
     </footer>
   );
 }
