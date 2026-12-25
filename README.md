@@ -61,7 +61,9 @@ Shared exports are kept in a Workers KV namespace, the `SHARES` binding in `clou
 
 Discord and other chats show a preview with the link: the location, how many items it has, what they are worth and a picture of the 32 most valuable ones. The browser sums this up when it creates the link, as the server has no time to look up prices, and it is kept beside the export. The server draws the picture itself, at `/share-image/<id>`, instead of accepting one, so that links cannot be used to publish other images. Chats keep their own copy, so a preview that was already posted may outlive the link. Links from before previews have none.
 
-`src/shares.server.ts` stores the exports, `src/shares.ts` creates and opens links, and `src/share-dialog.tsx` is the dialog. `src/share-preview.ts` sums up an export and `src/share-image.server.ts` draws the picture.
+The dialog shows the same preview before anything is uploaded. **Copy image** copies it as one picture, text included, to paste into a chat instead of a link. The browser draws that one itself, so nothing is sent to the server.
+
+`src/shares.server.ts` stores the exports, `src/shares.ts` creates and opens links, and `src/share-dialog.tsx` is the dialog. `src/share-preview.ts` sums up an export and `src/item-image.ts` draws its items, for `src/share-image.server.ts` on the server and `src/share-picture.tsx` in the browser.
 
 ## Ships
 

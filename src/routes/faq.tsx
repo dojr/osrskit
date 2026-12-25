@@ -264,6 +264,11 @@ const sections: { title: string; questions: [string, ReactNode][] }[] = [
             may still show after the link stops working. Delete your message to
             remove it.
           </p>
+          <p>
+            To show your items without a link, press <b>Copy image</b> in the
+            same window and paste the picture into your chat. That doesn't
+            upload anything to this site.
+          </p>
         </>,
       ],
       [
