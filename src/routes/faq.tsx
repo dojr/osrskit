@@ -82,8 +82,11 @@ const sections: { title: string; questions: [string, ReactNode][] }[] = [
           It shows everything your Old School RuneScape character has stored, in
           one place you can search: your bank, house, boats, STASH units and
           more. A RuneLite plugin saves the list to a file on your computer, and
-          this website shows you that file. The <Link to="/loot">Loot</Link>{" "}
-          page also shows what every boss and monster has given you.
+          this website shows you that file. The{" "}
+          <Link to="/character">Character</Link> page shows your levels, quests,
+          diaries and combat achievements from RuneProfile, and the{" "}
+          <Link to="/loot">Loot</Link> page shows what every boss and monster
+          has given you.
         </p>,
       ],
       [
@@ -546,6 +549,20 @@ const sections: { title: string; questions: [string, ReactNode][] }[] = [
   {
     title: "Understanding what you see",
     questions: [
+      [
+        "Where does the Character page get its data?",
+        <p>
+          From{" "}
+          <a href="https://runeprofile.com" target="_blank" rel="noreferrer">
+            RuneProfile
+          </a>
+          , using the character open in your Storage Log or any name you look
+          up. Install the RuneProfile plugin from the RuneLite Plugin Hub and
+          log in to sync your levels, quests, achievement diaries and combat
+          achievements. RuneProfile only tracks main-game characters, not
+          Leagues or Deadman worlds.
+        </p>,
+      ],
       [
         "Why is something missing or out of date?",
         <p>

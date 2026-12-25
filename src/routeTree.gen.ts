@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as CharacterRouteImport } from './routes/character'
 import { Route as CollectionLogRouteImport } from './routes/collection-log'
 import { Route as CreditsRouteImport } from './routes/credits'
 import { Route as FaqRouteImport } from './routes/faq'
@@ -33,6 +34,11 @@ import { Route as TimelineLinkIdRouteImport } from './routes/timeline_.link.$id'
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CharacterRoute = CharacterRouteImport.update({
+  id: '/character',
+  path: '/character',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CollectionLogRoute = CollectionLogRouteImport.update({
@@ -133,6 +139,7 @@ const TimelineLinkIdRoute = TimelineLinkIdRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/character': typeof CharacterRoute
   '/collection-log': typeof CollectionLogRoute
   '/credits': typeof CreditsRoute
   '/faq': typeof FaqRoute
@@ -155,6 +162,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/character': typeof CharacterRoute
   '/collection-log': typeof CollectionLogRoute
   '/credits': typeof CreditsRoute
   '/faq': typeof FaqRoute
@@ -178,6 +186,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/character': typeof CharacterRoute
   '/collection-log': typeof CollectionLogRoute
   '/credits': typeof CreditsRoute
   '/faq': typeof FaqRoute
@@ -202,6 +211,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/character'
     | '/collection-log'
     | '/credits'
     | '/faq'
@@ -224,6 +234,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/character'
     | '/collection-log'
     | '/credits'
     | '/faq'
@@ -246,6 +257,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/character'
     | '/collection-log'
     | '/credits'
     | '/faq'
@@ -269,6 +281,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  CharacterRoute: typeof CharacterRoute
   CollectionLogRoute: typeof CollectionLogRoute
   CreditsRoute: typeof CreditsRoute
   FaqRoute: typeof FaqRoute
@@ -297,6 +310,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/character': {
+      id: '/character'
+      path: '/character'
+      fullPath: '/character'
+      preLoaderRoute: typeof CharacterRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/collection-log': {
@@ -437,6 +457,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  CharacterRoute: CharacterRoute,
   CollectionLogRoute: CollectionLogRoute,
   CreditsRoute: CreditsRoute,
   FaqRoute: FaqRoute,

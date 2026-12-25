@@ -23,7 +23,13 @@ import { Logo } from "./logo";
 import { PlayersMenu } from "./players-menu";
 
 const pages: readonly {
-  to: "/storage-log" | "/ships" | "/loot" | "/timeline" | "/screenshots";
+  to:
+    | "/storage-log"
+    | "/ships"
+    | "/loot"
+    | "/timeline"
+    | "/screenshots"
+    | "/character";
   label: string;
   extra?: string;
 }[] = [
@@ -33,6 +39,7 @@ const pages: readonly {
   { to: "/loot", label: "Loot" },
   { to: "/timeline", label: "Timeline" },
   { to: "/screenshots", label: "Screenshots" },
+  { to: "/character", label: "Character" },
 ];
 const aboutPages = [
   { to: "/faq", label: "FAQ" },
@@ -93,7 +100,9 @@ export function Shell({
                 search={
                   to === "/storage-log" || to === "/ships"
                     ? { share }
-                    : to === "/timeline" || to === "/screenshots"
+                    : to === "/timeline" ||
+                        to === "/screenshots" ||
+                        to === "/character"
                       ? { character }
                       : undefined
                 }

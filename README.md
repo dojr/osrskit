@@ -209,6 +209,10 @@ With Docker, copy the folder to the computer, make the key there and run `docker
 
 [Ships](http://localhost:5174/ships) shows each boat's port, hitpoints, facilities, parts and cargo hold. The cargo hold heading opens that boat in the Storage Log. Icons come from the game's own part and facility icon items, listed in `src/ship-icons.ts`.
 
+## Character
+
+[Character](http://localhost:5174/character) shows a player's account type, skills, quests, achievement diaries and combat achievements from [RuneProfile](https://runeprofile.com). It opens the main-game character currently selected in Storage Log, or any character looked up by name (`?character=<name>`). `src/runeprofile.ts` fetches `/v1/accounts/<name>/full` in the browser with a short in-memory cache and a **Refresh** button; `src/character.ts` parses and summarizes the response.
+
 ## Loot
 
 [Loot](http://localhost:5174/loot) shows what every boss, monster, clue and chest gave you. Drop your RuneLite loot anywhere on the site, or pick it with **Loot files**, which can also copy the path to each. It takes any of these, together or one at a time. It opens the character that is picked on the other pages, if it has loot under that name, and picking one here changes it there too.
