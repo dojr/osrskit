@@ -1,6 +1,6 @@
 // Display icons for counters and stacks without an item ID. Tradeable items are
 // matched by name in prices.ts, so they only need listing as a fallback.
-// Representative minigame icons based on Thource's mappings.
+// Most representative minigame icons are based on Thource's mappings.
 // https://github.com/Thource/dude-wheres-my-stuff/tree/main/src/main/java/dev/thource/runelite/dudewheresmystuff/minigames
 export const storageIcons = new Map<string, string>([
   ["Bow strings (Bow string spool)", "1777"],
@@ -21,7 +21,9 @@ export const storageIcons = new Map<string, string>([
   ["Aga resin", "30007"],
   ["Alchemist pizzazz points", "617"],
   ["Attacker points", "10556"],
+  ["Bounty Hunter points", "24277"],
   ["Carpenter points", "8794"],
+  ["Castle Wars plaudits", "4067"],
   ["Catalytic energy", "564"],
   ["Collector points", "10557"],
   ["Defender points", "10558"],
@@ -30,6 +32,7 @@ export const storageIcons = new Map<string, string>([
   ["Foundry reputation", "27021"],
   ["Graveyard pizzazz points", "6883"],
   ["Healer points", "10559"],
+  ["Highest glory", "28947"],
   ["LMS points", "964"],
   ["Lye paste", "30009"],
   ["Lye resin", "30009"],
@@ -43,8 +46,11 @@ export const storageIcons = new Map<string, string>([
   ["Slayer reward points", "964"],
   ["Telekinetic pizzazz points", "563"],
   ["Tithe Farm points", "13353"],
+  ["Unclaimed ore", "12011"],
+  ["Vale research points", "31054"],
   ["Volcanic Mine points", "21622"],
   ["Wintertodt reward pulls", "20714"],
+  ["Zeal tokens", "25344"],
 
   // Charged weapons Eyatlalli can hold, which are untradeable.
   ["Accursed sceptre", "27665"],
