@@ -118,6 +118,30 @@ const sections: { title: string; questions: [string, ReactNode][] }[] = [
           <b>Export now</b>.
         </p>,
       ],
+      [
+        "Can I use Dude, Where's My Stuff? instead of the plugin?",
+        <>
+          <p>Yes. Its CSV export opens here too:</p>
+          <ol>
+            <li>
+              Open its sidebar panel in RuneLite, right-click your character's
+              name at the top and press <b>Export items to CSV</b>.
+            </li>
+            <li>
+              Drag that file onto this website. It's in{" "}
+              <b>.runelite/plugin-data/dude-wheres-my-stuff</b>, in the folder
+              with your character's name.
+            </li>
+          </ol>
+          <p>
+            The CSV only lists items, so you won't see your ships, your
+            character's name, bank tabs, when each storage was last updated or
+            which ones are empty. It leaves out a few things too, such as your
+            Forestry shop. Each export is a new file, so open the latest one to
+            see changes.
+          </p>
+        </>,
+      ],
     ],
   },
   {
@@ -165,8 +189,9 @@ const sections: { title: string; questions: [string, ReactNode][] }[] = [
               the top of the page tells you how to start them again.
             </li>
             <li>
-              <b>Not live</b>: this browser can't update by itself. Press{" "}
-              <b>Open latest</b> and choose the file again.
+              <b>Not live</b>: this browser can't update by itself, or you
+              opened a CSV. Press <b>Open latest</b> and choose your newest
+              export.
             </li>
           </ul>
         </>,

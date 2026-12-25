@@ -32,7 +32,7 @@ export function ChooseFile(props: ButtonProps) {
       <input
         ref={input}
         type="file"
-        accept=".json,application/json"
+        accept=".json,.csv,application/json,text/csv"
         hidden
         onChange={({ target }) => {
           if (target.files?.[0]) openFile(target.files[0]);

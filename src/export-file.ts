@@ -23,7 +23,7 @@ export type Boat = {
 };
 
 /** The parts of the companion plugin's storage.json (version 1) shown here. */
-type Export = {
+export type Export = {
   version: number;
   /** Whose storage this is. */
   character?: string;

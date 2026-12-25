@@ -74,7 +74,8 @@ const credits: { title: string; body: ReactNode }[] = [
           "https://github.com/Thource/dude-wheres-my-stuff",
           "Dude, Where's My Stuff?",
         )}
-        , a RuneLite plugin used under the BSD 2-Clause License.
+        , a RuneLite plugin used under the BSD 2-Clause License. The Storage Log
+        can also read the CSV files it exports.
       </p>
     ),
   },

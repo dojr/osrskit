@@ -120,6 +120,11 @@ function OpenFile() {
           <CopyPath path={path} />
         </div>
       )}
+      <p className="open-other">
+        You can also open the CSV from Dude, Where's My Stuff? To make one,
+        right-click your name at the top of its sidebar panel and press Export
+        items to CSV. It has your items but not your ships.
+      </p>
       <p className="open-private">
         Your export stays in this browser unless you share it.
       </p>

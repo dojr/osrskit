@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { readSnapshot, type Snapshot } from "./data";
+import { DwmsError, isDwmsCsv, toStorageJson } from "./dwms";
 import { getLookups, known } from "./prices";
 
 // Chromium's file linking, which TypeScript's DOM types leave out. Firefox
@@ -22,7 +23,13 @@ declare global {
 }
 
 /** The file as last read, which reopens it after a reload. */
-type Saved = { text: string; modified: number; handle?: FileHandle };
+type Saved = {
+  text: string;
+  modified: number;
+  handle?: FileHandle;
+  /** Set for a file that never changes, as each export makes a new one. */
+  final?: boolean;
+};
 
 type LinkedFile = {
   /**
@@ -32,7 +39,8 @@ type LinkedFile = {
   status: "starting" | "reopening" | "closed" | "opening" | "open";
   data?: Snapshot;
   /**
-   * - `once`: read when it was opened, as the browser cannot follow it.
+   * - `once`: read when it was opened, as the browser cannot follow it or the
+   *   file never changes.
    * - `live`: read again whenever it changes.
    * - `paused`: the browser wants the user's permission again first, or in
    *   Firefox, the file itself.
@@ -52,7 +60,7 @@ const missesUntilLost = 3;
 export const chooseAgain =
   "This browser won't let the page follow files. Choose the file again to open it without live updates.";
 const unreadable =
-  "That file isn't an OSRSKit export. Choose the plugin's storage.json.";
+  "That file can't be read. Choose the OSRSKit plugin's storage.json, or an items CSV from Dude, Where's My Stuff?";
 
 const starting: LinkedFile = { status: "starting", link: "once" };
 let current = starting;
@@ -209,8 +217,8 @@ async function readChange(followed: FileHandle | File) {
   };
 }
 
-/** Shows a file, and follows it if the browser can. */
-async function open(file: File, next?: FileHandle) {
+/** Shows a file, and follows it if it can change and the browser can. */
+async function open(file: File, linked?: FileHandle) {
   const id = ++session;
   const { status } = current;
   update({
@@ -218,19 +226,22 @@ async function open(file: File, next?: FileHandle) {
     problem: undefined,
   });
   try {
-    const text = await file.text();
+    const content = await file.text();
     if (id !== session) return;
+    const final = isDwmsCsv(content);
+    const text = toStorageJson(content);
     const data = readSnapshot(text, file.lastModified, known);
-    handle = next ?? (rereadsFiles() ? file : undefined);
-    seen = next ? version(file) : text;
+    const next = final ? undefined : linked;
+    handle = next ?? (rereadsFiles() && !final ? file : undefined);
+    seen = next ? version(file) : content;
     misses = 0;
     show(data, text, file.lastModified, { link: handle ? "live" : "once" });
-    void save({ text, modified: file.lastModified, handle: next });
-  } catch {
+    void save({ text, modified: file.lastModified, handle: next, final });
+  } catch (error) {
     if (id === session)
       update({
         status: status === "open" ? "open" : "closed",
-        problem: unreadable,
+        problem: error instanceof DwmsError ? error.message : unreadable,
       });
   }
 }
@@ -247,10 +258,12 @@ async function check() {
     const change = await readChange(followed);
     if (id !== session) return;
     if (change) {
-      const { text, modified } = change;
+      const { modified } = change;
+      let { text } = change;
       seen = change.version;
       let data: Snapshot | undefined;
       try {
+        text = toStorageJson(text);
         data = readSnapshot(text, modified, known);
       } catch {
         // Said below, and the last one stays.
@@ -307,7 +320,7 @@ export async function startLinkedFile() {
         link:
           answer === "granted"
             ? "live"
-            : handle || rereadsFiles()
+            : handle || (rereadsFiles() && !saved.final)
               ? "paused"
               : "once",
       });
@@ -328,8 +341,8 @@ export async function chooseFile() {
       id: "osrskit",
       types: [
         {
-          description: "OSRSKit export",
-          accept: { "application/json": [".json"] },
+          description: "Storage export",
+          accept: { "application/json": [".json"], "text/csv": [".csv"] },
         },
       ],
     });
@@ -366,7 +379,7 @@ export async function dropFile(item: DataTransferItem) {
 /** Says why a dropped folder without loot was not opened. */
 export const rejectFolder = () =>
   update({
-    problem: "That's a folder. Drop the storage.json inside it instead.",
+    problem: "That's a folder. Drop the storage.json or CSV inside it instead.",
   });
 
 /** Asks the browser to let a remembered file be read again. */

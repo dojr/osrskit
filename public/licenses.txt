@@ -75,7 +75,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 
 ================================================================================
-Dude, Where's My Stuff? by Thource - storage icons and STASH unit requirements
+Dude, Where's My Stuff? by Thource - storage icons, STASH unit requirements and STASH unit names
 https://github.com/Thource/dude-wheres-my-stuff
 ================================================================================
 

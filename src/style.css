@@ -225,6 +225,9 @@ button {
   gap: calc(6 * var(--osrs-px));
   margin-top: calc(8 * var(--osrs-px));
 }
+.open-other {
+  margin-top: calc(8 * var(--osrs-px));
+}
 .open-path code {
   font-family: inherit;
   color: var(--osrs-white);

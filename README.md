@@ -41,6 +41,22 @@ The browser reads the file itself. The site's server only receives it when it is
 
 The browser keeps a copy of the last export in IndexedDB, so it is still there after a reload. **Close file** deletes it. The footer shows whether the page is live and how old the export is. `src/linked-file.ts` does all of this.
 
+### Dude, Where's My Stuff?
+
+The items CSV from [Dude, Where's My Stuff?](https://github.com/Thource/dude-wheres-my-stuff) opens the same way as `storage.json`. Right-click the character's name at the top of its sidebar panel and press **Export items to CSV**. It saves a new file each time, so the page never follows one.
+
+```text
+~/.runelite/plugin-data/dude-wheres-my-stuff/<character>/<date>.csv
+```
+
+`src/dwms.ts` rewrites the CSV as a `storage.json` when it is opened, so the rest of the site, including sharing, only knows one format. It renames locations to match, leaves out the coins the CSV lists twice and turns minigame points back into counters, as the CSV gives them the ID of a real item. `src/dwms-stashes.json` maps its STASH unit names to object IDs. Eight names stand for several units, which are told apart by their items.
+
+The CSV has no ships, character name, bank tabs, update times or empty locations. Exports made with **Combine items in Export** turned on have no locations at all, so the page asks for another one. Run `npm test` to test the conversion.
+
+It also reads a `dwms-items.csv` synced from the plugin's saved data by a script, with the columns `category,storage,item_id,item_name,noted,quantity,updated`. That one has update times, and the script overwrites the same file, so the page follows it like `storage.json`.
+
+### Plugin development
+
 The RuneLite companion lives in a separate project called `osrskit-plugin`. Use JDK 17 with `JAVA_HOME` set to your JDK directory. With the two projects in sibling folders, run these commands from the website root in a separate terminal while Vite is running.
 
 ```sh

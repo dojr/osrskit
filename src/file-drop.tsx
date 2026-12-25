@@ -22,8 +22,9 @@ async function openDrop(transfer: DataTransfer, page: string) {
     return entry ? { item, entry } : [];
   });
   const exported =
-    dropped.find(({ entry }) => entry.isFile && /\.json$/i.test(entry.name)) ??
-    (onLoot ? undefined : dropped.find(({ entry }) => !mayBeLoot(entry)));
+    dropped.find(
+      ({ entry }) => entry.isFile && /\.(json|csv)$/i.test(entry.name),
+    ) ?? (onLoot ? undefined : dropped.find(({ entry }) => !mayBeLoot(entry)));
   if (exported) void dropFile(exported.item);
   const others = dropped.filter((drop) => drop !== exported);
   const looking = findLoot(others.map(({ entry }) => entry));
@@ -81,7 +82,7 @@ export function FileDrop() {
         <div className="alert pile">
           {location.pathname === "/loot"
             ? "Drop to add your loot"
-            : "Drop storage.json or your loot"}
+            : "Drop your storage export or loot"}
         </div>
       </div>
     )
