@@ -7,7 +7,7 @@ import {
 } from "@/components/ui/button-sprites";
 import { CopyPath, localPath, pasteHint } from "./copy-path";
 import type { Snapshot } from "./data";
-import { ChooseFile } from "./file-status";
+import { ChooseFile, ChooseFolder } from "./file-status";
 import { dismissProblem, onPhone, useLinkedFile } from "./linked-file";
 import { useShare } from "./shares";
 import { Shell } from "./shell";
@@ -109,6 +109,7 @@ function PluginFile({
   finding,
   copying,
   path,
+  folder,
   back,
 }: {
   title: string;
@@ -117,6 +118,8 @@ function PluginFile({
   /** How to get there with the path instead. */
   copying: string;
   path: string;
+  /** Set when choosing the folder opens every character in it. */
+  folder?: boolean;
   back: () => void;
 }) {
   const { status } = useLinkedFile();
@@ -137,9 +140,14 @@ function PluginFile({
         <LeftArrowHoveredBtn />
       </button>
       <h1 className="osrs-text-bold">{title}</h1>
-      <ChooseFile disabled={opening}>
-        {opening ? "Opening..." : "Choose file"}
-      </ChooseFile>
+      <div className="open-buttons">
+        {folder && !onPhone() && (
+          <ChooseFolder disabled={opening}>Choose folder</ChooseFolder>
+        )}
+        <ChooseFile disabled={opening}>
+          {opening ? "Opening..." : "Choose file"}
+        </ChooseFile>
+      </div>
       <Problem />
       {!onPhone() && (
         <div className="open-path">
@@ -167,8 +175,9 @@ function OpenFile() {
         <PluginFile
           title="Open your OSRSKit export"
           finding="To find it, press Open export folder in the plugin."
-          copying={`Or copy this path and ${pasteHint("file")} It's in the folder with your name.`}
+          copying={`Or copy this path and ${pasteHint("file or folder")} It has a folder for each character.`}
           path="~/.runelite/plugin-data/osrskit"
+          folder
           back={back}
         />
       ) : plugin === "dwms" ? (
@@ -183,7 +192,7 @@ function OpenFile() {
         <>
           <h1 className="osrs-text-bold">Open your storage</h1>
           <p>Which RuneLite plugin do you use?</p>
-          <div className="open-plugins">
+          <div className="open-buttons">
             <Button onClick={() => show("osrskit")}>OSRSKit</Button>
             <Button onClick={() => show("dwms")}>
               Dude, Where's My Stuff?

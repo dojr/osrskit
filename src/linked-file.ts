@@ -2,7 +2,12 @@ import { useSyncExternalStore } from "react";
 import { readSnapshot, type Snapshot } from "./data";
 import { DwmsError, isDwmsCsv, toStorageJson } from "./dwms";
 import { formatTimestamp, parseExport } from "./export-file";
-import { findExports, type Chosen } from "./export-folder";
+import {
+  droppedExports,
+  linkedExports,
+  pickedExports,
+  type Chosen,
+} from "./export-folder";
 import {
   characterOf,
   findPlayer,
@@ -27,6 +32,9 @@ declare global {
       multiple: boolean;
       types: { description: string; accept: Record<string, string[]> }[];
     }) => Promise<FileHandle[]>;
+    showDirectoryPicker?: (options: {
+      id: string;
+    }) => Promise<FileSystemDirectoryHandle>;
   }
   interface DataTransferItem {
     getAsFileSystemHandle?: () => Promise<FileSystemHandle | null>;
@@ -95,7 +103,7 @@ const repriceMs = 60_000;
 const missesUntilLost = 3;
 /** Shown after a link is refused, when the ordinary file picker is next. */
 export const chooseAgain =
-  "This browser won't let the page follow files. Choose the file again to open it without live updates.";
+  "This browser won't let the page follow files. Choose again to open it without live updates.";
 const unreadable =
   "That file can't be read. Choose the OSRSKit plugin's storage.json, or an items CSV from Dude, Where's My Stuff?";
 
@@ -570,6 +578,16 @@ export async function startLinkedFile() {
   await check();
 }
 
+/** Says why the browser's picker gave nothing, unless it was just closed. */
+function pickerFailed(error: unknown) {
+  const name = error instanceof DOMException ? error.name : "";
+  if (name === "NotAllowedError") {
+    setRefused(true);
+    update({ problem: chooseAgain });
+  } else if (name !== "AbortError")
+    update({ problem: "The browser couldn't open that." });
+}
+
 /**
  * Asks for files and links them. Only for browsers that can. `replace` asks for
  * one, to take the place of the one shown.
@@ -591,17 +609,32 @@ export async function chooseFiles(replace?: boolean) {
       handles.map(async (handle) => ({ file: await handle.getFile(), handle })),
     );
   } catch (error) {
-    const name = error instanceof DOMException ? error.name : "";
-    if (name === "NotAllowedError") {
-      setRefused(true);
-      update({ problem: chooseAgain });
-      // Closing the file picker is not a problem.
-    } else if (name !== "AbortError")
-      update({ problem: "The browser couldn't open that file." });
-    return;
+    return pickerFailed(error);
   }
   await open(chosen, replace);
 }
+
+/** Opens every export found in a folder. */
+async function openFound(chosen: Chosen[]) {
+  if (chosen.length) await open(chosen);
+  else update({ problem: "There's no storage.json in that folder." });
+}
+
+/** Asks for a folder and links the exports in it. Only for browsers that can. */
+export async function chooseFolder() {
+  let chosen: Chosen[];
+  try {
+    chosen = await linkedExports(
+      await window.showDirectoryPicker!({ id: "osrskit" }),
+    );
+  } catch (error) {
+    return pickerFailed(error);
+  }
+  await openFound(chosen);
+}
+
+/** Opens a folder from an input, in browsers that cannot link it. */
+export const openFolder = (files: FileList) => openFound(pickedExports(files));
 
 /** Opens files from an input, in browsers that cannot link them. */
 export const openFiles = (files: File[], replace?: boolean) =>
@@ -627,9 +660,12 @@ export async function dropFiles(items: DataTransferItem[]) {
       if (answer) setRefused(answer === "denied");
       const linked = answer === "denied" ? undefined : (handle ?? undefined);
       if (entry?.isDirectory)
-        return findExports(
-          entry as FileSystemDirectoryEntry,
-          linked as FileSystemHandle as FileSystemDirectoryHandle | undefined,
+        return (
+          linked
+            ? linkedExports(
+                linked as FileSystemHandle as FileSystemDirectoryHandle,
+              )
+            : droppedExports(entry as FileSystemDirectoryEntry)
         ).catch(() => []);
       return file ? [{ file, handle: linked }] : [];
     }),

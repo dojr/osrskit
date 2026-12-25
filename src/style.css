@@ -263,7 +263,7 @@ button {
 .open-problem {
   color: #ff5a3c;
 }
-.open-plugins {
+.open-buttons {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;

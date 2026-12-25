@@ -377,15 +377,15 @@ const sections: { title: string; questions: [string, ReactNode][] }[] = [
           <p>
             Open a file for each, then swap between them with the button that
             has your character's name, at the top right of the Storage Log. To
-            open another, press <b>Add players</b> in it or drop their file.
+            open another, press <b>Add file</b> in it or drop their file.
             Favourites are kept separately for each character.
           </p>
           <p>
             The OSRSKit plugin saves each character in a folder with their name.
-            To open them all at once, drag the <b>osrskit</b> folder that those
-            are in onto this website. Leagues and Deadman are listed separately,
-            as your character has other storage there. A CSV doesn't say whose
-            it is, so the page asks you.
+            To open them all at once, press <b>Add folder</b> and choose the{" "}
+            <b>osrskit</b> folder that those are in, or drop it here. Leagues
+            and Deadman are listed separately, as your character has other
+            storage there. A CSV doesn't say whose it is, so the page asks you.
           </p>
         </>,
       ],

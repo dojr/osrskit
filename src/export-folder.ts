@@ -28,26 +28,32 @@ const unlinked = (folder: FileSystemDirectoryEntry) =>
     ),
   );
 
-/**
- * Finds the exports in the plugin's folder, which has a folder for each
- * character, or in one character's. Looks no deeper, as any folder can be
- * dropped. The handle is for browsers that can link files.
- */
-export async function findExports(
-  entry: FileSystemDirectoryEntry,
-  handle?: FileSystemDirectoryHandle,
-) {
-  const found: Promise<Chosen[]>[] = [];
-  if (handle) {
-    found.push(linked(handle));
-    for await (const child of handle.values())
-      if (child.kind === "directory")
-        found.push(linked(child as FileSystemDirectoryHandle));
-  } else {
-    found.push(unlinked(entry));
-    for (const child of await childEntries(entry))
-      if (child.isDirectory)
-        found.push(unlinked(child as FileSystemDirectoryEntry));
-  }
+// The plugin's folder has a folder for each character. All of these take it or one
+// character's, and look no deeper, as it can be any folder.
+
+/** Finds the exports in a folder that the browser can link. */
+export async function linkedExports(folder: FileSystemDirectoryHandle) {
+  const found = [linked(folder)];
+  for await (const child of folder.values())
+    if (child.kind === "directory")
+      found.push(linked(child as FileSystemDirectoryHandle));
   return (await Promise.all(found)).flat();
 }
+
+/** Finds the exports in a dropped folder. */
+export async function droppedExports(folder: FileSystemDirectoryEntry) {
+  const found = [unlinked(folder)];
+  for (const child of await childEntries(folder))
+    if (child.isDirectory)
+      found.push(unlinked(child as FileSystemDirectoryEntry));
+  return (await Promise.all(found)).flat();
+}
+
+/** Finds the exports in a folder from an input, which lists all it has in it. */
+export const pickedExports = (files: FileList): Chosen[] =>
+  [...files]
+    .filter((file) => {
+      const path = file.webkitRelativePath.split("/");
+      return path.length <= 3 && path.at(-1) === exportName;
+    })
+    .map((file) => ({ file }));

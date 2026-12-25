@@ -10,15 +10,16 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { FileInput, pickFiles } from "./file-status";
-import { showPlayer, useLinkedFile } from "./linked-file";
+import { FileInput, FolderInput, pickFiles, pickFolder } from "./file-status";
+import { onPhone, showPlayer, useLinkedFile } from "./linked-file";
 import { age, useNow } from "./time";
 
 /** Swaps between the characters whose files are open, and adds more. */
 export function PlayersMenu() {
   const { players, player } = useLinkedFile();
   const now = useNow();
-  const input = useRef<HTMLInputElement>(null);
+  const files = useRef<HTMLInputElement>(null);
+  const folder = useRef<HTMLInputElement>(null);
   const shown = players.find(({ id }) => id === player);
   if (!shown) return null;
   return (
@@ -49,13 +50,19 @@ export function PlayersMenu() {
             ))}
           </DropdownMenuRadioGroup>
           <DropdownMenuSeparator />
-          <DropdownMenuItem onClick={() => pickFiles(input.current)}>
-            Add players
+          <DropdownMenuItem onClick={() => pickFiles(files.current)}>
+            Add file
           </DropdownMenuItem>
+          {!onPhone() && (
+            <DropdownMenuItem onClick={() => pickFolder(folder.current)}>
+              Add folder
+            </DropdownMenuItem>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
       {/* Outside the menu, which is gone once a file is picked. */}
-      <FileInput ref={input} />
+      <FileInput ref={files} />
+      <FolderInput ref={folder} />
     </>
   );
 }

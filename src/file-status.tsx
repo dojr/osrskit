@@ -15,10 +15,12 @@ import {
   canLink,
   chooseAgain,
   chooseFiles,
+  chooseFolder,
   closeFile,
   dismissProblem,
   namePlayer,
   openFiles,
+  openFolder,
   resumeFile,
   useLinkedFile,
 } from "./linked-file";
@@ -55,6 +57,36 @@ export function FileInput({
 /** Opens the file picker, or the input's in browsers that cannot link files. */
 export const pickFiles = (input: HTMLInputElement | null, replace?: boolean) =>
   canLink() ? void chooseFiles(replace) : input?.click();
+
+/** Picks a folder where it cannot be linked. */
+export const FolderInput = ({ ref }: { ref: Ref<HTMLInputElement> }) => (
+  <input
+    ref={ref}
+    type="file"
+    // React's types leave this out.
+    {...{ webkitdirectory: "" }}
+    hidden
+    onChange={({ target }) => {
+      if (target.files) void openFolder(target.files);
+      target.value = "";
+    }}
+  />
+);
+
+/** Opens the folder picker, or the input's in browsers that cannot link files. */
+export const pickFolder = (input: HTMLInputElement | null) =>
+  canLink() ? void chooseFolder() : input?.click();
+
+/** Opens every character in the plugin's folder. */
+export function ChooseFolder(props: ButtonProps) {
+  const input = useRef<HTMLInputElement>(null);
+  return (
+    <>
+      <Button {...props} onClick={() => pickFolder(input.current)} />
+      <FolderInput ref={input} />
+    </>
+  );
+}
 
 /** `replace` asks for one file, to take the place of the one shown. */
 export function ChooseFile({
