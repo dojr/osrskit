@@ -1,3 +1,4 @@
+import { faceValue } from "./log-sort";
 import { createServerFn } from "@tanstack/react-start";
 import type { Item } from "./data";
 import {
@@ -58,7 +59,7 @@ function lookup(prices: Price[]) {
   }
   return {
     price: (id: string, name: string) =>
-      id === "995" ? 1 : (byId.get(id) ?? byName.get(name)),
+      faceValue(id) ?? byId.get(id) ?? byName.get(name),
     /** An icon ID for this item name, falling back to uncharged/empty tradeable variants. */
     id: (name: string) =>
       ids.get(name) ??
@@ -98,7 +99,7 @@ export function getLookups() {
 }
 
 /**
- * Sets each item's prices, and an icon if it is only known by name. Coins count
+ * Sets each item's prices, and an icon if it is only known by name. Coins and platinum tokens count
  * even without price lists.
  */
 export function fillPrices(rows: Item[], { prices, alchs } = none) {

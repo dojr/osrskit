@@ -24,6 +24,38 @@ export const isRanking = (sort: LogSort) =>
 export type Valuation = "price" | "alch";
 /** Its coins can only be spent on fees, so totals of what is owned skip them. */
 export const deathsCoffer = "Death's Coffer";
+/** Stored separately from the coffers, so its coins aren't in the coins category. */
+const collectionBox = "Grand Exchange Collection Box";
+/** What coins and platinum tokens are worth each, by item ID. */
+export const faceValue = (id: string) =>
+  id === "995" ? 1 : id === "13204" ? 1000 : undefined;
+
+/** Money for the GP total, added up for each place it is in. */
+export function balances(rows: Item[]) {
+  const places = new Map<
+    string,
+    { category: string; storage: string; gp: number }
+  >();
+  for (const { category, storage, item_id, quantity, copy } of rows) {
+    const worth = faceValue(item_id);
+    if (
+      copy ||
+      !worth ||
+      storage === deathsCoffer ||
+      !(
+        category === "coins" ||
+        category === "death" ||
+        storage === collectionBox
+      )
+    )
+      continue;
+    const place = places.get(storage) ?? { category, storage, gp: 0 };
+    place.gp += worth * quantity;
+    places.set(storage, place);
+  }
+  return [...places.values()];
+}
+
 export const itemValue = (item: Item, by: Valuation) =>
   (item[by] ?? 0) * item.quantity;
 export const totalValue = (items: Item[], by: Valuation) =>

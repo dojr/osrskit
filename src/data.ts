@@ -57,7 +57,7 @@ export function readSnapshot(text: string, modified: number, prices?: Lookups) {
     rows,
     storages,
     values: deathValues(rows),
-    /** Undefined while they load, when only coins have a value. */
+    /** Undefined while they load, when only coins and platinum tokens have a value. */
     prices,
     /** The boats with what is in their cargo holds. */
     ships: boats.map((boat) => ({

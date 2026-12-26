@@ -51,6 +51,7 @@ import {
   alphabetical,
   bankTabs,
   isRanking,
+  balances,
   deathsCoffer,
   itemValue,
   potionSections,
@@ -253,25 +254,21 @@ function Balance({
   rows: Item[];
   open: (search: LogSearch) => void;
 }) {
-  const money = rows.filter(
-    (item) =>
-      (item.category === "coins" && item.storage !== deathsCoffer) ||
-      (item.category === "death" && item.item_id === "995"),
-  );
+  const money = balances(rows);
   return (
     <DropdownMenu>
       <DropdownMenuTrigger className={buttonVariants({ size: "sm" })}>
-        {fmt(money.reduce((total, item) => total + item.quantity, 0))} GP
+        {fmt(money.reduce((total, { gp }) => total + gp, 0))} GP
         <ChevronDown />
       </DropdownMenuTrigger>
       <DropdownMenuContent>
-        {money.map(({ category, storage, quantity }, i) => (
+        {money.map(({ category, storage, gp }) => (
           <DropdownMenuItem
-            key={i}
+            key={storage}
             className="balance-row"
             onClick={() => open({ category, location: storage })}
           >
-            {storage} <b>{fmt(quantity)}</b>
+            {storage} <b>{fmt(gp)}</b>
           </DropdownMenuItem>
         ))}
       </DropdownMenuContent>
