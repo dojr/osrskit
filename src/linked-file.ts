@@ -46,6 +46,8 @@ type Saved = {
   /** Set for a file that never changes, as each export makes a new one. */
   final?: boolean;
   nameless?: boolean;
+  /** Set when this is what was saved to the visitor's account. */
+  online?: boolean;
   /** Which version of the linked file was read last. */
   seen?: string;
   /** When this character was last picked, to come back to the latest one. */
@@ -76,6 +78,8 @@ type LinkedFile = {
     label: string;
     name?: string;
     nameless?: boolean;
+    /** Set when it is only here because it is saved to the account. */
+    online: boolean;
     saved: string;
   }[];
   /** Whose is shown. */
@@ -115,6 +119,13 @@ const starting: LinkedFile = {
   link: "once",
   canRefresh: false,
 };
+const closed: LinkedFile = {
+  ...starting,
+  status: "closed",
+  data: undefined,
+  player: undefined,
+  problem: undefined,
+};
 let current = starting;
 let players: Player[] = [];
 let shown: Player | undefined;
@@ -131,7 +142,8 @@ function update(changes: Partial<LinkedFile>) {
   current = { ...current, ...changes };
   listeners.forEach((listener) => listener());
 }
-function subscribe(listener: () => void) {
+/** Tells when anything here changes. */
+export function subscribe(listener: () => void) {
   listeners.add(listener);
   return () => {
     listeners.delete(listener);
@@ -170,8 +182,9 @@ function database<T>(
 }
 // Without a copy, the file only has to be opened again after a reload.
 function save({ id, name, file, ...saved }: Player) {
-  // Firefox's versions are the whole text, for a file that is not kept.
-  if (file) saved.seen = undefined;
+  // Firefox's versions are the whole text, for a file that is not kept. Only
+  // needed to tell that the file is older than what the account has.
+  if (file && !saved.online) saved.seen = undefined;
   return database("readwrite", (store) => store.put(saved, id)).catch(() => {});
 }
 const forget = ({ id }: Player) =>
@@ -188,12 +201,17 @@ async function keepFolder(folder: FolderHandle) {
   );
 }
 
+/** Whether a player is only here because they are saved to the account. */
+const onlyOnline = (player: Player) =>
+  player.online === true && !followed(player);
+
 const listed = () =>
   playerLabels(players).map(({ player, label }) => ({
     id: player.id,
     label,
     name: player.name,
     nameless: player.nameless,
+    online: onlyOnline(player),
     saved: formatTimestamp(new Date(player.modified).toISOString()),
   }));
 
@@ -313,7 +331,14 @@ async function readChange(
 function keep(
   read: Pick<
     Player,
-    "text" | "modified" | "handle" | "file" | "final" | "seen" | "nameless"
+    | "text"
+    | "modified"
+    | "handle"
+    | "file"
+    | "final"
+    | "seen"
+    | "nameless"
+    | "online"
   >,
   owner?: Player,
 ) {
@@ -322,6 +347,8 @@ function keep(
   const next = {
     ...read,
     name,
+    // Unless it was read from the account this time too.
+    online: read.online,
     // The name may be from its folder instead.
     nameless: read.nameless ?? !character,
     text: withCharacter(read.text, name),
@@ -521,6 +548,7 @@ async function check() {
 /** Whether a player's file can be followed right now. */
 async function linkOf(player: Player): Promise<LinkedFile["link"]> {
   if (player.file) return "live";
+  if (onlyOnline(player)) return "once";
   const answer = await player.handle
     ?.queryPermission({ mode: "read" })
     .catch(() => undefined);
@@ -722,6 +750,65 @@ export async function refresh() {
   await check();
 }
 
+// ---------- Exports saved to the account ----------
+
+/** Everyone who is open, once those from the last visit are. */
+export async function openPlayers(): Promise<readonly Player[]> {
+  await loading;
+  return players;
+}
+
+/**
+ * Opens an export from the account, in place of the older one that may be open
+ * for its character. A file that is followed still is.
+ */
+export async function openOnline({
+  text,
+  modified,
+}: Pick<Saved, "text" | "modified">) {
+  await loading;
+  // Throws if it is from a version that this page does not know yet.
+  readSnapshot(text, modified, known);
+  const name = characterOf(text);
+  const owner = name ? findPlayer(players, name) : undefined;
+  const player = keep(
+    {
+      text,
+      modified,
+      online: true,
+      handle: owner?.handle,
+      file: owner?.file,
+      seen: owner?.seen,
+    },
+    owner,
+  );
+  if (player === shown)
+    show(player, onlyOnline(player) ? "once" : current.link);
+  else if (!shown && current.status === "closed") {
+    session++;
+    pick(player, "once");
+  } else update({ players: listed() });
+}
+
+/** Closes what is only here from the account, but for these characters. */
+export async function closeOnline(saved: string[] = []) {
+  await loading;
+  const closing = players.filter(
+    (player) =>
+      onlyOnline(player) &&
+      !saved.some((name) => findPlayer([player], name) !== undefined),
+  );
+  if (!closing.length) return;
+  players = players.filter((player) => !closing.includes(player));
+  await Promise.all(closing.map(forget));
+  if (!shown || !closing.includes(shown)) return update({ players: listed() });
+  session++;
+  shown = undefined;
+  const next = latestPlayer();
+  if (next) await showPlayer(next.id);
+  else update(closed);
+}
+
 /** Closes every file and deletes this browser's copies of them. */
 export async function clearFiles() {
   const id = ++session;
@@ -732,15 +819,7 @@ export async function clearFiles() {
   // First, so that the page only looks closed once nothing is kept.
   await database("readwrite", (store) => store.clear()).catch(() => {});
   if (id !== session) return;
-  update({
-    status: "closed",
-    data: undefined,
-    players: [],
-    player: undefined,
-    link: "once",
-    canRefresh: false,
-    problem: undefined,
-  });
+  update(closed);
 }
 
 export const dismissProblem = () => update({ problem: undefined });

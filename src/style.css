@@ -454,7 +454,7 @@ button {
   column-gap: calc(8 * var(--osrs-px));
   color: #c9c0ad;
 }
-.share-links .open-problem {
+.share-links :is(.open-problem, .name-form) {
   flex-basis: 100%;
 }
 /* Keeps a link's details off its buttons, and each on one line. */
@@ -468,6 +468,28 @@ button {
   .share-links .osrs-button {
     padding-inline: calc(4 * var(--osrs-px));
   }
+}
+
+/* ---------- Account ---------- */
+.share-link > b {
+  color: var(--osrs-white);
+  overflow-wrap: anywhere;
+}
+.share-links .name-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(4 * var(--osrs-px)) calc(6 * var(--osrs-px));
+  text-align: left;
+}
+.share-links .name-form label {
+  flex-basis: 100%;
+}
+.account-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: calc(6 * var(--osrs-px));
 }
 
 /* ---------- Window ---------- */
@@ -718,6 +740,11 @@ button {
     flex: 1;
     flex-wrap: nowrap;
     justify-content: flex-end;
+  }
+  /* There is less here, which fits in one row in the usual order. */
+  .page-fitted .bar-end {
+    order: 1;
+    flex: none;
   }
   /* Shares the logo's row with the menu, however long the name is. */
   .character-select {

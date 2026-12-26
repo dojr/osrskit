@@ -192,6 +192,10 @@ const sections: { title: string; questions: [string, ReactNode][] }[] = [
               the top of the page tells you how to start them again.
             </li>
             <li>
+              <b>From your account</b>: this is what you saved from another
+              device. It gets that device's later exports too.
+            </li>
+            <li>
               <b>Not live</b>: this browser can't update by itself, or you
               opened a CSV. Press <b>Storage folder</b> at the top right, then{" "}
               <b>Refresh</b> to see your newest export. If it isn't there,
@@ -203,10 +207,32 @@ const sections: { title: string; questions: [string, ReactNode][] }[] = [
       [
         "Can I use it on my phone?",
         <p>
-          Yes, but it won't update by itself, because the file is on your
-          computer. Send a copy of storage.json to your phone and open it here.
-          Send a new copy when you want to see changes.
+          Yes. Save your character to an account on your computer, then log in
+          to the same account on your phone. Or send a copy of storage.json to
+          your phone and open it here, but that won't update by itself.
         </p>,
+      ],
+      [
+        "How do I see my storage on another device?",
+        <>
+          <ol>
+            <li>
+              Open your export on your computer, press <b>Log in</b> at the top
+              right and log in with Discord.
+            </li>
+            <li>
+              Press <b>Save</b> beside each character you want in your account.
+            </li>
+            <li>Log in with the same Discord account on the other device.</li>
+          </ol>
+          <p>
+            Your account keeps one export for each character, always the newest.
+            Later exports are saved by themselves while this site is open on
+            your computer, and other devices show them within a few minutes.
+            Leagues and Deadman count as separate characters, and an account has
+            room for 30. Your loot and favourites aren't saved.
+          </p>
+        </>,
       ],
     ],
   },
@@ -281,11 +307,12 @@ const sections: { title: string; questions: [string, ReactNode][] }[] = [
       [
         "Are my files uploaded anywhere?",
         <p>
-          Only if you create a link to share, which uploads a copy of what you
-          share. Otherwise your browser reads your export and loot on your own
-          device, and they're never sent to us. Item pictures are loaded from
-          RuneLite's website, so it can see which pictures your browser asks
-          for, but not your character name or how many you have.
+          Only if you save a character to your account, or create a link to
+          share, which uploads a copy of what you share. Otherwise your browser
+          reads your export and loot on your own device, and they're never sent
+          to us. Item pictures are loaded from RuneLite's website, so it can see
+          which pictures your browser asks for, but not your character name or
+          how many you have.
         </p>,
       ],
       [
@@ -329,6 +356,21 @@ const sections: { title: string; questions: [string, ReactNode][] }[] = [
         </>,
       ],
       [
+        "What does my account keep?",
+        <>
+          <p>
+            Your Discord user ID and display name, and the newest export of each
+            character you save. Discord doesn't give us your email, messages or
+            servers. Only you can see what you save, unless you also share it.
+          </p>
+          <p>
+            Press <b>Account</b> at the top right, then <b>Remove</b> to delete
+            a character from it, or <b>Delete account</b> to delete everything
+            straight away and log out on all your devices.
+          </p>
+        </>,
+      ],
+      [
         "What's in the export?",
         <p>
           Your character's name, what you have stored and where, and your boats.
@@ -350,8 +392,10 @@ const sections: { title: string; questions: [string, ReactNode][] }[] = [
           it, press <b>Storage folder</b> at the top right of the Storage Log,
           then <b>Clear folder</b>. That closes every character. For loot, open{" "}
           <b>Loot files</b> on the Loot page and press <b>Clear saved loot</b>.
-          Download a backup first if you want to keep it. The files on your
-          computer, your favourites and any links you shared stay. Do this if
+          Download a backup first if you want to keep it. If you're logged in,
+          press <b>Account</b>, then <b>Log out</b> to close the characters that
+          came from your account. The files on your computer, your favourites,
+          what's in your account and any links you shared stay. Do this if
           you're on a shared computer.
         </p>,
       ],

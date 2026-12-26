@@ -31,16 +31,17 @@ export function withCharacter(text: string, name?: string) {
     : text;
 }
 
-/** The game does not tell names apart by case, or spaces from underscores. */
-const sameName = (a: string, b: string) => {
-  const [first, second] = [a, b].map((name) =>
-    name.trim().toLowerCase().replaceAll("_", " "),
-  );
-  return first === second;
-};
+/** The same for every way to write a character's name, as the game sees it. */
+export const nameKey = (name: string) =>
+  name.trim().toLowerCase().replaceAll("_", " ");
 
-export const findPlayer = <T extends Owned>(players: T[], name: string) =>
-  players.find((player) => player.name && sameName(player.name, name));
+export const findPlayer = <T extends Pick<Owned, "name">>(
+  players: T[],
+  name: string,
+) =>
+  players.find(
+    (player) => player.name && nameKey(player.name) === nameKey(name),
+  );
 
 /**
  * The player that a file's latest text is for, or nothing if it is someone new.

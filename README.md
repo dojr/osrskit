@@ -11,7 +11,7 @@ npm ci
 npm run dev
 ```
 
-Open the [Storage Log](http://localhost:5174/storage-log) or use the address Vite prints. Run `npm run build` for the production build and TypeScript check, then `npm run preview` to preview it. The development server and the preview both use Cloudflare's Workers runtime, as the live site does.
+Open the [Storage Log](http://localhost:5174/storage-log) or use the address Vite prints. Run `npm run build` for the production build and TypeScript check, then `npm run preview` to preview it. The development server and the preview both use Cloudflare's Workers runtime, as the live site does. Logging in needs [some setup](#accounts) first.
 
 ## Deploy
 
@@ -33,7 +33,7 @@ Storage Log and Ships show the file the plugin saves. Pick the plugin on either 
 
 Enable OSRSKit in RuneLite, log in and open the storage locations you want to record. Then press **Export now** in the plugin's sidebar panel, or turn on **Export automatically** in its settings to export at most once an hour. Closing RuneLite leaves the last export in place.
 
-The browser reads the file itself. The site's server only receives it when it is [shared](#sharing), and otherwise only provides public price lists. Item icons load from RuneLite's site by item ID. The site never writes to the export.
+The browser reads the file itself. The site's server only receives it when it is [shared](#sharing) or [saved to an account](#accounts), and otherwise only provides public price lists. Item icons load from RuneLite's site by item ID. The site never writes to the export.
 
 - **Chrome, Edge and other Chromium browsers on a computer** follow the file. The page checks it every two seconds while it is visible, so it updates soon after the plugin saves. After reloading or reopening the site, the browser may ask before the files can be read again. Press **Refresh**, then choose **Allow on every visit** to skip that. The page remembers the chosen folder, so **Refresh** also finds new characters and CSVs in it.
 - **Firefox on a computer** follows the file too, but only until the site is closed. Choose the folder again to resume. Firefox forgets chosen files on every reload, so a service worker, `public/keep-files.js`, holds on to them meanwhile. It stops about 30 seconds after the last page is closed, is not there in private windows and does not touch any requests. `src/kept-files.ts` talks to it. This relies on Firefox reading the current contents of a file that was chosen earlier, which other browsers refuse and a later version might too.
@@ -90,6 +90,45 @@ Discord and other chats show a preview with the link: the location, how many ite
 The dialog shows the same preview before anything is uploaded. **Copy image** copies it as one picture, text included, to paste into a chat instead of a link. The browser draws that one itself, so nothing is sent to the server.
 
 `src/shares.server.ts` stores the exports, `src/shares.ts` creates and opens links, and `src/share-dialog.tsx` is the dialog. `src/share-preview.ts` sums up an export and `src/item-image.ts` draws its items, for `src/share-image.server.ts` on the server and `src/share-picture.tsx` in the browser.
+
+## Accounts
+
+**Log in** at the top right logs in with Discord. **Account** then lists every character that is open, and **Save** beside one uploads its export. Each character has a single export in an account, which later ones replace, and an account has up to 30 characters. Special worlds such as Deadman count as another character, as they do in the list. Characters that are not saved stay in the browser, as do loot and favourites.
+
+Logging in on another device opens the saved characters there. The newest export wins on both sides: a page that reads a newer one from its file saves it, and one that has an older one replaces it. Pages look for changes every five minutes and when they are shown again. A character that was removed on one device is not saved again by another. Logging out closes the characters that only came from the account, and **Delete account** deletes everything at once.
+
+Accounts are kept in a D1 database, the `ACCOUNTS` binding in `cloudflare.config.ts`, with its tables in `migrations`. It has Discord's user ID and display name, the exports, and hashes of the session tokens. Discord is only asked for `identify`, and its own token is dropped after reading those two. Sessions last 90 days, in a cookie that scripts and other sites cannot use. TanStack Start refuses calls to the server from other origins by default.
+
+`src/account.server.ts` logs in and stores, `src/account.ts` keeps the browser and the account the same, with the rules for that in `src/account-sync.ts`, and `src/account-dialog.tsx` is the dialog.
+
+### Setup
+
+Create an application in the [Discord Developer Portal](https://discord.com/developers/applications). Under **OAuth2**, copy the client ID and secret, and add these redirects.
+
+```text
+https://osrskit.diarrhea.dev/auth/callback
+http://localhost:5174/auth/callback
+```
+
+For local development, put both in `.dev.vars`, which Git ignores, and create the tables. The database is in `.cloudflare/state`. The preview has its own without tables, so accounts only work in the development server.
+
+```sh
+DISCORD_CLIENT_ID=...
+DISCORD_CLIENT_SECRET=...
+```
+
+```sh
+npm run db:local
+```
+
+For the live site, add both as secrets to the `osrskit` Worker before deploying, in the Cloudflare dashboard under **Settings**, then **Variables and Secrets**. The first deploy creates the database. Then find its ID and create the tables. Logging in fails until that is done, while the rest of the site works.
+
+```sh
+npx cf d1 list --name osrskit-accounts
+npx cf d1 migrations apply <id>
+```
+
+Run the last command again whenever `migrations` has a new file, before deploying the code that needs it.
 
 ## Ships
 

@@ -16,6 +16,8 @@ import { Route as FaqRouteImport } from './routes/faq'
 import { Route as LootRouteImport } from './routes/loot'
 import { Route as ShipsRouteImport } from './routes/ships'
 import { Route as StorageLogRouteImport } from './routes/storage-log'
+import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
+import { Route as AuthLoginRouteImport } from './routes/auth.login'
 import { Route as ShareImageIdRouteImport } from './routes/share-image.$id'
 
 const IndexRoute = IndexRouteImport.update({
@@ -53,6 +55,16 @@ const StorageLogRoute = StorageLogRouteImport.update({
   path: '/storage-log',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthCallbackRoute = AuthCallbackRouteImport.update({
+  id: '/auth/callback',
+  path: '/auth/callback',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthLoginRoute = AuthLoginRouteImport.update({
+  id: '/auth/login',
+  path: '/auth/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ShareImageIdRoute = ShareImageIdRouteImport.update({
   id: '/share-image/$id',
   path: '/share-image/$id',
@@ -67,6 +79,8 @@ export interface FileRoutesByFullPath {
   '/loot': typeof LootRoute
   '/ships': typeof ShipsRoute
   '/storage-log': typeof StorageLogRoute
+  '/auth/callback': typeof AuthCallbackRoute
+  '/auth/login': typeof AuthLoginRoute
   '/share-image/$id': typeof ShareImageIdRoute
 }
 export interface FileRoutesByTo {
@@ -77,6 +91,8 @@ export interface FileRoutesByTo {
   '/loot': typeof LootRoute
   '/ships': typeof ShipsRoute
   '/storage-log': typeof StorageLogRoute
+  '/auth/callback': typeof AuthCallbackRoute
+  '/auth/login': typeof AuthLoginRoute
   '/share-image/$id': typeof ShareImageIdRoute
 }
 export interface FileRoutesById {
@@ -88,6 +104,8 @@ export interface FileRoutesById {
   '/loot': typeof LootRoute
   '/ships': typeof ShipsRoute
   '/storage-log': typeof StorageLogRoute
+  '/auth/callback': typeof AuthCallbackRoute
+  '/auth/login': typeof AuthLoginRoute
   '/share-image/$id': typeof ShareImageIdRoute
 }
 export interface FileRouteTypes {
@@ -100,6 +118,8 @@ export interface FileRouteTypes {
     | '/loot'
     | '/ships'
     | '/storage-log'
+    | '/auth/callback'
+    | '/auth/login'
     | '/share-image/$id'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -110,6 +130,8 @@ export interface FileRouteTypes {
     | '/loot'
     | '/ships'
     | '/storage-log'
+    | '/auth/callback'
+    | '/auth/login'
     | '/share-image/$id'
   id:
     | '__root__'
@@ -120,6 +142,8 @@ export interface FileRouteTypes {
     | '/loot'
     | '/ships'
     | '/storage-log'
+    | '/auth/callback'
+    | '/auth/login'
     | '/share-image/$id'
   fileRoutesById: FileRoutesById
 }
@@ -131,6 +155,8 @@ export interface RootRouteChildren {
   LootRoute: typeof LootRoute
   ShipsRoute: typeof ShipsRoute
   StorageLogRoute: typeof StorageLogRoute
+  AuthCallbackRoute: typeof AuthCallbackRoute
+  AuthLoginRoute: typeof AuthLoginRoute
   ShareImageIdRoute: typeof ShareImageIdRoute
 }
 
@@ -185,6 +211,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StorageLogRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/auth/callback': {
+      id: '/auth/callback'
+      path: '/auth/callback'
+      fullPath: '/auth/callback'
+      preLoaderRoute: typeof AuthCallbackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/auth/login': {
+      id: '/auth/login'
+      path: '/auth/login'
+      fullPath: '/auth/login'
+      preLoaderRoute: typeof AuthLoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/share-image/$id': {
       id: '/share-image/$id'
       path: '/share-image/$id'
@@ -203,6 +243,8 @@ const rootRouteChildren: RootRouteChildren = {
   LootRoute: LootRoute,
   ShipsRoute: ShipsRoute,
   StorageLogRoute: StorageLogRoute,
+  AuthCallbackRoute: AuthCallbackRoute,
+  AuthLoginRoute: AuthLoginRoute,
   ShareImageIdRoute: ShareImageIdRoute,
 }
 export const routeTree = rootRouteImport
