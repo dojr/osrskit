@@ -23,7 +23,7 @@ import type { Item } from "../data";
 import { CopyPath, CopyPathItem, localPath, pasteHint } from "../copy-path";
 import { ItemMenu } from "../favourites";
 import type { MissingPiece } from "../house-sets";
-import { onPhone } from "../linked-file";
+import { onPhone, showPlayer, useLinkedFile } from "../linked-file";
 import { NameForm } from "../name-form";
 import {
   alphabetical,
@@ -57,6 +57,7 @@ import {
   useLoot,
 } from "../loot-state";
 import { loadKills, type Loot } from "../loot-store";
+import { findPlayer } from "../players";
 import { loadItems, type ItemList } from "../prices";
 import {
   OptionSelect,
@@ -534,8 +535,18 @@ function LootPage() {
       );
     return [...last].sort((a, b) => b[1] - a[1]).map(([key]) => key);
   }, [loot]);
+  // Whoever is picked on the other pages, unless this one was asked for someone.
+  // One that they do not have loot of leaves it at the latest.
+  const { players, player, status: opening } = useLinkedFile();
+  const shownName = players.find(({ id }) => id === player)?.name;
+  const named = characters.map((key) => ({
+    key,
+    name: loot ? characterLabel(key, loot.characters) : undefined,
+  }));
   const character =
-    characters.find((key) => key === search.character) ?? characters[0];
+    characters.find((key) => key === search.character) ??
+    (shownName && findPlayer(named, shownName)?.key) ??
+    characters[0];
 
   const find = useCallback<FindItem>(
     (id) => list?.find(id, loot?.items[id]) ?? ["Item " + id],
@@ -558,8 +569,13 @@ function LootPage() {
     </div>
   );
 
-  // Hidden until it is known which of the two sizes is next.
-  if (!loot)
+  // Hidden until it is known which of the two sizes is next, and whose loot it is.
+  if (
+    !loot ||
+    (character &&
+      !search.character &&
+      (opening === "starting" || opening === "reopening"))
+  )
     return (
       <Shell title="Loot" closable className="page-waiting">
         {null}
@@ -710,6 +726,12 @@ function LootPage() {
               value={character}
               onChange={(key) => {
                 setQuery("");
+                // The other pages follow, if they are open there.
+                const open = findPlayer(
+                  players,
+                  characterLabel(key, loot.characters),
+                );
+                if (open) void showPlayer(open.id);
                 navigate({
                   search: { ...kept, tab: undefined, character: key },
                 });
