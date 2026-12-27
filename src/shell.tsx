@@ -18,6 +18,7 @@ import {
   ShareNotice,
   ShareStatus,
 } from "./file-status";
+import { AccountButton } from "./account-dialog";
 import { Logo } from "./logo";
 import { PlayersMenu } from "./players-menu";
 
@@ -87,12 +88,11 @@ export function Shell({
           </nav>
           {barStart}
         </div>
-        {(bar || own) && (
-          <div className="bar-end">
-            {bar}
-            {own && <PlayersMenu />}
-          </div>
-        )}
+        <div className="bar-end">
+          {bar}
+          {own && <PlayersMenu />}
+          <AccountButton />
+        </div>
       </header>
       {fromExport && (share ? <ShareNotice /> : <FileNotice />)}
       <main>

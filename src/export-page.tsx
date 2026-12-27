@@ -191,7 +191,8 @@ function OpenFile() {
         </>
       )}
       <p className="open-private">
-        Your export stays in this browser unless you share it.
+        Your export stays in this browser unless you share it or save it to your
+        account.
       </p>
       <Link to="/faq" className="faq-link">
         Need help? Read the FAQ

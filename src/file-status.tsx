@@ -83,28 +83,30 @@ export function ChooseExports({
   );
 }
 
+/** Says whose the shown file is, with the favourites it had without a name. */
+export function nameShown(name: string) {
+  copyFavourites(name);
+  namePlayer(name);
+}
+
 /** Asks whose the shown file is, once there are others to tell it from. */
 function WhoseFile() {
   const { players, player } = useLinkedFile();
   const shown = players.find(({ id }) => id === player);
   if (!shown || shown.name || players.length < 2) return null;
-  function save(name: string) {
-    copyFavourites(name);
-    namePlayer(name);
-  }
   return (
     <NameForm
       key={shown.id}
       className="alert pile file-notice"
       label="This file doesn't say whose it is. Who is this?"
-      save={save}
+      save={nameShown}
     >
       {/* This may be a newer file of theirs. */}
       {players.map(
         ({ id, name, nameless }) =>
           name &&
           nameless && (
-            <Button key={id} size="sm" onClick={() => save(name)}>
+            <Button key={id} size="sm" onClick={() => nameShown(name)}>
               {name}
             </Button>
           ),
@@ -226,9 +228,10 @@ const liveHint =
 
 /** Whether the page updates itself, and how old what it shows is. */
 export function FileStatus() {
-  const { data, link } = useLinkedFile();
+  const { data, link, players, player } = useLinkedFile();
   if (!data) return null;
   const live = link === "live";
+  const online = players.find(({ id }) => id === player)?.online;
   return (
     <footer>
       {live ? (
@@ -239,7 +242,13 @@ export function FileStatus() {
           <TooltipContent>{liveHint}</TooltipContent>
         </Tooltip>
       ) : (
-        <span>{link === "once" ? "Not live" : "Paused"}</span>
+        <span>
+          {online
+            ? "From your account"
+            : link === "once"
+              ? "Not live"
+              : "Paused"}
+        </span>
       )}
       <ExportAge saved={data.saved} />
       {data.prices?.complete === false && (

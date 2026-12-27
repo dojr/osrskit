@@ -1,6 +1,6 @@
 import { bindings, defineConfig } from "cf/config";
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   worker: {
     name: "osrskit",
     entrypoint: "@tanstack/react-start/server-entry",
@@ -16,6 +16,24 @@ export default defineConfig({
         namespace: "1001",
         simple: { limit: 5, period: 60 },
       }),
+      // Accounts and the exports saved to them. The first deploy creates it, and
+      // its tables come from migrations/.
+      ACCOUNTS: bindings.d1({
+        name: "osrskit-accounts",
+        // The one on this computer, which `npm run db:local` adds the tables to.
+        id:
+          mode === "development"
+            ? "00000000-0000-4000-8000-000000000001"
+            : undefined,
+      }),
+      // Logins from one address, and what one account saves and opens.
+      ACCOUNT_LIMIT: bindings.rateLimit({
+        namespace: "1002",
+        simple: { limit: 60, period: 60 },
+      }),
+      // From the Discord application that people log in with.
+      DISCORD_CLIENT_ID: bindings.secret(),
+      DISCORD_CLIENT_SECRET: bindings.secret(),
     },
   },
-});
+}));

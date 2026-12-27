@@ -54,12 +54,15 @@ export function PlayersMenu() {
           <DropdownMenuItem onClick={() => chooseExports(input.current)}>
             {chooseLabel()}
           </DropdownMenuItem>
-          <DropdownMenuItem
-            title="Closes everyone listed and deletes this browser's copies. The files themselves are kept."
-            onClick={() => void clearFiles()}
-          >
-            {onPhone() ? "Clear files" : "Clear folder"}
-          </DropdownMenuItem>
+          {/* What is only here from the account would come right back. */}
+          {players.some(({ online }) => !online) && (
+            <DropdownMenuItem
+              title="Closes everyone listed and deletes this browser's copies. The files themselves are kept, and so is what's saved to your account."
+              onClick={() => void clearFiles()}
+            >
+              {onPhone() ? "Clear files" : "Clear folder"}
+            </DropdownMenuItem>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
       {/* Outside the menu, which is gone once a folder is picked. */}

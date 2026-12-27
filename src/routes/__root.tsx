@@ -4,6 +4,7 @@ import {
   Scripts,
   Outlet,
 } from "@tanstack/react-router";
+import { AccountDialog } from "../account-dialog";
 import { FileDrop } from "../file-drop";
 import bold12 from "../fonts/runescape-bold-12.woff2";
 import plain11 from "../fonts/runescape-plain-11.woff2";
@@ -36,6 +37,7 @@ export const Route = createRootRoute({
       <body className="osrs osrs-text">
         <Outlet />
         <FileDrop />
+        <AccountDialog />
         <Scripts />
       </body>
     </html>
