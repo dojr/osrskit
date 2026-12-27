@@ -19,8 +19,11 @@ import { Route as ShipsRouteImport } from './routes/ships'
 import { Route as StorageLogRouteImport } from './routes/storage-log'
 import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
 import { Route as AuthLoginRouteImport } from './routes/auth.login'
+import { Route as ConvertIndexRouteImport } from './routes/convert.index'
+import { Route as DinkTokenRouteImport } from './routes/dink.$token'
 import { Route as ScreenshotFileRouteImport } from './routes/screenshot.$file'
 import { Route as ShareImageIdRouteImport } from './routes/share-image.$id'
+import { Route as ConvertUserHashRouteImport } from './routes/convert.$user.$hash'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -72,6 +75,16 @@ const AuthLoginRoute = AuthLoginRouteImport.update({
   path: '/auth/login',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ConvertIndexRoute = ConvertIndexRouteImport.update({
+  id: '/convert/',
+  path: '/convert/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DinkTokenRoute = DinkTokenRouteImport.update({
+  id: '/dink/$token',
+  path: '/dink/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ScreenshotFileRoute = ScreenshotFileRouteImport.update({
   id: '/screenshot/$file',
   path: '/screenshot/$file',
@@ -80,6 +93,11 @@ const ScreenshotFileRoute = ScreenshotFileRouteImport.update({
 const ShareImageIdRoute = ShareImageIdRouteImport.update({
   id: '/share-image/$id',
   path: '/share-image/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ConvertUserHashRoute = ConvertUserHashRouteImport.update({
+  id: '/convert/$user/$hash',
+  path: '/convert/$user/$hash',
   getParentRoute: () => rootRouteImport,
 } as any)
 
@@ -94,8 +112,11 @@ export interface FileRoutesByFullPath {
   '/storage-log': typeof StorageLogRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/login': typeof AuthLoginRoute
+  '/dink/$token': typeof DinkTokenRoute
   '/screenshot/$file': typeof ScreenshotFileRoute
   '/share-image/$id': typeof ShareImageIdRoute
+  '/convert/': typeof ConvertIndexRoute
+  '/convert/$user/$hash': typeof ConvertUserHashRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -108,8 +129,11 @@ export interface FileRoutesByTo {
   '/storage-log': typeof StorageLogRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/login': typeof AuthLoginRoute
+  '/dink/$token': typeof DinkTokenRoute
   '/screenshot/$file': typeof ScreenshotFileRoute
   '/share-image/$id': typeof ShareImageIdRoute
+  '/convert': typeof ConvertIndexRoute
+  '/convert/$user/$hash': typeof ConvertUserHashRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -123,8 +147,11 @@ export interface FileRoutesById {
   '/storage-log': typeof StorageLogRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/login': typeof AuthLoginRoute
+  '/dink/$token': typeof DinkTokenRoute
   '/screenshot/$file': typeof ScreenshotFileRoute
   '/share-image/$id': typeof ShareImageIdRoute
+  '/convert/': typeof ConvertIndexRoute
+  '/convert/$user/$hash': typeof ConvertUserHashRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -139,8 +166,11 @@ export interface FileRouteTypes {
     | '/storage-log'
     | '/auth/callback'
     | '/auth/login'
+    | '/dink/$token'
     | '/screenshot/$file'
     | '/share-image/$id'
+    | '/convert/'
+    | '/convert/$user/$hash'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -153,8 +183,11 @@ export interface FileRouteTypes {
     | '/storage-log'
     | '/auth/callback'
     | '/auth/login'
+    | '/dink/$token'
     | '/screenshot/$file'
     | '/share-image/$id'
+    | '/convert'
+    | '/convert/$user/$hash'
   id:
     | '__root__'
     | '/'
@@ -167,8 +200,11 @@ export interface FileRouteTypes {
     | '/storage-log'
     | '/auth/callback'
     | '/auth/login'
+    | '/dink/$token'
     | '/screenshot/$file'
     | '/share-image/$id'
+    | '/convert/'
+    | '/convert/$user/$hash'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -182,8 +218,11 @@ export interface RootRouteChildren {
   StorageLogRoute: typeof StorageLogRoute
   AuthCallbackRoute: typeof AuthCallbackRoute
   AuthLoginRoute: typeof AuthLoginRoute
+  DinkTokenRoute: typeof DinkTokenRoute
   ScreenshotFileRoute: typeof ScreenshotFileRoute
   ShareImageIdRoute: typeof ShareImageIdRoute
+  ConvertIndexRoute: typeof ConvertIndexRoute
+  ConvertUserHashRoute: typeof ConvertUserHashRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -258,6 +297,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthLoginRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/convert/': {
+      id: '/convert/'
+      path: '/convert'
+      fullPath: '/convert/'
+      preLoaderRoute: typeof ConvertIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/dink/$token': {
+      id: '/dink/$token'
+      path: '/dink/$token'
+      fullPath: '/dink/$token'
+      preLoaderRoute: typeof DinkTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/screenshot/$file': {
       id: '/screenshot/$file'
       path: '/screenshot/$file'
@@ -270,6 +323,13 @@ declare module '@tanstack/react-router' {
       path: '/share-image/$id'
       fullPath: '/share-image/$id'
       preLoaderRoute: typeof ShareImageIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/convert/$user/$hash': {
+      id: '/convert/$user/$hash'
+      path: '/convert/$user/$hash'
+      fullPath: '/convert/$user/$hash'
+      preLoaderRoute: typeof ConvertUserHashRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -286,8 +346,11 @@ const rootRouteChildren: RootRouteChildren = {
   StorageLogRoute: StorageLogRoute,
   AuthCallbackRoute: AuthCallbackRoute,
   AuthLoginRoute: AuthLoginRoute,
+  DinkTokenRoute: DinkTokenRoute,
   ScreenshotFileRoute: ScreenshotFileRoute,
   ShareImageIdRoute: ShareImageIdRoute,
+  ConvertIndexRoute: ConvertIndexRoute,
+  ConvertUserHashRoute: ConvertUserHashRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

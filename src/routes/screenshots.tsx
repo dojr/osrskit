@@ -17,9 +17,9 @@ import {
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { loginUrl, useAccount } from "../account";
+import { loginUrl, showAccount, useAccount, type Account } from "../account";
 import { ConfirmButton } from "../confirm-button";
-import { showPlayer, useLinkedFile } from "../linked-file";
+import { onPhone, showPlayer, useLinkedFile } from "../linked-file";
 import { alphabetical } from "../log-sort";
 import { findPlayer } from "../players";
 import {
@@ -34,6 +34,7 @@ import {
 } from "../screenshot-list";
 import {
   deleteScreenshot,
+  knownCharacters,
   loadCharacters,
   loadScreenshots,
   pictureUrl,
@@ -50,6 +51,7 @@ import {
   tabClass,
 } from "../shell";
 import { fmt } from "../storage";
+import { UploadDialog } from "../upload-dialog";
 import "../screenshots.css";
 
 type ScreenshotsSearch = {
@@ -107,21 +109,16 @@ const joined = ({ events }: Screenshot, part: "title" | "detail") =>
     .filter(Boolean)
     .join(", ");
 
-/** What was loaded before, so that coming back to the page does not wait. */
-let lastCharacters: ScreenshotCharacter[] | undefined;
 /** Everyone in the account who has screenshots, once someone is logged in. */
 function useCharacters(loggedIn: boolean) {
-  const [characters, setCharacters] = useState(lastCharacters);
+  const [characters, setCharacters] = useState(knownCharacters);
   const [failed, setFailed] = useState(false);
   const missing = loggedIn && !characters && !failed;
   useEffect(() => {
     if (!missing) return;
     let current = true;
     loadCharacters().then(
-      (found) => {
-        lastCharacters = found;
-        if (current) setCharacters(found);
-      },
+      (found) => current && setCharacters(found),
       () => current && setFailed(true),
     );
     return () => {
@@ -133,7 +130,6 @@ function useCharacters(loggedIn: boolean) {
     failed,
     /** Asks again, such as when they changed. */
     reload() {
-      lastCharacters = undefined;
       setCharacters(undefined);
       setFailed(false);
     },
@@ -437,6 +433,7 @@ const Failed = ({ retry }: { retry: () => void }) => (
 );
 
 function ScreenshotsPage() {
+  const navigate = Route.useNavigate();
   const { account, failed } = useAccount();
   const { characters, failed: missing, reload } = useCharacters(!!account);
   if (account === undefined)
@@ -461,27 +458,53 @@ function ScreenshotsPage() {
         )}
       </Message>
     );
+  /** Shows whoever some were added to. */
+  const added = (character: string) => {
+    reload();
+    void navigate({ search: { character } });
+  };
   if (missing) return <Failed retry={reload} />;
   if (!characters) return <Waiting />;
   if (!characters.length)
     return (
       <Message>
         <p>There are no screenshots in your account.</p>
-        <p className="share-note">
-          Adding them on this page isn't possible yet.
+        <p>
+          You can add those that RuneLite has taken, and the Dink plugin can add
+          new ones as you play.
         </p>
+        <div className="share-actions">
+          <UploadDialog account={account} added={added}>
+            Add screenshots
+          </UploadDialog>
+          <Button variant="tile" onClick={() => showAccount(true)}>
+            Set up Dink
+          </Button>
+        </div>
       </Message>
     );
-  return <Gallery characters={characters} reload={reload} />;
+  return (
+    <Gallery
+      account={account}
+      characters={characters}
+      reload={reload}
+      added={added}
+    />
+  );
 }
 
 function Gallery({
+  account,
   characters,
   reload,
+  added,
 }: {
+  account: Account;
   characters: ScreenshotCharacter[];
   /** Looks up again who has screenshots. */
   reload: () => void;
+  /** Called when some were added, with whose they are. */
+  added: (character: string) => void;
 }) {
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
@@ -694,6 +717,16 @@ function Gallery({
                     value={query}
                     onChange={setQuery}
                   />
+                  {!onPhone() && (
+                    <UploadDialog
+                      size="sm"
+                      account={account}
+                      shown={character.name}
+                      added={added}
+                    >
+                      Add screenshots
+                    </UploadDialog>
+                  )}
                 </div>
               }
             />

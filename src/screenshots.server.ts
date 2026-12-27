@@ -1,5 +1,6 @@
 import { env } from "cloudflare:workers";
-import { requireUser, sessionUser } from "./account.server";
+import { requireUser, sessionUser, unused } from "./account.server";
+import { originalKey, pictureKeys } from "./pictures.server";
 import type { ScreenshotCursor } from "./screenshot-list";
 import type { ScreenshotCharacter } from "./screenshots";
 
@@ -34,9 +35,9 @@ export async function listScreenshots(
   const { id } = await requireUser();
   const list = await env.ACCOUNTS.prepare(
     `SELECT json_group_array(json_array(
-         taken, kind, title, hash, number, value, width, height)) AS list
+         taken, kind, title, hash, number, value, width, height, tier)) AS list
      FROM (
-       SELECT taken, kind, title, hash, number, value, width, height
+       SELECT taken, kind, title, hash, number, value, width, height, tier
        FROM screenshot_events JOIN screenshots USING (user_id, hash)
        WHERE character_id =
            (SELECT id FROM characters WHERE id = ? AND user_id = ?)
@@ -47,12 +48,6 @@ export async function listScreenshots(
     .first<string>("list");
   return { list: list ?? "[]", pageSize };
 }
-
-/** Where a picture is kept, which is under whoever it belongs to. */
-const pictureKeys = (user: string, hash: string) => [
-  `${user}/${hash}.webp`,
-  `${user}/${hash}-thumb.webp`,
-];
 
 /** Deletes a picture, whatever it was taken for. */
 export async function removeScreenshot(hash: string) {
@@ -65,11 +60,7 @@ export async function removeScreenshot(hash: string) {
     ).bind(id, hash),
     // Whoever was only kept for their screenshots goes with the last one.
     env.ACCOUNTS.prepare(
-      `DELETE FROM characters WHERE user_id = ?
-         AND NOT EXISTS
-           (SELECT 1 FROM exports WHERE character_id = characters.id)
-         AND NOT EXISTS
-           (SELECT 1 FROM screenshot_events WHERE character_id = characters.id)`,
+      `DELETE FROM characters WHERE user_id = ? AND ${unused}`,
     ).bind(id),
   ]);
 }
@@ -82,7 +73,12 @@ export async function screenshotImage(file: string) {
   const user = /^[0-9a-f]{64}(-thumb)?\.webp$/.test(file)
     ? await sessionUser()
     : null;
-  const picture = user && (await env.SCREENSHOTS.get(`${user.id}/${file}`));
+  const converted = user && (await env.SCREENSHOTS.get(`${user.id}/${file}`));
+  // Until then it is shown as it came, also in place of the thumbnail.
+  const picture =
+    converted ||
+    (user &&
+      (await env.SCREENSHOTS.get(originalKey(user.id, file.slice(0, 64)))));
   if (!picture)
     return new Response("Not found", {
       status: 404,
@@ -90,12 +86,16 @@ export async function screenshotImage(file: string) {
     });
   return new Response(picture.body, {
     headers: {
-      "Content-Type": "image/webp",
+      "Content-Type": converted
+        ? "image/webp"
+        : (picture.httpMetadata?.contentType ?? "application/octet-stream"),
       "Content-Length": String(picture.size),
       "X-Content-Type-Options": "nosniff",
       // It never changes, but the browser may only use its copy for as long as
       // the same person is logged in, which the cookie tells it.
-      "Cache-Control": "private, max-age=31536000, immutable",
+      "Cache-Control": converted
+        ? "private, max-age=31536000, immutable"
+        : "private, max-age=3600",
       Vary: "Cookie",
     },
   });

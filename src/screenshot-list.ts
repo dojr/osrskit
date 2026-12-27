@@ -8,6 +8,7 @@ export type ScreenshotRow = [
   value: number | null,
   width: number,
   height: number,
+  tier: string | null,
 ];
 /** The last one of a list, which the next list goes on from. */
 export type ScreenshotCursor = [
@@ -33,7 +34,7 @@ export const screenshotTabs = {
   bosses: { label: "Bosses", kinds: ["boss", "chest"] },
   clues: { label: "Clues", kinds: ["clue"] },
   drops: { label: "Drops", kinds: ["drop", "kingdom"] },
-  tasks: { label: "Tasks", kinds: ["combat-task", "league-task"] },
+  tasks: { label: "Tasks", kinds: ["combat-task", "league-task", "diary"] },
   quests: { label: "Quests", kinds: ["quest"] },
   deaths: { label: "Deaths", kinds: ["death"] },
   // And every kind that is not listed above.
@@ -46,7 +47,7 @@ const tabs = new Map(
     kinds.map((kind) => [kind as string, tab as ScreenshotTab]),
   ),
 );
-const tabOf = (kind: string) => tabs.get(kind) ?? "other";
+export const tabOf = (kind: string): ScreenshotTab => tabs.get(kind) ?? "other";
 export const inTab = ({ events }: Screenshot, tab: ScreenshotTab) =>
   events.some(({ kind }) => tabOf(kind) === tab);
 /** Whether all it shows is a death, which there can be thousands of. */
@@ -57,7 +58,6 @@ const fmt = (count: number) => count.toLocaleString("en-US");
 
 const details: Record<string, string> = {
   collection: "Collection log",
-  "combat-task": "Combat task",
   "league-task": "League task",
   chest: "Chest",
   quest: "Quest",
@@ -67,10 +67,12 @@ function describe(
   title: string,
   number: number | null,
   value: number | null,
+  tier: string | null,
 ) {
   switch (kind) {
     case "level":
-      return { title, detail: "Level " + number };
+      // Dink's way to say that it cannot go any higher.
+      return { title, detail: number === 127 ? "200M XP" : "Level " + number };
     case "boss":
       return { title, detail: "Kill count: " + fmt(number ?? 0) };
     case "clue":
@@ -83,16 +85,36 @@ function describe(
         title: (number ?? 1) > 1 ? `${title} x ${fmt(number!)}` : title,
         detail: value === null ? "Drop" : fmt(value) + " GP",
       };
+    case "death":
+      return { title, detail: value === null ? "" : `Lost ${fmt(value)} GP` };
+    case "combat-task":
+      return { title, detail: tier ? tier + " combat task" : "Combat task" };
+    case "diary":
+      return { title, detail: tier ? tier + " diary" : "Diary" };
     default:
       return { title: title || "Screenshot", detail: details[kind] ?? "" };
   }
 }
 
+/** What to call one that is not in the account yet. */
+export const describeEvent = ({
+  kind,
+  title,
+  number,
+  value,
+}: {
+  kind: string;
+  title: string;
+  number: number | null;
+  value: number | null;
+}) => describe(kind, title, number, value, null);
+
 /** Puts together what the same picture was taken for. Keeps the order. */
 export function toScreenshots(rows: ScreenshotRow[]) {
   const pictures = new Map<string, Screenshot>();
-  for (const [taken, kind, title, hash, number, value, width, height] of rows) {
-    const event = { kind, ...describe(kind, title, number, value) };
+  for (const row of rows) {
+    const [taken, kind, title, hash, number, value, width, height, tier] = row;
+    const event = { kind, ...describe(kind, title, number, value, tier) };
     const picture = pictures.get(hash);
     if (picture) picture.events.push(event);
     else pictures.set(hash, { hash, width, height, taken, events: [event] });

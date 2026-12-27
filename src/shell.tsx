@@ -68,7 +68,7 @@ export function Shell({
   // Someone's shared export stays open between the pages that show it.
   const { share } = useSearch({ strict: false });
   const own = fromExport && !share;
-  // Not for everyone, as they cannot be added on the site yet.
+  // Not for everyone, as they are kept in an account.
   const { account } = useAccount();
   return (
     <div className={className ? "page " + className : "page"}>
@@ -79,7 +79,7 @@ export function Shell({
             className="pages osrs-framed osrs-frame-equipment-metal"
             aria-label="Pages"
           >
-            {(account?.screenshots ? [...pages, screenshotsPage] : pages).map(
+            {(account ? [...pages, screenshotsPage] : pages).map(
               ({ to, label }) => (
                 <Link
                   key={to}

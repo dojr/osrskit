@@ -366,9 +366,10 @@ const sections: { title: string; questions: [string, ReactNode][] }[] = [
           <p>
             Your Discord user ID and display name, and the newest export and any
             old names of each character you save. If you have screenshots in it,
-            it keeps those with what they were taken for and when. Discord
-            doesn't give us your email, messages or servers. Only you can see
-            what you save, unless you also share it.
+            it keeps those with what they were taken for and when. For each link
+            you create for Dink, it also keeps your time zone and Dink's ID for
+            the character. Discord doesn't give us your email, messages or
+            servers. Only you can see what you save, unless you also share it.
           </p>
           <p>
             Press <b>Account</b> at the top right, then <b>Remove</b> to delete
@@ -376,6 +377,53 @@ const sections: { title: string; questions: [string, ReactNode][] }[] = [
             and log out on all your devices. A character's screenshots stay when
             you remove them. To delete one, open it on the <b>Screenshots</b>{" "}
             page and press <b>Delete</b>.
+          </p>
+        </>,
+      ],
+      [
+        "Can I add the screenshots that RuneLite took?",
+        <>
+          <p>
+            Yes, up to 100 of them. Log in on the computer you play on, open{" "}
+            <Link to="/screenshots">Screenshots</Link>, press{" "}
+            <b>Add screenshots</b> and choose RuneLite's screenshots folder. It
+            suggests pets, 99s, capes, big quests and valuable drops, and you
+            pick what to add. Nothing else in the folder leaves your computer.
+          </p>
+          <p>
+            An AI model at Cloudflare checks that each one is of the game before
+            it is saved. Cloudflare says it keeps nothing it is shown. If it
+            leaves out a real one, or adds something it shouldn't, that is a
+            mistake it can make. Only you can see what you add.
+          </p>
+        </>,
+      ],
+      [
+        "Can my screenshots be added by themselves?",
+        <>
+          <p>
+            Yes, with the{" "}
+            <a href="https://runelite.net/plugin-hub/show/dink">Dink</a> plugin
+            for RuneLite. Log in, press <b>Account</b> at the top right and
+            create a link for up to three characters. The steps to add it to
+            Dink are shown there.
+          </p>
+          <p>
+            Dink then sends a screenshot when something happens in the game,
+            such as a level or a drop, with what it was. Only you can see them.
+            It can't send older ones, and Leagues and other special worlds are
+            left out. Your account has room for 300 of them. After that, new
+            ones are skipped until you delete some.
+          </p>
+          <p>
+            Cloudflare makes them smaller so that they load faster. When it has
+            done as many as it does for free in a month, one of the site owner's
+            own computers does it instead, without keeping a copy.
+          </p>
+          <p>
+            Anyone who has a link can add screenshots to your account, but not
+            see any. If someone else got it, press <b>Delete</b> beside it and
+            create a new one.
           </p>
         </>,
       ],

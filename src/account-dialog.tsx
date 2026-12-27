@@ -25,7 +25,9 @@ import {
   useAccount,
   type Account,
 } from "./account";
+import { useAction } from "./account-action";
 import { ConfirmButton } from "./confirm-button";
+import { DinkSection } from "./dink-section";
 import { formatTimestamp } from "./export-file";
 import { nameShown } from "./file-status";
 import { useLinkedFile } from "./linked-file";
@@ -50,32 +52,6 @@ export function AccountButton() {
       {account ? "Account" : "Log in"}
     </Button>
   );
-}
-
-/** Does something with the account, and says so while it takes and if it fails. */
-function useAction(action: () => Promise<unknown>, problem: string) {
-  const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState<string>();
-  return {
-    busy,
-    run: async () => {
-      setBusy(true);
-      setFailed(undefined);
-      await action().catch((error) =>
-        setFailed(
-          error instanceof Error && error.message === "Too many characters"
-            ? "Your account is full. Remove another character first."
-            : problem,
-        ),
-      );
-      setBusy(false);
-    },
-    problem: failed && (
-      <p className="open-problem" role="alert">
-        {failed}
-      </p>
-    ),
-  };
 }
 
 type Row = {
@@ -296,6 +272,7 @@ function LoggedIn({ account }: { account: Account }) {
           <p>None yet. Open an export on the Storage Log to save it.</p>
         )}
       </section>
+      <DinkSection account={account} now={now} />
       <section>
         <div className="account-actions">
           <Button

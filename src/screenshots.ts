@@ -11,6 +11,10 @@ import {
   listScreenshots,
   removeScreenshot,
 } from "./screenshots.server";
+import { findPlayer } from "./players";
+import type { ShotEvent } from "./runelite-screenshots";
+import { readAbout } from "./uploads";
+import { addUpload } from "./uploads.server";
 
 export type ScreenshotCharacter = { id: string; name: string };
 
@@ -39,6 +43,23 @@ const remove = createServerFn({ method: "POST" })
   })
   .handler(({ data }) => removeScreenshot(data.hash));
 
+/** Adds a picture from this computer, as made by `src/upload-shots.ts`. */
+export const sendUpload = createServerFn({ method: "POST" })
+  .validator((data: FormData) => {
+    if (!(data instanceof FormData)) throw Error("Invalid request");
+    const about = readAbout(data.get("about"));
+    const [picture, thumbnail, original] = [
+      data.get("picture"),
+      data.get("thumbnail"),
+      data.get("original"),
+    ];
+    if (picture instanceof Blob && thumbnail instanceof Blob)
+      return { about, files: { picture, thumbnail } };
+    if (original instanceof Blob) return { about, files: { original } };
+    throw Error("Invalid request");
+  })
+  .handler(({ data }) => addUpload(data.about, data.files));
+
 // A connection can drop at any time, and it mostly works right after.
 const retryMs = [500, 2000, 5000];
 async function retried<T>(request: () => Promise<T>) {
@@ -52,7 +73,12 @@ async function retried<T>(request: () => Promise<T>) {
 }
 
 /** Everyone who has screenshots, the latest first. */
-export const loadCharacters = () => retried(() => fetchCharacters());
+export async function loadCharacters() {
+  knownCharacters = await retried(() => fetchCharacters());
+  return knownCharacters;
+}
+/** What was loaded before, so that coming back to the page does not wait. */
+export let knownCharacters: ScreenshotCharacter[] | undefined;
 
 /** A character's screenshots, the latest first. They come in several parts. */
 export type ScreenshotList = {
@@ -116,6 +142,39 @@ export async function loadScreenshots(character: string) {
   } catch {
     update(character, rows(), "failed", after);
   }
+}
+
+const eventKey = (taken: string, kind: string, title: string) =>
+  [taken, kind, title].join("\n");
+/** Tells which pictures someone has in the account already. */
+export async function findSaved(name: string) {
+  const { id } = findPlayer(knownCharacters ?? [], name) ?? {};
+  if (!id) return () => false;
+  void loadScreenshots(id);
+  // It may be loading for the page already.
+  await new Promise<void>((done) => {
+    const check = () => {
+      if (lists.get(id)?.list.status === "loading") return;
+      listeners.delete(check);
+      done();
+    };
+    listeners.add(check);
+    check();
+  });
+  const saved = new Set(
+    lists
+      .get(id)
+      ?.rows.map(([taken, kind, title]) => eventKey(taken, kind, title)),
+  );
+  return ({ taken, kind, title }: ShotEvent) =>
+    saved.has(eventKey(taken, kind, title));
+}
+
+/** Has everything loaded again by the page, such as after adding some. */
+export function forgetScreenshots() {
+  knownCharacters = undefined;
+  lists.clear();
+  listeners.forEach((listener) => listener());
 }
 
 /** A character's screenshots, as far as they are loaded. */

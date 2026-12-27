@@ -16,7 +16,8 @@ const row = (
   hash: string,
   number: number | null = null,
   value: number | null = null,
-): ScreenshotRow => [taken, kind, title, hash, number, value, 1920, 1080];
+  tier: string | null = null,
+): ScreenshotRow => [taken, kind, title, hash, number, value, 1920, 1080, tier];
 const only = (...values: Parameters<typeof row>) =>
   toScreenshots([row(...values)])[0].events[0];
 
