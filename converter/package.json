@@ -1,0 +1,16 @@
+{
+  "name": "osrskit-converter",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node converter.js",
+    "key": "node key.js"
+  },
+  "dependencies": {
+    "sharp": "^0.35.6"
+  }
+}

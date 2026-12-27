@@ -1,0 +1,17 @@
+name: osrskit-converter
+services:
+  converter:
+    container_name: osrskit-converter
+    build: .
+    init: true
+    restart: unless-stopped
+    environment:
+      # Only set for trying it out.
+      OSRSKIT_URL:
+      KEY_FILE: /key
+    volumes:
+      - ./key:/key:ro
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 1g

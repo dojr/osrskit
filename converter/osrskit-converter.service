@@ -1,0 +1,38 @@
+[Unit]
+Description=Converts screenshots for OSRSKit
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+WorkingDirectory=/opt/osrskit-converter
+ExecStart=/usr/bin/node converter.js
+LoadCredential=key:/etc/osrskit-converter/key
+Environment=KEY_FILE=%d/key
+Restart=always
+RestartSec=30
+DynamicUser=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+PrivateUsers=yes
+ProtectClock=yes
+ProtectControlGroups=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectProc=invisible
+CapabilityBoundingSet=
+NoNewPrivileges=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_INET AF_INET6
+RestrictNamespaces=yes
+RestrictRealtime=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+MemoryMax=1G
+
+[Install]
+WantedBy=multi-user.target
