@@ -10,6 +10,8 @@ import {
   saveExport,
 } from "./account.server";
 import { nextSync, type SavedExport } from "./account-sync";
+import { isZone } from "./dink";
+import { addWebhook, removeWebhook } from "./dink.server";
 import {
   closeOnline,
   openOnline,
@@ -22,8 +24,22 @@ import type { SharedExport } from "./shares";
 export type Account = {
   name: string;
   characters: SavedCharacter[];
-  /** Whether any screenshots are saved to it. */
-  screenshots: boolean;
+  /** Where Dink sends screenshots, by name. */
+  webhooks: Webhook[];
+  /** How many screenshots Dink has added. */
+  sent: number;
+  /** How many were uploaded on the site. */
+  uploaded: number;
+};
+export type Webhook = {
+  /** The character's. */
+  id: string;
+  name: string;
+  token: string;
+  /** When Dink last sent something for them, if it has. */
+  received: number | null;
+  /** Who it was for, when it has only been for someone else so far. */
+  other: string | null;
 };
 export type SavedCharacter = SavedExport & {
   /** What they were called before, the latest first. */
@@ -62,6 +78,24 @@ const download = createServerFn({ method: "GET" })
 const remove = createServerFn({ method: "POST" })
   .validator(character)
   .handler(({ data }) => removeExport(data.character));
+const connect = createServerFn({ method: "POST" })
+  .validator((data: { name: string; zone: string }) => {
+    if (
+      typeof data?.name !== "string" ||
+      !/^[a-z\d](?:[a-z\d _-]{0,10}[a-z\d])?$/i.test(data.name) ||
+      typeof data.zone !== "string" ||
+      !isZone(data.zone)
+    )
+      throw Error("Invalid request");
+    return data;
+  })
+  .handler(({ data }) => addWebhook(data));
+const disconnect = createServerFn({ method: "POST" })
+  .validator((data: { id: string }) => {
+    if (typeof data?.id !== "string") throw Error("Invalid request");
+    return data;
+  })
+  .handler(({ data }) => removeWebhook(data.id));
 const leave = createServerFn({ method: "POST" }).handler(() => endSession());
 const erase = createServerFn({ method: "POST" }).handler(() => removeAccount());
 
@@ -94,8 +128,11 @@ export const useAccount = () =>
     () => current,
     () => starting,
   );
-export const showAccount = (open: boolean) =>
+export function showAccount(open: boolean) {
   update({ open, loginFailed: false });
+  // Dink may have sent something meanwhile.
+  if (open && current.account) void sync();
+}
 
 // Another device's exports show up after this long, or on coming back to the
 // page. The plugin saves at most once an hour by itself.
@@ -237,6 +274,24 @@ export async function renameCharacter(id: string, from: string) {
 /** Deletes a character from the account. An open file of theirs stays open. */
 export const removeCharacter = (character: string) =>
   act(() => remove({ data: { character } }));
+
+/** Asks again what is in the account, such as after adding screenshots. */
+export const reloadAccount = () => sync();
+
+/** Creates a link that Dink can send a character's screenshots to. */
+export const createWebhook = (name: string) =>
+  act(() =>
+    connect({
+      data: {
+        name,
+        zone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
+      },
+    }),
+  );
+export const deleteWebhook = (id: string) =>
+  act(() => disconnect({ data: { id } }));
+export const webhookUrl = ({ token }: Webhook) =>
+  location.origin + "/dink/" + token;
 
 /** Logs out this browser, which then no longer has what is only saved online. */
 export const logOut = () => act(async () => (await leave(), null));

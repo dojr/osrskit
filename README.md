@@ -99,7 +99,7 @@ Logging in on another device opens the saved characters there. The newest export
 
 A character who changes their name in the game shows up as someone new. **New name** beside them asks who they were, and then their export replaces the one saved under the old name. The account lists their old names from then on. Each saved character has an ID that stays the same, and whatever else is kept for them goes by that. An old name only stands for them until the new one was first exported, as another player can take it.
 
-Accounts are kept in a D1 database, the `ACCOUNTS` binding in `cloudflare.config.ts`, with its tables in `migrations`. It has Discord's user ID and display name, the characters with their old names and exports, and hashes of the session tokens. [Screenshots](#screenshots) have their own tables, and their pictures are in a bucket. Discord is only asked for `identify`, and its own token is dropped after reading those two. Sessions last 90 days, in a cookie that scripts and other sites cannot use. TanStack Start refuses calls to the server from other origins by default.
+Accounts are kept in a D1 database, the `ACCOUNTS` binding in `cloudflare.config.ts`, with its tables in `migrations`. It has Discord's user ID and display name, the characters with their old names and exports, and hashes of the session tokens. [Screenshots](#screenshots) and the links for [Dink](#dink) have their own tables, and their pictures are in a bucket. Discord is only asked for `identify`, and its own token is dropped after reading those two. Sessions last 90 days, in a cookie that scripts and other sites cannot use. TanStack Start refuses calls to the server from other origins by default.
 
 `src/account.server.ts` logs in and stores, `src/account.ts` keeps the browser and the account the same, with the rules for that in `src/account-sync.ts`, and `src/account-dialog.tsx` is the dialog.
 
@@ -136,13 +136,72 @@ Run the last command again whenever `migrations` has a new file, before deployin
 
 [Screenshots](http://localhost:5174/screenshots) shows the pictures that RuneLite took of a character, by month and by what they were taken for. Deaths are folded under each month unless their category is open or something is searched for. It opens the character that is picked on the other pages, if they have any. A character without an export, such as one from an old league, is listed here as well.
 
-They cannot be added on the site yet, so the page is only linked for accounts that have some. **Delete** on an open picture deletes it from the account, together with everything it was taken for. A character that is removed from the account keeps its screenshots, and **Delete account** deletes them all.
+**Add screenshots** [uploads](#uploads) those that RuneLite has taken, and [Dink](#dink) can add new ones. The page is only linked for whoever is logged in. **Delete** on an open picture deletes it from the account, together with everything it was taken for. A character that is removed from the account keeps its screenshots and its link for Dink, and **Delete account** deletes them all.
 
-The pictures are WebP files in a private R2 bucket, the `SCREENSHOTS` binding in `cloudflare.config.ts`. Each is there twice, as `<user ID>/<hash>.webp` and as a thumbnail 480 pixels wide, `<user ID>/<hash>-thumb.webp`. The hash is the SHA-256 of the PNG that RuneLite saved. `/screenshot/<hash>.webp` looks up whose session the browser has and only looks under that user, so a link to a picture does not work for anyone else. Browsers keep what they loaded for as long as the session cookie is the same.
+The pictures are WebP files in a private R2 bucket, the `SCREENSHOTS` binding in `cloudflare.config.ts`. Each is there twice, as `<user ID>/<hash>.webp` and as a thumbnail 480 pixels wide, `<user ID>/<hash>-thumb.webp`. The hash is the SHA-256 of the file that RuneLite saved or Dink sent. For uploads, the browser says what it is. `/screenshot/<hash>.webp` looks up whose session the browser has and only looks under that user, so a link to a picture does not work for anyone else. Browsers keep what they loaded for as long as the session cookie is the same.
 
-What each was taken for is in the `screenshot_events` table, with RuneLite's time as it was written, which is on the clock of the computer that took it. One picture can have several, such as two levels at once. The list is loaded 2,000 at a time, the latest first, and searched in the browser. Each part shows as soon as it is there and is asked for again if the connection drops, so one that fails leaves the others in place.
+What each was taken for is in the `screenshot_events` table, with RuneLite's time as it was written, which is on the clock of the computer that took it. One picture can have several, such as two levels at once. Those from Dink also have the tier of combat tasks and diaries, and what a death lost, which RuneLite's file names do not say. The list is loaded 2,000 at a time, the latest first, and searched in the browser. Each part shows as soon as it is there and is asked for again if the connection drops, so one that fails leaves the others in place.
 
 `src/screenshots.server.ts` stores and serves them, `src/screenshot-list.ts` sorts them into categories, and `src/routes/screenshots.tsx` is the page. The development server has a bucket of its own in `.cloudflare/state`.
+
+### Uploads
+
+**Add screenshots** asks for RuneLite's `screenshots` folder and lists what is in it, without uploading anything. RuneLite names each file by what it was taken for, which is all that tells its folder from others. `src/runelite-screenshots.ts` reads those names, as written by its `ScreenshotPlugin`, and leaves out anything else, including other players' deaths. Someone who changed their name has a folder for each, so several can be ticked for one character.
+
+It starts with those most worth keeping: pets, 99s, 126 combat, fire and infernal capes and the quiver, the largest quests, and drops and collection log items worth 1M or more. Drops go by what RuneLite wrote and collection log items by the guide price. RuneLite does not write what a death lost or a combat task's tier, so those are picked by hand under their own tabs. What is in the account already is left out.
+
+An account has room for 100 uploads, apart from what Dink adds. The browser makes the WebP files, and one that cannot sends the PNG for the `IMAGES` binding to convert instead.
+
+Before anything is stored, Cloudflare's [Clef-flash](https://developers.cloudflare.com/workers-ai/models/clef-flash/) model looks at the picture and its thumbnail through the `AI` binding. It answers the questions in `src/scan.ts` with probabilities, and `judge` there makes one of three things of them.
+
+| Verdict  | When                                                                                                    | What happens                        |
+| -------- | ------------------------------------------------------------------------------------------------------- | ----------------------------------- |
+| `pass`   | The game at least 0.85, pasted at most 0.35, match at least 0.7, and photo, nudity and gore at most 0.2 | Stored                              |
+| `reject` | The game at most 0.25, or photo or nudity at least 0.7                                                  | Not stored, and the browser says so |
+| `review` | Anything else, and whenever the model could not answer                                                  | Stored                              |
+
+All of them are only shown to whoever uploaded them, so `pass` and `review` make no difference yet. They are there for showing pictures to others, which should only ever be done with `pass`, or after someone has looked at it. The verdict and scores are in the `screenshots` table. Pictures from Dink have not been checked and have no verdict.
+
+The limits are from a test on 428 pictures, set on one half and tried on the other. There, all 98 screenshots passed, and one of 108 others did, from Realm of the Mad God. All of the screenshots were from one player's computers, so other layouts may be sent to review more often. It cannot tell whose screenshot it is or whether it was edited, and offensive chat, real nudity and gore were not tested.
+
+A check costs about $0.00007, and the free allowance is about 1,500 a day for all accounts together. One account can have 200 a day. Without any left, the rest are stored as `review`. The model always runs at Cloudflare, so the development server needs `cf auth login` for it and uses the same allowance.
+
+`src/upload-dialog.tsx` is the window, `src/upload-shots.ts` makes and sends the pictures, and `src/uploads.server.ts` checks and stores them.
+
+### Dink
+
+The [Dink](https://github.com/pajlads/DinkPlugin) plugin sends a screenshot to a webhook when something happens in the game. **Screenshots from Dink**, in **Account**, creates a link for a character, `/dink/<token>`, and an account can have three. **Copy settings** copies settings for Dink's `::dinkimport` command, which add the link and turn on what is worth a picture. They are `dinkSettings` in `src/dink.ts`, with the names from Dink's `DinkPluginConfig`. Players who already use Dink add the link to **Primary Webhook URLs** instead, so that the rest stays as it is. An override URL for an event replaces the primary ones, so the link has to be added there too.
+
+Dink sends everyone who plays with the same settings to every link, so each only takes its own character. The first message goes by their name, and later ones by Dink's ID for them, which stays the same when the name changes. Leagues and other seasonal worlds are left out, as Dink does not say which one it was. Levels, collection log items, pets, quests, clues, kill counts, drops, deaths, combat tasks and diaries are kept, if they come with a picture. A drop is listed as its most valuable stack.
+
+Dink sends PNG or JPEG files of up to 8 MB, which the `IMAGES` binding turns into the same WebP files as the others. That is two transformations for each picture, and the first 5,000 a month are free, for all accounts together. After that they fail, and the picture is kept as it came for the [converters](#converters). Dink can add up to 300 pictures to an account, and later ones are skipped until some are deleted. That limit is in `src/dink.ts`. Dink does not send the time, so it is when the picture arrived, in the time zone of the browser that created the link.
+
+Dink tries again after any error, so what is left out on purpose is answered with 204. A picture is only kept once, however often it is sent. The link is all it takes to add pictures, and it cannot do anything else. **Delete** stops it from working. What it sends cannot be verified, as anyone can send whatever they like to their own link.
+
+`src/dink.server.ts` creates links and takes what is sent to them, `src/dink.ts` reads it, and `src/dink-section.tsx` is the part of the dialog. To try it without the game, send a form like Dink's.
+
+```sh
+curl http://localhost:5174/dink/<token> -F file=@screenshot.png \
+  -F 'payload_json={"type":"LEVEL","playerName":"<name>","extra":{"levelledSkills":{"Magic":99}}}'
+```
+
+### Converters
+
+Pictures from Dink that Cloudflare could not convert are kept as `<user ID>/<hash>-original`, with a time in the `waiting` column of `screenshots`. They are shown like that, also in place of the thumbnail, until a converter has made the WebP files. A converter is a computer that runs the program in `converter`. Without one they stay as they are, which only takes more room and loads slower. Uploads do not wait for a converter, as the browser still has the file.
+
+The program asks the site for up to 10 pictures a minute, or right away while there are more, and sends back what it made of them. It only makes outgoing connections. The site gives each picture to one converter for five minutes, so any number can run at once, and what one leaves when it is switched off goes to another. One that cannot be read is left for a day. Nothing is saved on the computer. Anyone with a link for Dink can send a file, so the program only opens PNG and JPEG files, and it runs without access to the rest of the computer.
+
+Each one has its own key. `npm run key -- <name>` in `converter` writes it to the file `key` and prints the command that adds its hash to the `converters` table, where `seen` is when it last asked. To shut one out, delete its row.
+
+```sh
+npx cf d1 query <id> --sql "SELECT name, datetime(seen / 1000, 'unixepoch') AS seen FROM converters"
+npx cf d1 query <id> --sql "DELETE FROM converters WHERE name = '<name>'"
+npx cf d1 query <id> --sql "SELECT count(*) AS waiting FROM screenshots WHERE waiting IS NOT NULL"
+```
+
+With Docker, copy the folder to the computer, make the key there and run `docker compose up -d --build`. On Debian, such as in an LXC container on Proxmox, install Node.js 24 and put the folder in `/opt/osrskit-converter`. Run `npm ci --omit=dev` there, put the key in `/etc/osrskit-converter/key`, copy `osrskit-converter.service` to `/etc/systemd/system` and run `systemctl enable --now osrskit-converter`. To update it, copy the new files and do the same again with the key that is there. `OSRSKIT_URL` makes it use another address than the live site.
+
+`src/converters.server.ts` is the site's side of it.
 
 ## Ships
 

@@ -7,7 +7,7 @@ import {
   setCookie,
   setResponseHeader,
 } from "@tanstack/react-start/server";
-import type { Account } from "./account";
+import type { Account, Webhook } from "./account";
 import { returnUrl, type SavedExport } from "./account-sync";
 import { parseExport } from "./export-file";
 import { nameKey } from "./players";
@@ -26,8 +26,9 @@ const base64url = (bytes: Uint8Array) =>
     .replaceAll("/", "_")
     .replaceAll("=", "");
 /** 256 random bits, so that it cannot be guessed. */
-const newSecret = () => base64url(crypto.getRandomValues(new Uint8Array(32)));
-const hash = async (text: string) =>
+export const newSecret = () =>
+  base64url(crypto.getRandomValues(new Uint8Array(32)));
+export const hashSecret = async (text: string) =>
   base64url(
     new Uint8Array(
       await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)),
@@ -98,7 +99,7 @@ export async function startLogin() {
         scope: "identify",
         redirect_uri: callbackUrl(),
         state: login.state,
-        code_challenge: await hash(login.verifier),
+        code_challenge: await hashSecret(login.verifier),
         code_challenge_method: "S256",
       }),
   );
@@ -174,7 +175,7 @@ export async function finishLogin() {
       env.ACCOUNTS.prepare("DELETE FROM sessions WHERE expires <= ?").bind(now),
       env.ACCOUNTS.prepare(
         "INSERT INTO sessions (token_hash, user_id, expires) VALUES (?, ?, ?)",
-      ).bind(await hash(token), id, now + sessionSeconds * 1000),
+      ).bind(await hashSecret(token), id, now + sessionSeconds * 1000),
     ]);
     writeCookie("session", token, sessionSeconds);
     return redirect(to + "#logged-in");
@@ -188,6 +189,14 @@ export async function finishLogin() {
 
 type User = { id: string; name: string };
 
+/** Whether nothing is kept for a character anymore, so that they can go too. */
+export const unused = `NOT EXISTS
+    (SELECT 1 FROM exports WHERE character_id = characters.id)
+  AND NOT EXISTS
+    (SELECT 1 FROM screenshot_events WHERE character_id = characters.id)
+  AND NOT EXISTS
+    (SELECT 1 FROM webhooks WHERE character_id = characters.id)`;
+
 /** Whose session this browser has, if any. */
 export async function sessionUser() {
   const token = readCookie("session");
@@ -197,7 +206,7 @@ export async function sessionUser() {
      JOIN users ON users.id = sessions.user_id
      WHERE sessions.token_hash = ? AND sessions.expires > ?`,
   )
-    .bind(await hash(token), Date.now())
+    .bind(await hashSecret(token), Date.now())
     .first<User>();
 }
 /** Who is logged in, for an answer that is not kept. */
@@ -205,15 +214,16 @@ async function currentUser() {
   setResponseHeader("Cache-Control", "no-store");
   return sessionUser();
 }
-export async function requireUser() {
+/** `purpose` is for what is counted apart from everything else they do. */
+export async function requireUser(purpose = "") {
   const user = await currentUser();
   if (!user) throw Error("Not logged in");
-  await limit(user.id);
+  await limit(purpose + user.id);
   return user;
 }
 
-async function describe({ id, name }: User): Promise<Account> {
-  const [{ results }, pictures] = await env.ACCOUNTS.batch([
+export async function describe({ id, name }: User): Promise<Account> {
+  const [{ results }, webhooks, added] = await env.ACCOUNTS.batch([
     // The latest of their past names first, each once.
     env.ACCOUNTS.prepare(
       `SELECT name AS character, modified,
@@ -225,12 +235,21 @@ async function describe({ id, name }: User): Promise<Account> {
      WHERE user_id = ? ORDER BY key`,
     ).bind(id),
     env.ACCOUNTS.prepare(
-      "SELECT 1 FROM screenshots WHERE user_id = ? LIMIT 1",
+      `SELECT id, name, token, received, other FROM webhooks
+       JOIN characters ON id = character_id WHERE user_id = ? ORDER BY key`,
+    ).bind(id),
+    env.ACCOUNTS.prepare(
+      `SELECT
+         (SELECT count(*) FROM screenshots
+          WHERE user_id = ?1 AND dink = 1) AS sent,
+         (SELECT count(*) FROM screenshots
+          WHERE user_id = ?1 AND uploaded = 1) AS uploaded`,
     ).bind(id),
   ]);
   return {
     name,
-    screenshots: pictures.results.length > 0,
+    webhooks: webhooks.results as Webhook[],
+    ...(added.results as { sent: number; uploaded: number }[])[0],
     characters: (results as (SavedExport & { past: string })[]).map(
       (saved) => ({
         ...saved,
@@ -368,8 +387,7 @@ export async function removeExport(character: string) {
     ).bind(user.id, key),
     // Their screenshots are not part of the export, and would go with them.
     env.ACCOUNTS.prepare(
-      `DELETE FROM characters WHERE user_id = ? AND key = ? AND NOT EXISTS
-         (SELECT 1 FROM screenshot_events WHERE character_id = characters.id)`,
+      `DELETE FROM characters WHERE user_id = ? AND key = ? AND ${unused}`,
     ).bind(user.id, key),
   ]);
   return describe(user);
@@ -380,7 +398,7 @@ export async function endSession() {
   const token = readCookie("session");
   if (token)
     await env.ACCOUNTS.prepare("DELETE FROM sessions WHERE token_hash = ?")
-      .bind(await hash(token))
+      .bind(await hashSecret(token))
       .run();
   clearCookie("session");
 }
@@ -392,10 +410,14 @@ export async function endSession() {
  */
 export async function removeAccount() {
   const { id } = await requireUser();
-  // None are listed from here on, even if the rest has to wait.
-  await env.ACCOUNTS.prepare("DELETE FROM screenshots WHERE user_id = ?")
-    .bind(id)
-    .run();
+  // None are listed or added from here on, even if the rest has to wait.
+  await env.ACCOUNTS.batch([
+    env.ACCOUNTS.prepare(
+      `DELETE FROM webhooks WHERE character_id IN
+         (SELECT id FROM characters WHERE user_id = ?)`,
+    ).bind(id),
+    env.ACCOUNTS.prepare("DELETE FROM screenshots WHERE user_id = ?").bind(id),
+  ]);
   const { objects, truncated } = await env.SCREENSHOTS.list({
     prefix: id + "/",
   });

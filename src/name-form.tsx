@@ -6,11 +6,16 @@ import { Input } from "@/components/ui/input";
 export function NameForm({
   label,
   save,
+  submit = "Save",
+  disabled,
   className,
   children,
 }: {
   label: string;
   save: (name: string) => void;
+  /** What the button says. */
+  submit?: string;
+  disabled?: boolean;
   className?: string;
   /** Shown before the input, such as names to pick from. */
   children?: ReactNode;
@@ -34,8 +39,8 @@ export function NameForm({
         autoComplete="off"
         onChange={(event) => setName(event.target.value)}
       />
-      <Button size="sm" type="submit" disabled={!name.trim()}>
-        Save
+      <Button size="sm" type="submit" disabled={disabled || !name.trim()}>
+        {submit}
       </Button>
     </form>
   );

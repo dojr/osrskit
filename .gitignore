@@ -10,3 +10,6 @@ dist/
 /data/
 /.cache/
 .DS_Store
+
+# The key of a computer that converts screenshots
+/converter/key

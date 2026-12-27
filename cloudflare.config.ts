@@ -29,7 +29,13 @@ export default defineConfig(({ mode }) => ({
       // The pictures of the screenshots in an account. The first deploy creates it.
       // It is private, so they are only reached through the site.
       SCREENSHOTS: bindings.r2({ name: "osrskit-screenshots" }),
-      // Logins from one address, and what one account saves and opens.
+      // Turns what Dink sends into the same kind of pictures.
+      IMAGES: bindings.images(),
+      // Checks that what people upload is of the game. It always runs at
+      // Cloudflare, also for the development server.
+      AI: bindings.ai({ dev: { remote: true } }),
+      // Logins from one address, and what one account saves and opens, and
+      // what Dink sends to one link.
       ACCOUNT_LIMIT: bindings.rateLimit({
         namespace: "1002",
         simple: { limit: 60, period: 60 },
