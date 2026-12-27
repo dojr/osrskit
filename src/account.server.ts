@@ -210,18 +210,40 @@ async function requireUser() {
 
 async function describe({ id, name }: User): Promise<Account> {
   const { results } = await env.ACCOUNTS.prepare(
-    `SELECT character, modified FROM exports
-     WHERE user_id = ? ORDER BY character_key`,
+    // The latest of their past names first, each once.
+    `SELECT name AS character, modified,
+       (SELECT json_group_array(name) FROM
+         (SELECT name FROM past_names
+          WHERE character_id = characters.id AND key <> characters.key
+          GROUP BY key ORDER BY max(until) DESC)) AS past
+     FROM characters JOIN exports ON character_id = id
+     WHERE user_id = ? ORDER BY key`,
   )
     .bind(id)
-    .all<SavedExport>();
-  return { name, characters: results };
+    .all<SavedExport & { past: string }>();
+  return {
+    name,
+    characters: results.map((saved) => ({
+      ...saved,
+      past: JSON.parse(saved.past),
+    })),
+  };
 }
 
 /** Who is logged in and what they saved, or null. */
 export async function readAccount() {
   const user = await currentUser();
   return user && describe(user);
+}
+
+/** Whose export it is. Throws for anything else, so that it cannot be kept. */
+function ownerOf(text: string) {
+  if (text.length > maxLength) throw Error("Export too large");
+  const { character } = parseExport(text);
+  if (typeof character !== "string" || !character.trim())
+    throw Error("The export does not say whose it is");
+  if (character.length > 60) throw Error("Name too long");
+  return { name: character, key: nameKey(character) };
 }
 
 /**
@@ -235,27 +257,28 @@ export async function saveExport({
   add,
 }: SharedExport & { add: boolean }) {
   const user = await requireUser();
-  if (text.length > maxLength) throw Error("Export too large");
-  // Throws, so that nothing else can be kept here.
-  const { character } = parseExport(text);
-  if (typeof character !== "string" || !character.trim())
-    throw Error("The export does not say whose it is");
-  if (character.length > 60) throw Error("Name too long");
-  const key = nameKey(character);
+  const { name, key } = ownerOf(text);
   if (add) {
-    const { meta } = await env.ACCOUNTS.prepare(
-      `INSERT INTO exports (user_id, character_key, character, modified, text)
-       SELECT ?1, ?2, ?3, ?4, ?5
-       WHERE (SELECT count(*) FROM exports
-              WHERE user_id = ?1 AND character_key <> ?2) < ?6
-       ON CONFLICT DO UPDATE SET
-         character = excluded.character,
-         modified = excluded.modified,
-         text = excluded.text
-       WHERE excluded.modified > exports.modified`,
-    )
-      .bind(user.id, key, character, modified, text, maxCharacters)
-      .run();
+    // Someone new only if there is room for them.
+    const room = `(SELECT count(*) FROM characters
+      JOIN exports ON character_id = id
+      WHERE user_id = ?1 AND key <> ?2) < ?3`;
+    const [, { meta }] = await env.ACCOUNTS.batch([
+      env.ACCOUNTS.prepare(
+        `INSERT INTO characters (id, user_id, key, name)
+         SELECT ?4, ?1, ?2, ?5 WHERE ${room}
+         ON CONFLICT (user_id, key) DO UPDATE SET name = excluded.name`,
+      ).bind(user.id, key, maxCharacters, crypto.randomUUID(), name),
+      env.ACCOUNTS.prepare(
+        `INSERT INTO exports (character_id, modified, text)
+         SELECT id, ?4, ?5 FROM characters
+         WHERE user_id = ?1 AND key = ?2 AND ${room}
+         ON CONFLICT DO UPDATE SET
+           modified = excluded.modified,
+           text = excluded.text
+         WHERE excluded.modified > exports.modified`,
+      ).bind(user.id, key, maxCharacters, modified, text),
+    ]);
     const account = await describe(user);
     if (
       !meta.changes &&
@@ -264,12 +287,53 @@ export async function saveExport({
       throw Error("Too many characters");
     return account;
   }
-  await env.ACCOUNTS.prepare(
-    `UPDATE exports SET character = ?, modified = ?, text = ?
-     WHERE user_id = ? AND character_key = ? AND modified < ?`,
+  const older = `(SELECT id FROM characters JOIN exports ON character_id = id
+    WHERE user_id = ?1 AND key = ?2 AND modified < ?3)`;
+  await env.ACCOUNTS.batch([
+    // It can be spelled another way now, such as with a capital.
+    env.ACCOUNTS.prepare(
+      `UPDATE characters SET name = ?4 WHERE id = ${older}`,
+    ).bind(user.id, key, modified, name),
+    env.ACCOUNTS.prepare(
+      `UPDATE exports SET modified = ?3, text = ?4 WHERE character_id = ${older}`,
+    ).bind(user.id, key, modified, text),
+  ]);
+  return describe(user);
+}
+
+/**
+ * Gives a saved character the name in this export, which takes the place of the
+ * one saved under the name before.
+ */
+export async function renameCharacter({
+  text,
+  modified,
+  from,
+}: SharedExport & { from: string }) {
+  const user = await requireUser();
+  const { name, key } = ownerOf(text);
+  const { results } = await env.ACCOUNTS.prepare(
+    "SELECT id, key FROM characters WHERE user_id = ? AND key IN (?, ?)",
   )
-    .bind(character, modified, text, user.id, key, modified)
-    .run();
+    .bind(user.id, nameKey(from), key)
+    .all<{ id: string; key: string }>();
+  if (results.some((character) => character.key === key))
+    throw Error("That name is already saved");
+  if (!results.length) throw Error("Not saved");
+  const [{ id }] = results;
+  // All of it or nothing.
+  await env.ACCOUNTS.batch([
+    env.ACCOUNTS.prepare(
+      `INSERT INTO past_names (character_id, key, until, name)
+       SELECT id, key, ?, name FROM characters WHERE id = ?`,
+    ).bind(modified, id),
+    env.ACCOUNTS.prepare(
+      "UPDATE characters SET key = ?, name = ? WHERE id = ?",
+    ).bind(key, name, id),
+    env.ACCOUNTS.prepare(
+      "UPDATE exports SET modified = ?, text = ? WHERE character_id = ?",
+    ).bind(modified, text, id),
+  ]);
   return describe(user);
 }
 
@@ -277,7 +341,8 @@ export async function saveExport({
 export async function readExport(character: string) {
   const { id } = await requireUser();
   return env.ACCOUNTS.prepare(
-    "SELECT text, modified FROM exports WHERE user_id = ? AND character_key = ?",
+    `SELECT text, modified FROM exports
+     JOIN characters ON id = character_id WHERE user_id = ? AND key = ?`,
   )
     .bind(id, nameKey(character))
     .first<SharedExport>();
@@ -285,11 +350,18 @@ export async function readExport(character: string) {
 
 export async function removeExport(character: string) {
   const user = await requireUser();
-  await env.ACCOUNTS.prepare(
-    "DELETE FROM exports WHERE user_id = ? AND character_key = ?",
-  )
-    .bind(user.id, nameKey(character))
-    .run();
+  const key = nameKey(character);
+  await env.ACCOUNTS.batch([
+    env.ACCOUNTS.prepare(
+      `DELETE FROM exports WHERE character_id =
+         (SELECT id FROM characters WHERE user_id = ? AND key = ?)`,
+    ).bind(user.id, key),
+    // Their screenshots are not part of the export, and would go with them.
+    env.ACCOUNTS.prepare(
+      `DELETE FROM characters WHERE user_id = ? AND key = ? AND NOT EXISTS
+         (SELECT 1 FROM screenshot_events WHERE character_id = characters.id)`,
+    ).bind(user.id, key),
+  ]);
   return describe(user);
 }
 
@@ -306,7 +378,7 @@ export async function endSession() {
 /** Deletes the account with all that is saved to it, and logs out everywhere. */
 export async function removeAccount() {
   const { id } = await requireUser();
-  // Its sessions and exports go with it.
+  // All that is theirs goes with it.
   await env.ACCOUNTS.prepare("DELETE FROM users WHERE id = ?").bind(id).run();
   clearCookie("session");
 }

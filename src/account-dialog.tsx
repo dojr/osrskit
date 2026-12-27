@@ -1,3 +1,4 @@
+import { ChevronDown } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
@@ -5,12 +6,19 @@ import {
   DialogContent,
   DialogDescription,
 } from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import {
   deleteAccount,
   loginUrl,
   logOut,
   removeCharacter,
+  renameCharacter,
   saveCharacter,
   showAccount,
   startAccount,
@@ -21,7 +29,7 @@ import { formatTimestamp } from "./export-file";
 import { nameShown } from "./file-status";
 import { useLinkedFile } from "./linked-file";
 import { NameForm } from "./name-form";
-import { findPlayer } from "./players";
+import { findPlayer, nameKey } from "./players";
 import { age, useNow } from "./time";
 
 /** Opens the account's dialog, or the one to log in with. */
@@ -119,6 +127,10 @@ type Row = {
   exported: string;
   /** What they are called in the account, if they are saved to it. */
   saved?: string;
+  /** What they were called before, if they are saved. */
+  past?: string[];
+  /** Who has had this name before, if they are not saved. */
+  formerly?: string;
   /** Set when this browser has nothing else of them than what is saved. */
   online?: boolean;
 };
@@ -126,36 +138,58 @@ type Row = {
 /** Everyone who is open here or saved to the account. */
 function useRows({ characters }: Account): Row[] {
   const { players } = useLinkedFile();
-  const names = characters.map(({ character, modified }) => ({
+  const names = characters.map(({ character, modified, past }) => ({
     name: character,
     modified,
+    past,
   }));
+  const had = (name: string) =>
+    names.find(({ past }) =>
+      past.some((old) => nameKey(old) === nameKey(name)),
+    );
   return [
-    ...players.map(({ id, label, name, saved, online }) => ({
-      key: id,
-      id,
-      label,
-      named: name !== undefined,
-      exported: saved,
-      saved: name && findPlayer(names, name)?.name,
-      online,
-    })),
+    ...players.map(({ id, label, name, saved, online }) => {
+      const character = name ? findPlayer(names, name) : undefined;
+      return {
+        key: id,
+        id,
+        label,
+        named: name !== undefined,
+        exported: saved,
+        saved: character?.name,
+        past: character?.past,
+        formerly: name && !character ? had(name)?.name : undefined,
+        online,
+      };
+    }),
     // Those that are still on their way here.
     ...names
       .filter(({ name }) => !findPlayer(players, name))
-      .map(({ name, modified }) => ({
+      .map(({ name, modified, past }) => ({
         key: name,
         label: name,
         named: true,
         exported: formatTimestamp(new Date(modified).toISOString()),
         saved: name,
+        past,
       })),
   ];
 }
 
-function CharacterRow({ row, now }: { row: Row; now: number }) {
+function CharacterRow({
+  row,
+  others,
+  now,
+}: {
+  row: Row;
+  /** Who is saved, one of whom may have this name now. */
+  others: string[];
+  now: number;
+}) {
   const { player } = useLinkedFile();
-  const { label, id, saved } = row;
+  const { label, id, saved, past, formerly } = row;
+  /** Whose new name this is, once that was chosen. */
+  const [from, setFrom] = useState<string>();
   const saving = useAction(
     async () => id && saveCharacter(id),
     "Couldn't save this character. Try again.",
@@ -164,6 +198,11 @@ function CharacterRow({ row, now }: { row: Row; now: number }) {
     async () => saved && removeCharacter(saved),
     "Couldn't remove this character. Try again.",
   );
+  const renaming = useAction(
+    async () => id && from && renameCharacter(id, from),
+    "Couldn't change the name. Try again.",
+  );
+  const busy = saving.busy || renaming.busy;
   return (
     <li>
       <div className="share-link">
@@ -171,6 +210,8 @@ function CharacterRow({ row, now }: { row: Row; now: number }) {
         <div>
           <span>{saved ? "Saved" : "Only in this browser"}</span>
           <span>Exported {age(row.exported, now)}</span>
+          {!!past?.length && <span>Was {past.join(", ")}</span>}
+          {formerly && <span>Old name of {formerly}</span>}
         </div>
       </div>
       {saved ? (
@@ -184,16 +225,61 @@ function CharacterRow({ row, now }: { row: Row; now: number }) {
         </ConfirmButton>
       ) : (
         row.named && (
+          <>
+            {others.length > 0 && !formerly && (
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  className={buttonVariants({ size: "sm", variant: "tile" })}
+                  aria-label={label + " is a new name"}
+                  disabled={busy}
+                >
+                  New name
+                  <ChevronDown />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  {others.map((name) => (
+                    <DropdownMenuItem key={name} onClick={() => setFrom(name)}>
+                      Was {name}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
+            <Button
+              size="sm"
+              variant="tile"
+              aria-label={"Save " + label + " to your account"}
+              disabled={busy}
+              onClick={saving.run}
+            >
+              {saving.busy ? "Saving..." : "Save"}
+            </Button>
+          </>
+        )
+      )}
+      {!saved && from && others.includes(from) && (
+        <div className="account-rename">
+          <p>
+            Is {label} the new name of {from}? This export replaces the one
+            saved for {from}.
+          </p>
           <Button
             size="sm"
             variant="tile"
-            aria-label={"Save " + label + " to your account"}
-            disabled={saving.busy}
-            onClick={saving.run}
+            disabled={busy}
+            onClick={renaming.run}
           >
-            {saving.busy ? "Saving..." : "Save"}
+            {renaming.busy ? "Saving..." : "Yes, same character"}
           </Button>
-        )
+          <Button
+            size="sm"
+            variant="tile"
+            disabled={busy}
+            onClick={() => setFrom(undefined)}
+          >
+            Cancel
+          </Button>
+        </div>
       )}
       {!row.named &&
         (id === player ? (
@@ -207,7 +293,7 @@ function CharacterRow({ row, now }: { row: Row; now: number }) {
         ) : (
           <p className="share-note">Open it first to say whose it is.</p>
         ))}
-      {saving.problem || removing.problem}
+      {saving.problem || renaming.problem || removing.problem}
     </li>
   );
 }
@@ -237,7 +323,12 @@ function LoggedIn({ account }: { account: Account }) {
         {rows.length ? (
           <ul className="share-links">
             {rows.map((row) => (
-              <CharacterRow key={row.key} row={row} now={now} />
+              <CharacterRow
+                key={row.key}
+                row={row}
+                others={account.characters.map(({ character }) => character)}
+                now={now}
+              />
             ))}
           </ul>
         ) : (

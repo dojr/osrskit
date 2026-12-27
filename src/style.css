@@ -485,6 +485,16 @@ button {
 .share-links .name-form label {
   flex-basis: 100%;
 }
+.account-rename {
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  gap: calc(4 * var(--osrs-px)) calc(6 * var(--osrs-px));
+  text-align: left;
+}
+.account-rename p {
+  flex-basis: 100%;
+}
 .account-actions {
   display: flex;
   flex-wrap: wrap;
