@@ -1,6 +1,6 @@
 # OSRSKit
 
-A RuneLite companion for browsing your stored items, ships and loot, at [osrskit.diarrhea.dev](https://osrskit.diarrhea.dev).
+A RuneLite companion for browsing your stored items, ships, loot and progress, at [osrskit.diarrhea.dev](https://osrskit.diarrhea.dev).
 
 ## Run locally
 
@@ -224,6 +224,18 @@ Loot Tracker starts again from zero when it is reset, or for a source without lo
 **Download backup** in **Loot files** saves all loot in the browser as one JSON file, for every character. **Add backup** adds one to what is already there, as does dropping it anywhere on the site. Use it to move to another browser, or to keep loot that RuneLite no longer has. The file has every kill and each Loot Tracker total rather than the combined numbers, so backups and RuneLite's files can be added in any order, any number of times. It also has character names and account hashes, and the login name if Loot Logger used one for its folder, as old versions did.
 
 `src/file-drop.tsx` tells dropped loot from an export. `src/loot-data.ts` reads and combines the files, `src/loot-backup.ts` writes and reads backups, `src/loot-store.ts` saves them, `src/loot-state.ts` holds what the page shows and `src/loot-sources.ts` sorts sources into tabs. New bosses need adding to the list there, or they are listed under **Monsters**. Run `npm test` to test how files are read and combined.
+
+## Timeline
+
+[Timeline](http://localhost:5174/timeline) shows a character's progress from the names of the screenshots in RuneLite's folder, without uploading anything or logging in. **Journey** has a replay, which plays the pictures while the levels and deaths count up, above a map with a stop for each month. The mark on a stop shows that month in the replay, and **Day by day** lists what happened in it. **Skills** shows when each skill reached what level and the deaths of each week.
+
+It asks for the same folder as [Uploads](#uploads) and reads the names the same way, so there is only what RuneLite took a screenshot of. A level without one is missing, and a skill is unknown until its first. Two weeks or more without any screenshots are shown as a gap. A death that both RuneLite and a plugin took a picture of counts once. The replay has room for the 60 best pictures, spread out over the time there is.
+
+Someone who changed their name has a folder for each. **Folders** says which ones are of the character. Those the site knows from their exports are ticked at first. If a level goes down along the way, the page warns that they may be of different characters.
+
+The names, and which folders belong together, are kept in the browser's IndexedDB until **Clear timeline**. Chromium also keeps access to the folder, so the page finds new screenshots by itself, after asking again if the browser wants that. In other browsers the timeline stays, but the folder has to be chosen again to see the pictures.
+
+`src/timeline.ts` works everything out, `src/timeline-state.ts` holds and keeps it, and `src/routes/timeline.tsx` is the page. The replay, map and skills are in `src/timeline-replay.tsx`, `src/timeline-map.tsx` and `src/timeline-skills.tsx`. Run `npm test` to test how the names are read and counted.
 
 ## FAQ
 

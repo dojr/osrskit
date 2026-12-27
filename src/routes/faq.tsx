@@ -399,6 +399,23 @@ const sections: { title: string; questions: [string, ReactNode][] }[] = [
         </>,
       ],
       [
+        "Does the timeline upload my screenshots?",
+        <>
+          <p>
+            No. The <Link to="/timeline">Timeline</Link> goes by the names that
+            RuneLite gave them, which say what happened and when. Your browser
+            reads those names, keeps them, and shows the pictures from your own
+            computer. You don't need to log in for it.
+          </p>
+          <p>
+            It only knows what RuneLite took a screenshot of, so a level or
+            death without one is missing. If you changed your name, press{" "}
+            <b>Folders</b> and tick your old ones. <b>Clear timeline</b> is
+            there as well.
+          </p>
+        </>,
+      ],
+      [
         "Can my screenshots be added by themselves?",
         <>
           <p>

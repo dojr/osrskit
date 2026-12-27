@@ -1,0 +1,646 @@
+/* Scrolls as a whole, as it is a map and not a window. */
+.page-open {
+  height: auto;
+  min-height: 100dvh;
+}
+.page-open > main {
+  flex-direction: column;
+  gap: calc(8 * var(--osrs-px));
+}
+.timeline-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: calc(4 * var(--osrs-px)) calc(12 * var(--osrs-px));
+  padding-top: calc(4 * var(--osrs-px));
+}
+.page-open :is(h1, h2, h3) {
+  font-family: var(--osrs-font-bold);
+}
+.timeline-head h1,
+.skill-chart h2 {
+  font-size: calc(32 * var(--osrs-px));
+  line-height: calc(32 * var(--osrs-px));
+}
+.timeline-names {
+  color: #c9c0ad;
+}
+.timeline-names button {
+  color: var(--osrs-orange);
+  text-decoration: underline;
+  outline: none;
+}
+.timeline-names button:is(:hover, :focus-visible) {
+  color: var(--osrs-white);
+}
+.timeline-head .osrs-tab {
+  padding-inline: calc(12 * var(--osrs-px));
+}
+.timeline-notice {
+  justify-content: center;
+  row-gap: calc(4 * var(--osrs-px));
+  text-align: center;
+  text-wrap: balance;
+}
+.timeline-basis {
+  text-align: center;
+  color: #c9c0ad;
+}
+
+/* ---------- Parchment ---------- */
+.parchment {
+  --ink: #3a2410;
+  --ink-red: #8b1a10;
+  color: var(--ink);
+  text-shadow: none;
+  background:
+    radial-gradient(
+      110% 100% at 50% 50%,
+      transparent 60%,
+      rgb(107 67 24 / 0.5)
+    ),
+    #d3b581;
+  border-radius: calc(4 * var(--osrs-px));
+}
+
+/* ---------- Without a folder ---------- */
+.timeline-welcome {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(4 * var(--osrs-px));
+  width: 100%;
+  max-width: calc(400 * var(--osrs-px));
+  margin: auto;
+  padding: calc(24 * var(--osrs-px)) calc(20 * var(--osrs-px));
+  text-align: center;
+  text-wrap: balance;
+}
+.timeline-welcome h2 {
+  font-size: calc(32 * var(--osrs-px));
+  line-height: calc(32 * var(--osrs-px));
+}
+.timeline-welcome .osrs-button {
+  background-color: #3e3529;
+}
+.timeline-welcome .open-path code {
+  color: var(--ink-red);
+}
+.timeline-welcome .open-problem {
+  color: var(--ink-red);
+}
+.timeline-folders {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(8 * var(--osrs-px));
+  padding: calc(4 * var(--osrs-px));
+}
+.timeline-folders fieldset {
+  width: 100%;
+  max-height: calc(210 * var(--osrs-px));
+  overflow-y: auto;
+}
+.timeline-folders legend {
+  margin-bottom: calc(4 * var(--osrs-px));
+  text-wrap: balance;
+}
+.timeline-folders legend b {
+  color: var(--osrs-white);
+}
+.timeline-folders label {
+  display: flex;
+  align-items: center;
+  gap: calc(4 * var(--osrs-px));
+  min-height: calc(18 * var(--osrs-px));
+  cursor: pointer;
+}
+.timeline-whole {
+  container-type: size;
+}
+.timeline-whole img {
+  max-width: 100cqw;
+  max-height: 100cqh;
+}
+.timeline-about {
+  padding-top: calc(5 * var(--osrs-px));
+}
+
+/* ---------- Replay ---------- */
+.replay {
+  overflow: hidden;
+  color: #c9c0ad;
+  background: #0d0c0a;
+  border-radius: calc(4 * var(--osrs-px));
+  scroll-margin-top: calc(6 * var(--osrs-px));
+}
+.replay-stage {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  /* So that the levels under it are on the screen as well. */
+  max-height: max(calc(150 * var(--osrs-px)), 58dvh);
+  width: 100%;
+  overflow: hidden;
+  background: radial-gradient(#3e3529, #0d0c0a);
+}
+/* Only what it was, while the pictures cannot be shown. */
+.replay-stage[data-plain] {
+  aspect-ratio: auto;
+  height: calc(90 * var(--osrs-px));
+}
+.replay-stage canvas {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.replay-stage::after {
+  content: "";
+  position: absolute;
+  inset: 45% 0 0;
+  background: linear-gradient(transparent, rgb(0 0 0 / 0.85));
+  pointer-events: none;
+}
+.replay-view {
+  position: absolute;
+  inset: 0;
+  outline: none;
+}
+.replay-view:focus-visible {
+  box-shadow: inset 0 0 0 calc(2 * var(--osrs-px)) var(--osrs-yellow);
+}
+.replay-caption {
+  position: absolute;
+  inset: auto calc(12 * var(--osrs-px)) calc(10 * var(--osrs-px));
+  z-index: 1;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: calc(12 * var(--osrs-px));
+  pointer-events: none;
+}
+.replay-caption h2 {
+  font-size: calc(32 * var(--osrs-px));
+  line-height: calc(30 * var(--osrs-px));
+  color: var(--osrs-orange);
+}
+.replay-caption h2 span {
+  display: block;
+  font-size: calc(16 * var(--osrs-px));
+  line-height: calc(18 * var(--osrs-px));
+  color: var(--osrs-yellow);
+}
+.replay-caption time {
+  flex: none;
+  color: var(--osrs-white);
+}
+.replay-controls {
+  display: flex;
+  align-items: center;
+  gap: calc(10 * var(--osrs-px));
+  padding: calc(8 * var(--osrs-px)) calc(12 * var(--osrs-px)) 0;
+}
+.replay-play {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: calc(36 * var(--osrs-px));
+  height: calc(36 * var(--osrs-px));
+  color: #1b1204;
+  background: var(--osrs-orange);
+  border-radius: 50%;
+  outline: none;
+}
+.replay-play:hover {
+  background: #ffb45c;
+}
+.replay-play:focus-visible {
+  box-shadow: 0 0 0 calc(2 * var(--osrs-px)) var(--osrs-yellow);
+}
+.replay-play svg {
+  width: calc(16 * var(--osrs-px));
+  height: calc(16 * var(--osrs-px));
+  fill: currentColor;
+}
+.replay-bar {
+  position: relative;
+  flex: 1;
+  height: calc(44 * var(--osrs-px));
+}
+.replay-bar svg {
+  width: 100%;
+  height: 100%;
+  fill: #7a5a26;
+}
+/* The pictures on the way, and where it is now. */
+.replay-bar i {
+  position: absolute;
+  top: 0;
+  width: calc(2 * var(--osrs-px));
+  height: calc(6 * var(--osrs-px));
+  background: var(--osrs-orange);
+  translate: -50%;
+}
+.replay-bar b {
+  position: absolute;
+  inset-block: 0;
+  width: calc(2 * var(--osrs-px));
+  background: var(--osrs-yellow);
+  translate: -50%;
+}
+.replay-bar input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: ew-resize;
+}
+.replay-bar:has(:focus-visible) {
+  box-shadow: 0 0 0 var(--osrs-px) var(--osrs-yellow);
+}
+.replay-ends {
+  display: flex;
+  justify-content: space-between;
+  /* In line with the bar, beside the button. */
+  padding: calc(3 * var(--osrs-px)) calc(12 * var(--osrs-px)) 0
+    calc(58 * var(--osrs-px));
+}
+.replay-totals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(4 * var(--osrs-px)) calc(20 * var(--osrs-px));
+  padding: calc(8 * var(--osrs-px)) calc(12 * var(--osrs-px));
+}
+.replay-totals b {
+  font-family: var(--osrs-font-bold);
+  font-size: calc(32 * var(--osrs-px));
+  line-height: calc(28 * var(--osrs-px));
+  color: var(--osrs-yellow);
+}
+.replay-skills {
+  display: grid;
+  /* All 24 in even rows. */
+  grid-template-columns: repeat(6, 1fr);
+  gap: calc(3 * var(--osrs-px));
+  padding: 0 calc(12 * var(--osrs-px)) calc(12 * var(--osrs-px));
+}
+.replay-skills li {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  gap: calc(4 * var(--osrs-px));
+  padding: calc(4 * var(--osrs-px)) calc(6 * var(--osrs-px))
+    calc(6 * var(--osrs-px));
+  background: #26211a;
+}
+.replay-skills b {
+  color: var(--osrs-yellow);
+}
+.replay-skills i {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  height: calc(2 * var(--osrs-px));
+  background: #cc922c;
+}
+.replay-skills [data-level="unknown"] b {
+  color: var(--grey);
+}
+.replay-skills [data-level="99"] {
+  color: var(--osrs-white);
+  background: #5a3d0c;
+}
+.replay-skills [data-up] {
+  color: var(--osrs-white);
+  background: #3c6b1e;
+}
+
+/* ---------- Treasure map ---------- */
+.map {
+  overflow: hidden;
+  padding-block: calc(16 * var(--osrs-px));
+}
+.map h3 {
+  font-size: calc(32 * var(--osrs-px));
+  line-height: calc(30 * var(--osrs-px));
+}
+/* Pictures on one side of the path and words on the other, taking turns. */
+.map-stop {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  column-gap: calc(64 * var(--osrs-px));
+  min-height: calc(200 * var(--osrs-px));
+  padding: calc(12 * var(--osrs-px)) calc(16 * var(--osrs-px));
+}
+.map-stop > svg,
+.map-gap > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+:is(.map-stop, .map-gap) > svg path {
+  fill: none;
+  stroke: #7a3b16;
+  stroke-width: calc(4 * var(--osrs-px));
+  stroke-dasharray: calc(12 * var(--osrs-px)) calc(9 * var(--osrs-px));
+  /* Begins with a gap, so that no dash runs into the last one above it. */
+  stroke-dashoffset: calc(-9 * var(--osrs-px));
+  vector-effect: non-scaling-stroke;
+}
+.map-stop:nth-child(even) > svg {
+  scale: -1 1;
+}
+.map-mark {
+  position: absolute;
+  top: 50%;
+  left: 43%;
+  z-index: 1;
+  width: calc(34 * var(--osrs-px));
+  height: calc(34 * var(--osrs-px));
+  padding: calc(5 * var(--osrs-px));
+  outline: none;
+  translate: -50% -50%;
+}
+.map-stop:nth-child(even) .map-mark {
+  left: 57%;
+}
+/* Only as far as the days, so that the mark stays between the two sides. */
+.map-stop:has(.map-days) > :is(svg, .map-mark) {
+  grid-row: auto / 2;
+}
+.map-mark path {
+  fill: none;
+  stroke: #b01c10;
+  stroke-width: 7;
+  stroke-linecap: round;
+}
+.map-mark:is(:hover, :focus-visible) path {
+  stroke: #e2321f;
+}
+.map-mark:focus-visible {
+  box-shadow: 0 0 0 calc(2 * var(--osrs-px)) var(--ink);
+}
+.map-photos {
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-start;
+  /* Clear of the mark. */
+  max-width: 84%;
+}
+.map-stop:nth-child(even) .map-photos {
+  order: 2;
+  margin-left: auto;
+  justify-content: flex-end;
+}
+.map-stop:nth-child(even) .map-text {
+  text-align: right;
+}
+.map-photo {
+  flex: 0 1 calc(170 * var(--osrs-px));
+  min-width: 0;
+  padding: calc(5 * var(--osrs-px)) calc(5 * var(--osrs-px))
+    calc(3 * var(--osrs-px));
+  text-align: center;
+  background: #efe0bd;
+  box-shadow: 0 calc(2 * var(--osrs-px)) calc(6 * var(--osrs-px))
+    rgb(58 36 16 / 0.5);
+  outline: none;
+  rotate: -2.5deg;
+}
+.map-photo + .map-photo {
+  margin: calc(22 * var(--osrs-px)) 0 0 calc(-4 * var(--osrs-px));
+  rotate: 3deg;
+}
+.map-stop:nth-child(even) .map-photo {
+  rotate: 2deg;
+}
+.map-stop:nth-child(even) .map-photo + .map-photo {
+  rotate: -2deg;
+}
+button.map-photo:is(:hover, :focus-visible) {
+  z-index: 1;
+  background: #fff4d8;
+}
+button.map-photo:focus-visible {
+  box-shadow: 0 0 0 calc(2 * var(--osrs-px)) var(--ink);
+}
+.map-photo canvas {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  background: #2b2118;
+}
+.map-photo span {
+  display: block;
+  padding: calc(4 * var(--osrs-px)) calc(2 * var(--osrs-px))
+    calc(2 * var(--osrs-px));
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.map-photo small {
+  display: block;
+  font-size: inherit;
+  color: var(--ink-red);
+}
+.map-text {
+  position: relative;
+  text-wrap: balance;
+}
+.map-text p {
+  margin-top: calc(3 * var(--osrs-px));
+}
+.map-count {
+  color: var(--ink-red);
+}
+.map-more {
+  margin-top: calc(4 * var(--osrs-px));
+  text-decoration: underline;
+  outline: none;
+}
+.map-more:is(:hover, :focus-visible) {
+  color: var(--ink-red);
+}
+.map-more:focus-visible {
+  box-shadow: 0 0 0 calc(2 * var(--osrs-px)) var(--ink);
+}
+.map-days {
+  position: relative;
+  z-index: 1;
+  grid-column: 1 / -1;
+  order: 3;
+  margin-top: calc(10 * var(--osrs-px));
+  padding: calc(8 * var(--osrs-px)) calc(10 * var(--osrs-px));
+  background: #efe0bd;
+  box-shadow: 0 calc(1 * var(--osrs-px)) calc(4 * var(--osrs-px))
+    rgb(58 36 16 / 0.4);
+}
+.map-days > div {
+  display: grid;
+  grid-template-columns: calc(44 * var(--osrs-px)) 1fr;
+  gap: calc(8 * var(--osrs-px));
+  padding-block: calc(2 * var(--osrs-px));
+}
+.map-days i {
+  font-style: normal;
+  color: #7a4a1e;
+}
+.map-days dt {
+  color: var(--ink-red);
+}
+.map-gap {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: calc(130 * var(--osrs-px));
+  text-align: center;
+}
+/* Fog over the path. */
+.map-gap > div {
+  position: relative;
+  width: 100%;
+  padding: calc(24 * var(--osrs-px)) calc(16 * var(--osrs-px));
+  background: radial-gradient(
+    50% 50% at 50% 50%,
+    #e9dcc0 45%,
+    rgb(233 220 192 / 0.8) 65%,
+    transparent
+  );
+}
+.map-gap p {
+  margin-top: calc(2 * var(--osrs-px));
+}
+
+/* ---------- Every skill ---------- */
+.skill-chart {
+  padding: calc(12 * var(--osrs-px));
+  color: #c9c0ad;
+  background: #1c1915;
+  border-radius: calc(4 * var(--osrs-px));
+}
+.skill-chart h2 {
+  color: var(--osrs-orange);
+}
+.skill-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(3 * var(--osrs-px)) calc(12 * var(--osrs-px));
+  margin-block: calc(6 * var(--osrs-px)) calc(10 * var(--osrs-px));
+}
+.skill-key li {
+  display: flex;
+  align-items: center;
+  gap: calc(4 * var(--osrs-px));
+}
+.skill-key i {
+  width: calc(10 * var(--osrs-px));
+  height: calc(10 * var(--osrs-px));
+}
+.skill-key i.skill-deaths {
+  background: #c2503f;
+}
+.skill-key i.skill-gap {
+  background: #75695a;
+}
+.skill-plot {
+  position: relative;
+}
+.skill-plot svg {
+  display: block;
+  width: 100%;
+  /* A finger along it reads it, and up or down still scrolls. */
+  touch-action: pan-y;
+}
+.skill-plot text {
+  font-size: 16px;
+  fill: var(--osrs-white);
+}
+.skill-plot .skill-note {
+  fill: #c9c0ad;
+}
+.skill-plot line {
+  stroke: #544b40;
+}
+.skill-plot line.skill-cross {
+  stroke: var(--osrs-white);
+  opacity: 0.7;
+}
+.skill-plot rect.skill-gap {
+  fill: #1c1915;
+  opacity: 0.62;
+}
+.skill-plot rect.skill-deaths {
+  fill: #c2503f;
+}
+.skill-tip {
+  position: absolute;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: calc(2 * var(--osrs-px));
+  padding: calc(5 * var(--osrs-px)) calc(7 * var(--osrs-px));
+  white-space: nowrap;
+  background: #0d0c0a;
+  box-shadow: 0 0 0 var(--osrs-px) #544b40;
+  pointer-events: none;
+}
+.skill-tip b {
+  color: var(--osrs-white);
+}
+.skill-chart details {
+  margin-top: calc(10 * var(--osrs-px));
+}
+.skill-chart summary {
+  color: var(--osrs-orange);
+  cursor: pointer;
+}
+.skill-chart table {
+  margin-top: calc(6 * var(--osrs-px));
+  text-align: left;
+}
+.skill-chart :is(td, th) {
+  padding: calc(1 * var(--osrs-px)) calc(16 * var(--osrs-px))
+    calc(1 * var(--osrs-px)) 0;
+}
+.skill-chart td {
+  color: var(--osrs-white);
+}
+
+@media (max-width: 760px) {
+  .timeline-head h1,
+  .skill-chart h2,
+  .timeline-welcome h2 {
+    line-height: calc(28 * var(--osrs-px));
+  }
+  .replay-caption {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: calc(2 * var(--osrs-px));
+  }
+  .replay-caption h2,
+  .map h3 {
+    font-size: calc(16 * var(--osrs-px));
+    line-height: calc(18 * var(--osrs-px));
+  }
+  .map-stop {
+    column-gap: calc(40 * var(--osrs-px));
+    padding-inline: calc(8 * var(--osrs-px));
+  }
+  .replay-skills {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  /* There is only room for the best one. */
+  .map-photo + .map-photo {
+    display: none;
+  }
+}
+@media (max-width: 480px) {
+  .replay-skills {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}

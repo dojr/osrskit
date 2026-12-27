@@ -10,8 +10,9 @@ import {
 } from "@/components/ui/dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { reloadAccount, type Account } from "./account";
-import { CopyPath, localPath, pasteHint } from "./copy-path";
-import { canLink, onPhone } from "./linked-file";
+import { ChooseShots } from "./choose-shots";
+import { onPhone } from "./linked-file";
+import { LocalPicture } from "./local-picture";
 import { nameKey } from "./players";
 import { getLookups } from "./prices";
 import {
@@ -26,7 +27,6 @@ import {
   type ScreenshotTab,
 } from "./screenshot-list";
 import { findSaved, forgetScreenshots } from "./screenshots";
-import { folderShots } from "./shot-folder";
 import { OptionSelect, tabClass } from "./shell";
 import { fmt } from "./storage";
 import { uploadShots, type UploadProgress } from "./upload-shots";
@@ -40,134 +40,31 @@ const dateOf = ({ taken }: Shot) => time.format(new Date(taken + "Z"));
 const pictures = (count: number) =>
   fmt(count) + (count === 1 ? " screenshot" : " screenshots");
 
-/** Only a few at a time, as each is decoded in full first. */
-const drawing: Promise<unknown>[] = [];
-let turn = 0;
-async function thumbnail(shot: Shot, canvas: HTMLCanvasElement) {
-  const bitmap = await createImageBitmap(await shot.read(), {
-    resizeWidth: 480,
-    resizeQuality: "medium",
-  });
-  canvas.width = bitmap.width;
-  canvas.height = bitmap.height;
-  canvas.getContext("2d")!.drawImage(bitmap, 0, 0);
-  bitmap.close();
-}
-
-/** A picture on this computer, drawn once it is about to be seen. */
-function LocalPicture({ shot }: { shot: Shot }) {
-  const ref = useRef<HTMLCanvasElement>(null);
-  useEffect(() => {
-    const canvas = ref.current!;
-    let gone = false;
-    const observer = new IntersectionObserver(
-      ([{ isIntersecting }]) => {
-        if (!isIntersecting) return;
-        observer.disconnect();
-        const line = turn++ % 3;
-        drawing[line] = (drawing[line] ?? Promise.resolve())
-          .then(() => (gone ? undefined : thumbnail(shot, canvas)))
-          // It stays dark. Adding it says what is wrong.
-          .catch(() => {});
-      },
-      {
-        root: canvas.closest("[data-slot=scroll-area-viewport]"),
-        rootMargin: "300px 0px",
-      },
-    );
-    observer.observe(canvas);
-    return () => {
-      gone = true;
-      observer.disconnect();
-    };
-  }, [shot]);
-  return <canvas ref={ref} width={4} height={3} />;
-}
-
 /** Asks for RuneLite's folder. */
-function Choose({ found }: { found: (shots: Shot[]) => void }) {
-  const input = useRef<HTMLInputElement>(null);
-  const [reading, setReading] = useState(false);
-  const [problem, setProblem] = useState<string>();
-  /** Set once the browser refuses its own picker. */
-  const [refused, setRefused] = useState(false);
-  const path = localPath("~/.runelite/screenshots");
-
-  async function read(chosen: Parameters<typeof folderShots>[0]) {
-    setReading(true);
-    setProblem(undefined);
-    try {
-      const shots = await folderShots(chosen);
-      if (shots.length) return found(shots);
-      setProblem(
-        "There are no screenshots from RuneLite in that folder. Choose the one called screenshots.",
-      );
-    } catch {
-      setProblem("The browser couldn't read that folder. Try again.");
-    }
-    setReading(false);
-  }
-  async function choose() {
-    if (!canLink() || refused) return input.current?.click();
-    let folder: FileSystemDirectoryHandle;
-    try {
-      folder = await window.showDirectoryPicker!({ id: "osrskit-shots" });
-    } catch (error) {
-      if (error instanceof DOMException && error.name === "AbortError") return;
-      setRefused(true);
-      return setProblem("The browser couldn't open that. Choose it again.");
-    }
-    await read(folder);
-  }
-  if (onPhone())
-    return (
-      <div className="upload-choose">
-        <p>
-          Open this page on the computer you play on, as that is where RuneLite
-          keeps your screenshots.
-        </p>
-      </div>
-    );
-  return (
+const Choose = ({ found }: { found: (shots: Shot[]) => void }) =>
+  onPhone() ? (
     <div className="upload-choose">
+      <p>
+        Open this page on the computer you play on, as that is where RuneLite
+        keeps your screenshots.
+      </p>
+    </div>
+  ) : (
+    <ChooseShots
+      found={(shots) => found(shots)}
+      note={
+        <p className="share-note">
+          Each picture is checked automatically, by an AI model at Cloudflare,
+          to see that it is of the game. Only you can see the ones you add.
+        </p>
+      }
+    >
       <DialogDescription>
         Choose RuneLite's screenshots folder, then pick what to add. Nothing is
         uploaded until you press Add.
       </DialogDescription>
-      <Button disabled={reading} onClick={() => void choose()}>
-        {reading ? "Looking..." : "Choose folder"}
-      </Button>
-      <input
-        ref={input}
-        type="file"
-        hidden
-        aria-label="Screenshots folder"
-        // React's types leave this out.
-        {...{ webkitdirectory: "" }}
-        onChange={({ target }) => {
-          const files = [...(target.files ?? [])];
-          // So that choosing the same again counts as a change.
-          target.value = "";
-          if (files.length) void read(files);
-        }}
-      />
-      {problem && (
-        <p className="open-problem" role="alert">
-          {problem}
-        </p>
-      )}
-      <div className="open-path">
-        <p>Copy this path and {pasteHint("folder")}</p>
-        <code>{path}</code>
-        <CopyPath path={path} />
-      </div>
-      <p className="share-note">
-        Each picture is checked automatically, by an AI model at Cloudflare, to
-        see that it is of the game. Only you can see the ones you add.
-      </p>
-    </div>
+    </ChooseShots>
   );
-}
 
 type Tab = "suggested" | ScreenshotTab;
 const shownAtOnce = 60;

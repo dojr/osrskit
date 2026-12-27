@@ -17,6 +17,7 @@ import { Route as LootRouteImport } from './routes/loot'
 import { Route as ScreenshotsRouteImport } from './routes/screenshots'
 import { Route as ShipsRouteImport } from './routes/ships'
 import { Route as StorageLogRouteImport } from './routes/storage-log'
+import { Route as TimelineRouteImport } from './routes/timeline'
 import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
 import { Route as AuthLoginRouteImport } from './routes/auth.login'
 import { Route as ConvertIndexRouteImport } from './routes/convert.index'
@@ -65,6 +66,11 @@ const StorageLogRoute = StorageLogRouteImport.update({
   path: '/storage-log',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TimelineRoute = TimelineRouteImport.update({
+  id: '/timeline',
+  path: '/timeline',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthCallbackRoute = AuthCallbackRouteImport.update({
   id: '/auth/callback',
   path: '/auth/callback',
@@ -110,6 +116,7 @@ export interface FileRoutesByFullPath {
   '/screenshots': typeof ScreenshotsRoute
   '/ships': typeof ShipsRoute
   '/storage-log': typeof StorageLogRoute
+  '/timeline': typeof TimelineRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/login': typeof AuthLoginRoute
   '/dink/$token': typeof DinkTokenRoute
@@ -127,6 +134,7 @@ export interface FileRoutesByTo {
   '/screenshots': typeof ScreenshotsRoute
   '/ships': typeof ShipsRoute
   '/storage-log': typeof StorageLogRoute
+  '/timeline': typeof TimelineRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/login': typeof AuthLoginRoute
   '/dink/$token': typeof DinkTokenRoute
@@ -145,6 +153,7 @@ export interface FileRoutesById {
   '/screenshots': typeof ScreenshotsRoute
   '/ships': typeof ShipsRoute
   '/storage-log': typeof StorageLogRoute
+  '/timeline': typeof TimelineRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/login': typeof AuthLoginRoute
   '/dink/$token': typeof DinkTokenRoute
@@ -164,6 +173,7 @@ export interface FileRouteTypes {
     | '/screenshots'
     | '/ships'
     | '/storage-log'
+    | '/timeline'
     | '/auth/callback'
     | '/auth/login'
     | '/dink/$token'
@@ -181,6 +191,7 @@ export interface FileRouteTypes {
     | '/screenshots'
     | '/ships'
     | '/storage-log'
+    | '/timeline'
     | '/auth/callback'
     | '/auth/login'
     | '/dink/$token'
@@ -198,6 +209,7 @@ export interface FileRouteTypes {
     | '/screenshots'
     | '/ships'
     | '/storage-log'
+    | '/timeline'
     | '/auth/callback'
     | '/auth/login'
     | '/dink/$token'
@@ -216,6 +228,7 @@ export interface RootRouteChildren {
   ScreenshotsRoute: typeof ScreenshotsRoute
   ShipsRoute: typeof ShipsRoute
   StorageLogRoute: typeof StorageLogRoute
+  TimelineRoute: typeof TimelineRoute
   AuthCallbackRoute: typeof AuthCallbackRoute
   AuthLoginRoute: typeof AuthLoginRoute
   DinkTokenRoute: typeof DinkTokenRoute
@@ -283,6 +296,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StorageLogRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/timeline': {
+      id: '/timeline'
+      path: '/timeline'
+      fullPath: '/timeline'
+      preLoaderRoute: typeof TimelineRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/auth/callback': {
       id: '/auth/callback'
       path: '/auth/callback'
@@ -344,6 +364,7 @@ const rootRouteChildren: RootRouteChildren = {
   ScreenshotsRoute: ScreenshotsRoute,
   ShipsRoute: ShipsRoute,
   StorageLogRoute: StorageLogRoute,
+  TimelineRoute: TimelineRoute,
   AuthCallbackRoute: AuthCallbackRoute,
   AuthLoginRoute: AuthLoginRoute,
   DinkTokenRoute: DinkTokenRoute,
