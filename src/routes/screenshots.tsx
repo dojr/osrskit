@@ -38,6 +38,7 @@ import {
   loadScreenshots,
   pictureUrl,
   thumbnailUrl,
+  useScreenshots,
   type ScreenshotCharacter,
 } from "../screenshots";
 import {
@@ -69,7 +70,11 @@ export const Route = createFileRoute("/screenshots")({
       Object.hasOwn(screenshotTabs, search.tab)
         ? (search.tab as ScreenshotTab)
         : undefined,
-    month: text(search.month),
+    month:
+      typeof search.month === "string" &&
+      /^\d{4}-(0[1-9]|1[0-2])$/.test(search.month)
+        ? search.month
+        : undefined,
     view: text(search.view),
   }),
   head: () => ({ meta: [{ title: "Screenshots | OSRSKit" }] }),
@@ -102,39 +107,35 @@ const joined = ({ events }: Screenshot, part: "title" | "detail") =>
     .filter(Boolean)
     .join(", ");
 
-/** What was loaded before, so that coming back to it does not wait. */
-const loaded = new Map<string, unknown>();
-function useLoaded<T>(key: string | undefined, load: () => Promise<T>) {
-  const [, setVersion] = useState(0);
+/** What was loaded before, so that coming back to the page does not wait. */
+let lastCharacters: ScreenshotCharacter[] | undefined;
+/** Everyone in the account who has screenshots, once someone is logged in. */
+function useCharacters(loggedIn: boolean) {
+  const [characters, setCharacters] = useState(lastCharacters);
   const [failed, setFailed] = useState(false);
-  const refresh = () => setVersion((version) => version + 1);
-  const value = key === undefined ? undefined : (loaded.get(key) as T);
-  const missing = key !== undefined && value === undefined;
+  const missing = loggedIn && !characters && !failed;
   useEffect(() => {
-    if (!missing || failed) return;
+    if (!missing) return;
     let current = true;
-    load().then(
-      (value) => {
-        loaded.set(key, value);
-        if (current) refresh();
+    loadCharacters().then(
+      (found) => {
+        lastCharacters = found;
+        if (current) setCharacters(found);
       },
       () => current && setFailed(true),
     );
     return () => {
       current = false;
     };
-  }, [key, missing, failed]);
-  // Someone else may load, or it may work now.
-  useEffect(() => setFailed(false), [key]);
+  }, [missing]);
   return {
-    value: value as T | undefined,
+    characters,
     failed,
-    retry: () => setFailed(false),
-    replace(value?: T) {
-      if (key === undefined) return;
-      if (value === undefined) loaded.delete(key);
-      else loaded.set(key, value);
-      refresh();
+    /** Asks again, such as when they changed. */
+    reload() {
+      lastCharacters = undefined;
+      setCharacters(undefined);
+      setFailed(false);
     },
   };
 }
@@ -437,10 +438,7 @@ const Failed = ({ retry }: { retry: () => void }) => (
 
 function ScreenshotsPage() {
   const { account, failed } = useAccount();
-  const characters = useLoaded(
-    account ? "characters" : undefined,
-    loadCharacters,
-  );
+  const { characters, failed: missing, reload } = useCharacters(!!account);
   if (account === undefined)
     return (
       <Shell title="Screenshots" closable className="page-waiting">
@@ -463,9 +461,9 @@ function ScreenshotsPage() {
         )}
       </Message>
     );
-  if (characters.failed) return <Failed retry={characters.retry} />;
-  if (!characters.value) return <Waiting />;
-  if (!characters.value.length)
+  if (missing) return <Failed retry={reload} />;
+  if (!characters) return <Waiting />;
+  if (!characters.length)
     return (
       <Message>
         <p>There are no screenshots in your account.</p>
@@ -474,12 +472,7 @@ function ScreenshotsPage() {
         </p>
       </Message>
     );
-  return (
-    <Gallery
-      characters={characters.value}
-      reload={() => characters.replace()}
-    />
-  );
+  return <Gallery characters={characters} reload={reload} />;
 }
 
 function Gallery({
@@ -500,25 +493,36 @@ function Gallery({
     (search.character && findPlayer(characters, search.character)) ||
     (shownName && findPlayer(characters, shownName)) ||
     characters[0];
-  const { value, failed, retry, replace } = useLoaded(character.id, () =>
-    loadScreenshots(character.id),
-  );
+  const { pictures: all, status } = useScreenshots(character.id);
+  // What was asked for may still be on its way.
+  const loading = status === "loading";
+  const retry = () => void loadScreenshots(character.id);
 
-  const all = value ?? [];
   const tabs = useMemo(
     () =>
-      (Object.keys(screenshotTabs) as ScreenshotTab[]).filter((tab) =>
-        value?.some((picture) => inTab(picture, tab)),
+      (Object.keys(screenshotTabs) as ScreenshotTab[]).filter(
+        (tab) =>
+          (loading && tab === search.tab) ||
+          all.some((picture) => inTab(picture, tab)),
       ),
-    [value],
+    [all, loading, search.tab],
   );
   const tab = search.tab && tabs.includes(search.tab) ? search.tab : undefined;
   const term = query.trim();
   const listed = useMemo(
-    () => (tab ? value?.filter((picture) => inTab(picture, tab)) : value) ?? [],
-    [value, tab],
+    () => (tab ? all.filter((picture) => inTab(picture, tab)) : all),
+    [all, tab],
   );
-  const months = useMemo(() => byMonth(listed), [listed]);
+  const months = useMemo(() => {
+    const months = byMonth(listed);
+    if (
+      loading &&
+      search.month &&
+      !months.some(([month]) => month === search.month)
+    )
+      months.push([search.month, []]);
+    return months;
+  }, [listed, loading, search.month]);
   const month = months.some(([key]) => key === search.month)
     ? search.month
     : undefined;
@@ -544,10 +548,8 @@ function Gallery({
     });
   const remove = async ({ hash }: Screenshot) => {
     await deleteScreenshot(hash);
-    const rest = all.filter((picture) => picture.hash !== hash);
-    replace(rest);
     // They are not listed anymore.
-    if (!rest.length) reload();
+    if (all.length === 1 && status === "complete") reload();
   };
 
   // Carried between views.
@@ -602,13 +604,17 @@ function Gallery({
         </>
       }
     >
-      {failed ? (
+      {!all.length && status !== "complete" ? (
         <div className="empty">
-          <p>Couldn't load these screenshots.</p>
-          <Button onClick={retry}>Try again</Button>
+          {loading ? (
+            "Loading…"
+          ) : (
+            <>
+              <p>Couldn't load these screenshots.</p>
+              <Button onClick={retry}>Try again</Button>
+            </>
+          )}
         </div>
-      ) : !value ? (
-        <div className="empty">Loading…</div>
       ) : (
         <>
           <nav
@@ -666,7 +672,12 @@ function Gallery({
                 (month ? " - " + monthLabel(month) : "")
               }
               stats={[
-                ["Screenshots", fmt(pictures.length)],
+                [
+                  "Screenshots",
+                  pictures.length || !loading
+                    ? fmt(pictures.length) + (loading ? ", loading more…" : "")
+                    : "loading…",
+                ],
                 ...(days.length
                   ? [
                       ["Taken", [...new Set(days)].join(" to ")] as [
@@ -686,6 +697,14 @@ function Gallery({
                 </div>
               }
             />
+            {status === "failed" && (
+              <div className="shots-notice" role="alert">
+                <span>Couldn't load the older ones.</span>
+                <Button size="sm" onClick={retry}>
+                  Try again
+                </Button>
+              </div>
+            )}
             {pictures.length ? (
               <Timeline
                 key={JSON.stringify([character.id, tab, month])}
@@ -698,7 +717,9 @@ function Gallery({
                 remove={remove}
               />
             ) : (
-              <div className="empty">No matching screenshots</div>
+              <div className="empty">
+                {loading ? "Loading…" : "No matching screenshots"}
+              </div>
             )}
           </Panes>
         </>

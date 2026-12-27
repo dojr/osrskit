@@ -140,7 +140,7 @@ They cannot be added on the site yet, so the page is only linked for accounts th
 
 The pictures are WebP files in a private R2 bucket, the `SCREENSHOTS` binding in `cloudflare.config.ts`. Each is there twice, as `<user ID>/<hash>.webp` and as a thumbnail 480 pixels wide, `<user ID>/<hash>-thumb.webp`. The hash is the SHA-256 of the PNG that RuneLite saved. `/screenshot/<hash>.webp` looks up whose session the browser has and only looks under that user, so a link to a picture does not work for anyone else. Browsers keep what they loaded for as long as the session cookie is the same.
 
-What each was taken for is in the `screenshot_events` table, with RuneLite's time as it was written, which is on the clock of the computer that took it. One picture can have several, such as two levels at once. The whole list is loaded at once, 4,000 at a time, and searched in the browser.
+What each was taken for is in the `screenshot_events` table, with RuneLite's time as it was written, which is on the clock of the computer that took it. One picture can have several, such as two levels at once. The list is loaded 2,000 at a time, the latest first, and searched in the browser. Each part shows as soon as it is there and is asked for again if the connection drops, so one that fails leaves the others in place.
 
 `src/screenshots.server.ts` stores and serves them, `src/screenshot-list.ts` sorts them into categories, and `src/routes/screenshots.tsx` is the page. The development server has a bucket of its own in `.cloudflare/state`.
 
