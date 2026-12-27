@@ -1,5 +1,5 @@
 import { ChevronDown } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Dialog,
@@ -25,6 +25,7 @@ import {
   useAccount,
   type Account,
 } from "./account";
+import { ConfirmButton } from "./confirm-button";
 import { formatTimestamp } from "./export-file";
 import { nameShown } from "./file-status";
 import { useLinkedFile } from "./linked-file";
@@ -75,46 +76,6 @@ function useAction(action: () => Promise<unknown>, problem: string) {
       </p>
     ),
   };
-}
-
-/** A button for what cannot be undone, which has to be pressed twice. */
-function ConfirmButton({
-  onConfirm,
-  confirm,
-  disabled,
-  label,
-  children,
-}: {
-  onConfirm: () => void;
-  /** What it says once it was pressed. */
-  confirm: string;
-  disabled?: boolean;
-  /** What it does, for screen readers. */
-  label?: string;
-  children: ReactNode;
-}) {
-  const [asking, setAsking] = useState(false);
-  useEffect(() => {
-    if (!asking) return;
-    const timer = setTimeout(() => setAsking(false), 5000);
-    return () => clearTimeout(timer);
-  }, [asking]);
-  return (
-    <Button
-      size="sm"
-      variant="tile"
-      tone={asking ? "destructive" : undefined}
-      disabled={disabled}
-      aria-label={label && (asking ? confirm + " " + label : label)}
-      onBlur={() => setAsking(false)}
-      onClick={() => {
-        setAsking(!asking);
-        if (asking) onConfirm();
-      }}
-    >
-      {asking ? confirm : children}
-    </Button>
-  );
 }
 
 type Row = {

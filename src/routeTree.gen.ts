@@ -14,10 +14,12 @@ import { Route as CollectionLogRouteImport } from './routes/collection-log'
 import { Route as CreditsRouteImport } from './routes/credits'
 import { Route as FaqRouteImport } from './routes/faq'
 import { Route as LootRouteImport } from './routes/loot'
+import { Route as ScreenshotsRouteImport } from './routes/screenshots'
 import { Route as ShipsRouteImport } from './routes/ships'
 import { Route as StorageLogRouteImport } from './routes/storage-log'
 import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
 import { Route as AuthLoginRouteImport } from './routes/auth.login'
+import { Route as ScreenshotFileRouteImport } from './routes/screenshot.$file'
 import { Route as ShareImageIdRouteImport } from './routes/share-image.$id'
 
 const IndexRoute = IndexRouteImport.update({
@@ -45,6 +47,11 @@ const LootRoute = LootRouteImport.update({
   path: '/loot',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ScreenshotsRoute = ScreenshotsRouteImport.update({
+  id: '/screenshots',
+  path: '/screenshots',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ShipsRoute = ShipsRouteImport.update({
   id: '/ships',
   path: '/ships',
@@ -65,6 +72,11 @@ const AuthLoginRoute = AuthLoginRouteImport.update({
   path: '/auth/login',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ScreenshotFileRoute = ScreenshotFileRouteImport.update({
+  id: '/screenshot/$file',
+  path: '/screenshot/$file',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ShareImageIdRoute = ShareImageIdRouteImport.update({
   id: '/share-image/$id',
   path: '/share-image/$id',
@@ -77,10 +89,12 @@ export interface FileRoutesByFullPath {
   '/credits': typeof CreditsRoute
   '/faq': typeof FaqRoute
   '/loot': typeof LootRoute
+  '/screenshots': typeof ScreenshotsRoute
   '/ships': typeof ShipsRoute
   '/storage-log': typeof StorageLogRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/login': typeof AuthLoginRoute
+  '/screenshot/$file': typeof ScreenshotFileRoute
   '/share-image/$id': typeof ShareImageIdRoute
 }
 export interface FileRoutesByTo {
@@ -89,10 +103,12 @@ export interface FileRoutesByTo {
   '/credits': typeof CreditsRoute
   '/faq': typeof FaqRoute
   '/loot': typeof LootRoute
+  '/screenshots': typeof ScreenshotsRoute
   '/ships': typeof ShipsRoute
   '/storage-log': typeof StorageLogRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/login': typeof AuthLoginRoute
+  '/screenshot/$file': typeof ScreenshotFileRoute
   '/share-image/$id': typeof ShareImageIdRoute
 }
 export interface FileRoutesById {
@@ -102,10 +118,12 @@ export interface FileRoutesById {
   '/credits': typeof CreditsRoute
   '/faq': typeof FaqRoute
   '/loot': typeof LootRoute
+  '/screenshots': typeof ScreenshotsRoute
   '/ships': typeof ShipsRoute
   '/storage-log': typeof StorageLogRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/login': typeof AuthLoginRoute
+  '/screenshot/$file': typeof ScreenshotFileRoute
   '/share-image/$id': typeof ShareImageIdRoute
 }
 export interface FileRouteTypes {
@@ -116,10 +134,12 @@ export interface FileRouteTypes {
     | '/credits'
     | '/faq'
     | '/loot'
+    | '/screenshots'
     | '/ships'
     | '/storage-log'
     | '/auth/callback'
     | '/auth/login'
+    | '/screenshot/$file'
     | '/share-image/$id'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -128,10 +148,12 @@ export interface FileRouteTypes {
     | '/credits'
     | '/faq'
     | '/loot'
+    | '/screenshots'
     | '/ships'
     | '/storage-log'
     | '/auth/callback'
     | '/auth/login'
+    | '/screenshot/$file'
     | '/share-image/$id'
   id:
     | '__root__'
@@ -140,10 +162,12 @@ export interface FileRouteTypes {
     | '/credits'
     | '/faq'
     | '/loot'
+    | '/screenshots'
     | '/ships'
     | '/storage-log'
     | '/auth/callback'
     | '/auth/login'
+    | '/screenshot/$file'
     | '/share-image/$id'
   fileRoutesById: FileRoutesById
 }
@@ -153,10 +177,12 @@ export interface RootRouteChildren {
   CreditsRoute: typeof CreditsRoute
   FaqRoute: typeof FaqRoute
   LootRoute: typeof LootRoute
+  ScreenshotsRoute: typeof ScreenshotsRoute
   ShipsRoute: typeof ShipsRoute
   StorageLogRoute: typeof StorageLogRoute
   AuthCallbackRoute: typeof AuthCallbackRoute
   AuthLoginRoute: typeof AuthLoginRoute
+  ScreenshotFileRoute: typeof ScreenshotFileRoute
   ShareImageIdRoute: typeof ShareImageIdRoute
 }
 
@@ -197,6 +223,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LootRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/screenshots': {
+      id: '/screenshots'
+      path: '/screenshots'
+      fullPath: '/screenshots'
+      preLoaderRoute: typeof ScreenshotsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/ships': {
       id: '/ships'
       path: '/ships'
@@ -225,6 +258,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthLoginRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/screenshot/$file': {
+      id: '/screenshot/$file'
+      path: '/screenshot/$file'
+      fullPath: '/screenshot/$file'
+      preLoaderRoute: typeof ScreenshotFileRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/share-image/$id': {
       id: '/share-image/$id'
       path: '/share-image/$id'
@@ -241,10 +281,12 @@ const rootRouteChildren: RootRouteChildren = {
   CreditsRoute: CreditsRoute,
   FaqRoute: FaqRoute,
   LootRoute: LootRoute,
+  ScreenshotsRoute: ScreenshotsRoute,
   ShipsRoute: ShipsRoute,
   StorageLogRoute: StorageLogRoute,
   AuthCallbackRoute: AuthCallbackRoute,
   AuthLoginRoute: AuthLoginRoute,
+  ScreenshotFileRoute: ScreenshotFileRoute,
   ShareImageIdRoute: ShareImageIdRoute,
 }
 export const routeTree = rootRouteImport
