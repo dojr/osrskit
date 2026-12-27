@@ -2,6 +2,16 @@
   max-width: calc(280 * var(--osrs-px));
   text-wrap: balance;
 }
+.shots-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: calc(4 * var(--osrs-px)) calc(8 * var(--osrs-px));
+  padding: calc(4 * var(--osrs-px)) calc(6 * var(--osrs-px));
+  text-align: center;
+  border-bottom: calc(2 * var(--osrs-px)) solid var(--line);
+}
 .shots {
   display: grid;
   grid-template-columns: repeat(

@@ -3,9 +3,8 @@ import { requireUser, sessionUser } from "./account.server";
 import type { ScreenshotCursor } from "./screenshot-list";
 import type { ScreenshotCharacter } from "./screenshots";
 
-// Few characters need more than two of these, and each stays well below what the
-// database can answer with at once.
-const pageSize = 4000;
+// Each takes well below the time that one request has on the server.
+const pageSize = 2000;
 
 /** Everyone in the account who has screenshots, the latest first. */
 export async function listCharacters() {
