@@ -188,9 +188,8 @@ export async function finishLogin() {
 
 type User = { id: string; name: string };
 
-/** Who is logged in, if anyone. */
-async function currentUser() {
-  setResponseHeader("Cache-Control", "no-store");
+/** Whose session this browser has, if any. */
+export async function sessionUser() {
   const token = readCookie("session");
   if (!token) return null;
   return env.ACCOUNTS.prepare(
@@ -201,7 +200,12 @@ async function currentUser() {
     .bind(await hash(token), Date.now())
     .first<User>();
 }
-async function requireUser() {
+/** Who is logged in, for an answer that is not kept. */
+async function currentUser() {
+  setResponseHeader("Cache-Control", "no-store");
+  return sessionUser();
+}
+export async function requireUser() {
   const user = await currentUser();
   if (!user) throw Error("Not logged in");
   await limit(user.id);
@@ -209,24 +213,30 @@ async function requireUser() {
 }
 
 async function describe({ id, name }: User): Promise<Account> {
-  const { results } = await env.ACCOUNTS.prepare(
+  const [{ results }, pictures] = await env.ACCOUNTS.batch([
     // The latest of their past names first, each once.
-    `SELECT name AS character, modified,
+    env.ACCOUNTS.prepare(
+      `SELECT name AS character, modified,
        (SELECT json_group_array(name) FROM
          (SELECT name FROM past_names
           WHERE character_id = characters.id AND key <> characters.key
           GROUP BY key ORDER BY max(until) DESC)) AS past
      FROM characters JOIN exports ON character_id = id
      WHERE user_id = ? ORDER BY key`,
-  )
-    .bind(id)
-    .all<SavedExport & { past: string }>();
+    ).bind(id),
+    env.ACCOUNTS.prepare(
+      "SELECT 1 FROM screenshots WHERE user_id = ? LIMIT 1",
+    ).bind(id),
+  ]);
   return {
     name,
-    characters: results.map((saved) => ({
-      ...saved,
-      past: JSON.parse(saved.past),
-    })),
+    screenshots: pictures.results.length > 0,
+    characters: (results as (SavedExport & { past: string })[]).map(
+      (saved) => ({
+        ...saved,
+        past: JSON.parse(saved.past),
+      }),
+    ),
   };
 }
 
@@ -375,10 +385,25 @@ export async function endSession() {
   clearCookie("session");
 }
 
-/** Deletes the account with all that is saved to it, and logs out everywhere. */
+/**
+ * Deletes the account with all that is saved to it, and logs out everywhere.
+ * There can be more pictures than one request has time for. It then answers false
+ * and has to be asked again. The account is last, so that it always can be.
+ */
 export async function removeAccount() {
   const { id } = await requireUser();
+  // None are listed from here on, even if the rest has to wait.
+  await env.ACCOUNTS.prepare("DELETE FROM screenshots WHERE user_id = ?")
+    .bind(id)
+    .run();
+  const { objects, truncated } = await env.SCREENSHOTS.list({
+    prefix: id + "/",
+  });
+  if (objects.length)
+    await env.SCREENSHOTS.delete(objects.map(({ key }) => key));
+  if (truncated) return false;
   // All that is theirs goes with it.
   await env.ACCOUNTS.prepare("DELETE FROM users WHERE id = ?").bind(id).run();
   clearCookie("session");
+  return true;
 }

@@ -26,6 +26,9 @@ export default defineConfig(({ mode }) => ({
             ? "00000000-0000-4000-8000-000000000001"
             : undefined,
       }),
+      // The pictures of the screenshots in an account. The first deploy creates it.
+      // It is private, so they are only reached through the site.
+      SCREENSHOTS: bindings.r2({ name: "osrskit-screenshots" }),
       // Logins from one address, and what one account saves and opens.
       ACCOUNT_LIMIT: bindings.rateLimit({
         namespace: "1002",

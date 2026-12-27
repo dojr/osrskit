@@ -18,6 +18,7 @@ import {
   ShareNotice,
   ShareStatus,
 } from "./file-status";
+import { useAccount } from "./account";
 import { AccountButton } from "./account-dialog";
 import { Logo } from "./logo";
 import { PlayersMenu } from "./players-menu";
@@ -27,6 +28,7 @@ const pages = [
   { to: "/ships", label: "Ships" },
   { to: "/loot", label: "Loot" },
 ] as const;
+const screenshotsPage = { to: "/screenshots", label: "Screenshots" } as const;
 const aboutPages = [
   { to: "/faq", label: "FAQ" },
   { to: "/credits", label: "Credits" },
@@ -66,6 +68,8 @@ export function Shell({
   // Someone's shared export stays open between the pages that show it.
   const { share } = useSearch({ strict: false });
   const own = fromExport && !share;
+  // Not for everyone, as they cannot be added on the site yet.
+  const { account } = useAccount();
   return (
     <div className={className ? "page " + className : "page"}>
       <header className="page-bar">
@@ -75,16 +79,22 @@ export function Shell({
             className="pages osrs-framed osrs-frame-equipment-metal"
             aria-label="Pages"
           >
-            {pages.map(({ to, label }) => (
-              <Link
-                key={to}
-                to={to}
-                search={to === "/loot" ? undefined : { share }}
-                activeOptions={{ exact: true, includeSearch: false }}
-              >
-                {label}
-              </Link>
-            ))}
+            {(account?.screenshots ? [...pages, screenshotsPage] : pages).map(
+              ({ to, label }) => (
+                <Link
+                  key={to}
+                  to={to}
+                  search={
+                    to === "/storage-log" || to === "/ships"
+                      ? { share }
+                      : undefined
+                  }
+                  activeOptions={{ exact: true, includeSearch: false }}
+                >
+                  {label}
+                </Link>
+              ),
+            )}
           </nav>
           {barStart}
         </div>
@@ -145,7 +155,8 @@ export function PageSearch({
   });
   useEffect(() => {
     function shortcut(e: KeyboardEvent) {
-      if (e.defaultPrevented) return;
+      // An open window is in front of the search, and closes with Escape.
+      if (e.defaultPrevented || document.querySelector("[role=dialog]")) return;
       if (e.key === "/" && document.activeElement !== input.current) {
         e.preventDefault();
         input.current?.focus();

@@ -365,14 +365,17 @@ const sections: { title: string; questions: [string, ReactNode][] }[] = [
         <>
           <p>
             Your Discord user ID and display name, and the newest export and any
-            old names of each character you save. Discord doesn't give us your
-            email, messages or servers. Only you can see what you save, unless
-            you also share it.
+            old names of each character you save. If you have screenshots in it,
+            it keeps those with what they were taken for and when. Discord
+            doesn't give us your email, messages or servers. Only you can see
+            what you save, unless you also share it.
           </p>
           <p>
             Press <b>Account</b> at the top right, then <b>Remove</b> to delete
             a character from it, or <b>Delete account</b> to delete everything
-            straight away and log out on all your devices.
+            and log out on all your devices. A character's screenshots stay when
+            you remove them. To delete one, open it on the <b>Screenshots</b>{" "}
+            page and press <b>Delete</b>.
           </p>
         </>,
       ],

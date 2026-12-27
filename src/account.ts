@@ -19,7 +19,12 @@ import {
 import type { SharedExport } from "./shares";
 
 /** Who is logged in, by their name at Discord, and what they saved. */
-export type Account = { name: string; characters: SavedCharacter[] };
+export type Account = {
+  name: string;
+  characters: SavedCharacter[];
+  /** Whether any screenshots are saved to it. */
+  screenshots: boolean;
+};
 export type SavedCharacter = SavedExport & {
   /** What they were called before, the latest first. */
   past: string[];
@@ -237,7 +242,11 @@ export const removeCharacter = (character: string) =>
 export const logOut = () => act(async () => (await leave(), null));
 
 /** Deletes the account and everything saved to it. Open files stay open. */
-export const deleteAccount = () => act(async () => (await erase(), null));
+export const deleteAccount = () =>
+  act(async () => {
+    while (!(await erase()));
+    return null;
+  });
 
 /** Logs in at Discord and comes back to this page. */
 export const loginUrl = () =>
