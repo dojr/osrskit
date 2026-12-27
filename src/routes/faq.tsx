@@ -462,7 +462,8 @@ const sections: { title: string; questions: [string, ReactNode][] }[] = [
             Press <b>Choose folder</b> and choose your plugin's whole folder,
             not just one character's, or drop it here. Then swap between your
             characters with the list of names at the top right of the Storage
-            Log. Favourites are kept separately for each character.
+            Log. Loot opens the same character, if you added their loot.
+            Favourites are kept separately for each character.
           </p>
           <p>
             After exporting a new character, press <b>Storage folder</b>, then{" "}
