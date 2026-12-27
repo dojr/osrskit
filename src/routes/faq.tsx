@@ -232,6 +232,11 @@ const sections: { title: string; questions: [string, ReactNode][] }[] = [
             Leagues and Deadman count as separate characters, and an account has
             room for 30. Your loot and favourites aren't saved.
           </p>
+          <p>
+            If you change your name in the game, press <b>New name</b> beside
+            the new one in <b>Account</b> and choose who it was. Then it stays
+            the same character.
+          </p>
         </>,
       ],
     ],
@@ -359,9 +364,10 @@ const sections: { title: string; questions: [string, ReactNode][] }[] = [
         "What does my account keep?",
         <>
           <p>
-            Your Discord user ID and display name, and the newest export of each
-            character you save. Discord doesn't give us your email, messages or
-            servers. Only you can see what you save, unless you also share it.
+            Your Discord user ID and display name, and the newest export and any
+            old names of each character you save. Discord doesn't give us your
+            email, messages or servers. Only you can see what you save, unless
+            you also share it.
           </p>
           <p>
             Press <b>Account</b> at the top right, then <b>Remove</b> to delete

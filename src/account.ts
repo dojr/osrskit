@@ -6,6 +6,7 @@ import {
   readExport,
   removeAccount,
   removeExport,
+  renameCharacter as rename,
   saveExport,
 } from "./account.server";
 import { nextSync, type SavedExport } from "./account-sync";
@@ -18,24 +19,34 @@ import {
 import type { SharedExport } from "./shares";
 
 /** Who is logged in, by their name at Discord, and what they saved. */
-export type Account = { name: string; characters: SavedExport[] };
+export type Account = { name: string; characters: SavedCharacter[] };
+export type SavedCharacter = SavedExport & {
+  /** What they were called before, the latest first. */
+  past: string[];
+};
 
 // What the server is sent can be anything, whatever its type says.
 const fetchAccount = createServerFn({ method: "GET" }).handler(() =>
   readAccount(),
 );
+const isExport = (data?: SharedExport) =>
+  typeof data?.text === "string" &&
+  Number.isSafeInteger(data.modified) &&
+  data.modified > 0;
 const upload = createServerFn({ method: "POST" })
   .validator((data: SharedExport & { add: boolean }) => {
-    if (
-      typeof data?.text !== "string" ||
-      !Number.isSafeInteger(data.modified) ||
-      data.modified <= 0 ||
-      typeof data.add !== "boolean"
-    )
+    if (!isExport(data) || typeof data.add !== "boolean")
       throw Error("Invalid request");
     return data;
   })
   .handler(({ data }) => saveExport(data));
+const uploadRenamed = createServerFn({ method: "POST" })
+  .validator((data: SharedExport & { from: string }) => {
+    if (!isExport(data) || typeof data.from !== "string")
+      throw Error("Invalid request");
+    return data;
+  })
+  .handler(({ data }) => rename(data));
 function character(data: { character: string }) {
   if (typeof data?.character !== "string") throw Error("Invalid request");
   return data;
@@ -206,6 +217,15 @@ export async function saveCharacter(id: string) {
   if (!player) return;
   const { text, modified } = player;
   await act(() => upload({ data: { text, modified, add: true } }));
+  await match();
+}
+
+/** Saves a character as the new name of one that is saved already. */
+export async function renameCharacter(id: string, from: string) {
+  const player = (await openPlayers()).find((player) => player.id === id);
+  if (!player) return;
+  const { text, modified } = player;
+  await act(() => uploadRenamed({ data: { text, modified, from } }));
   await match();
 }
 
