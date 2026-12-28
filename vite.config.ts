@@ -1,7 +1,8 @@
 import { defineConfig, type Plugin } from "vite";
 import { cloudflare } from "@cloudflare/vite-plugin";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
-import react from "@vitejs/plugin-react";
+import babel from "@rolldown/plugin-babel";
+import react, { reactCompilerPreset } from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 
 /**
@@ -35,6 +36,7 @@ export default defineConfig({
     dropEmbeddedFonts(),
     tanstackStart(),
     react(),
+    babel({ presets: [reactCompilerPreset()] }),
   ],
   resolve: { tsconfigPaths: true },
   server: { port: 5174 },

@@ -4,7 +4,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { openTimeline, timelinePictureUrl } from "./shared-timeline";
 import { Shell } from "../../shared/shell";
 import { fmt } from "../storage/storage";
-import { age, timeLeft, useNow } from "../../shared/time";
+import { RelativeAge, TimeLeft } from "../../shared/relative-time";
 import { buildTimeline } from "./timeline";
 import { Journey } from "./timeline-journey";
 import type { FoundTimeline } from "./timelines";
@@ -68,7 +68,6 @@ async function readPicture(id: string, hash: string, small?: boolean) {
 /** A timeline that someone lets others see. */
 export function SharedTimeline({ found }: { found: FoundTimeline }) {
   const { id, name, verified, made, expires, pictures } = found;
-  const now = useNow();
   const [text, setText] = useState<string>();
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -97,11 +96,17 @@ export function SharedTimeline({ found }: { found: FoundTimeline }) {
       <div className="timeline-head">
         <h1>{name ?? "A player's timeline"}</h1>
         <p className="timeline-names" suppressHydrationWarning>
-          {verified
-            ? `Verified player. Updated ${age(new Date(made).toISOString(), now)}.`
-            : `Shared by a link, so not verified. ${
-                expires ? timeLeft(expires, now) + "." : ""
-              }`}
+          {verified ? (
+            <>
+              Verified player. Updated{" "}
+              <RelativeAge updated={new Date(made).toISOString()} suffix="." />
+            </>
+          ) : (
+            <>
+              Shared by a link, so not verified.
+              {expires && <TimeLeft expires={expires} prefix=" " suffix="." />}
+            </>
+          )}
         </p>
       </div>
       {timeline ? (

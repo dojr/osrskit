@@ -25,6 +25,22 @@
   gap: calc(6 * var(--osrs-px));
   padding: calc(6 * var(--osrs-px));
 }
+.shots-virtual {
+  position: relative;
+  width: 100%;
+}
+.shots-virtual-row {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+}
+.shots-row {
+  padding-top: 0;
+}
+.shots-row-first {
+  padding-top: calc(6 * var(--osrs-px));
+}
 .shot {
   display: flex;
   flex-direction: column;

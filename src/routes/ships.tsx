@@ -13,7 +13,7 @@ import { shipIcon } from "../shared/ship-icons";
 import { OptionSelect, PaneHeading, Panes, Shell } from "../shared/shell";
 import { ItemMenu } from "../features/storage/favourites";
 import { currentItem, fmt, ItemGrid, Sprite } from "../features/storage/storage";
-import { age, useNow } from "../shared/time";
+import { RelativeAge } from "../shared/relative-time";
 import "../features/storage/storage-log.css";
 import "../shared/ships.css";
 
@@ -81,7 +81,6 @@ function ShipDetails({ character, ship }: { character?: string; ship: Ship }) {
   const { share } = Route.useSearch();
   const [picked, inspect] = useState<Item | MissingPiece>();
   const item = currentItem(picked, ship.cargo);
-  const now = useNow();
   const parts = (
     [
       ["Hull", ship.hull],
@@ -173,7 +172,9 @@ function ShipDetails({ character, ship }: { character?: string; ship: Ship }) {
           </span>
         )}
         {storage.updated && (
-          <span>Cargo updated {age(storage.updated, now)}</span>
+          <span>
+            Cargo updated <RelativeAge updated={storage.updated} />
+          </span>
         )}
       </div>
     </>

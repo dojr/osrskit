@@ -16,7 +16,6 @@ import {
 import { compareStashes, stashLabel, stashParts } from "./stash";
 import requirements from "./stash-requirements.json";
 import { categoryInfo, combineItems, fmt, groupItems } from "./storage";
-import { age } from "../../shared/time";
 
 export type LogSearch = {
   category?: string;
@@ -257,7 +256,6 @@ export function buildLogStats({
   selected,
   observed,
   imported,
-  now,
 }: {
   empty: boolean;
   emptyText: string;
@@ -271,8 +269,11 @@ export function buildLogStats({
   selected: ViewOption;
   observed: Map<string, string | undefined>;
   imported: Set<string>;
-  now: number;
-}): { stats: [string, string][]; owned: Item[] } {
+}): {
+  stats: [string, string][];
+  owned: Item[];
+  updatedInfo?: { label: string; updated: string };
+} {
   const visibleSets = visible.filter((section) => house && section.slots);
   const completedSets = visibleSets.filter((section) =>
     section.slots?.every((piece) => !("id" in piece)),
@@ -309,17 +310,16 @@ export function buildLogStats({
   const owned = coffer
     ? entries
     : entries.filter((item) => item.storage !== deathsCoffer);
+  let updatedInfo: { label: string; updated: string } | undefined;
   if (place && (!empty || observed.has(place))) {
     // A storage is stamped as a whole, so all of its items agree.
     const updated = selected.items[0]?.updated ?? observed.get(place) ?? "";
-    // Non-breaking, so narrow screens wrap before the age and not inside it.
-    const since = age(updated, now).replaceAll(" ", "\u00a0");
-    stats.push([
-      imported.has(place) ? "Imported" : "Last updated",
-      updated ? updated + (since && " (" + since + ")") : "Not recorded",
-    ]);
+    updatedInfo = {
+      label: imported.has(place) ? "Imported" : "Last updated",
+      updated,
+    };
   }
-  return { stats, owned };
+  return { stats, owned, updatedInfo };
 }
 
 export function missingFavourites(

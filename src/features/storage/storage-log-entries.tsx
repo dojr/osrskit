@@ -8,7 +8,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { age } from "../../shared/time";
+import { RelativeAge } from "../../shared/relative-time";
 import type { Item } from "./data";
 import { ItemMenu } from "./favourites";
 import type { LogSection, MissingPiece } from "./house-sets";
@@ -34,7 +34,7 @@ export function LogEntries({
   vials,
   empty,
   by,
-  now,
+  showUpdated,
 }: {
   /** What was searched for. */
   term: string;
@@ -50,7 +50,7 @@ export function LogEntries({
   empty?: string;
   by: Valuation;
   /** Set when locations are mixed, to show the selected item's age. */
-  now?: number;
+  showUpdated?: boolean;
 }) {
   const [picked, inspect] = useState<Item | MissingPiece>();
   const item = currentItem(
@@ -143,10 +143,13 @@ export function LogEntries({
                 {item.storage}
                 {item.storage === deathsCoffer && " (not withdrawable)"}
                 {item.item_id && " · #" + item.item_id}
-                {now !== undefined &&
-                  !item.parts &&
-                  item.updated &&
-                  " · Updated " + (age(item.updated, now) || item.updated)}
+                {showUpdated && !item.parts && item.updated && (
+                  <RelativeAge
+                    updated={item.updated}
+                    prefix=" · Updated "
+                    fallback={item.updated}
+                  />
+                )}
               </span>
             </>
           ) : unfilled ? (
