@@ -1,15 +1,11 @@
 import { useSyncExternalStore } from "react";
 import type { Shot } from "./runelite-screenshots";
 import { folderShots } from "./shot-folder";
-import {
-  guessMerged,
-  moveFolder,
-  type Merged,
-  type TimelineShot,
-} from "./timeline";
+import { moveSource, type Merged, type TimelineShot } from "./timeline";
 
-// What the names of someone's screenshots say is kept in this browser, and never
-// sent anywhere. The pictures stay where they are, and are only read to be shown.
+// What the names in someone's folder say is kept in this browser, and never sent
+// anywhere. The pictures stay where they are, and are only read to be shown. The
+// ones in the account are not part of this, as `src/screenshots.ts` loads them.
 type Folder = Awaited<ReturnType<NonNullable<Window["showDirectoryPicker"]>>>;
 type Kept = {
   shots: Omit<Shot, "read">[];
@@ -18,9 +14,11 @@ type Kept = {
   folder?: Folder;
 };
 type State = {
-  /** `starting` until it is known what is kept, and on the server. */
-  status: "starting" | "empty" | "ready";
+  /** Whether it is known what is kept, which it never is on the server. */
+  ready: boolean;
+  /** Those in the folder, if one was chosen. */
   shots: TimelineShot[];
+  /** Only what was decided by hand, or together with that. */
   merged: Merged;
   /**
    * Whether the pictures can be shown. With `ask`, the browser wants to be asked
@@ -30,7 +28,7 @@ type State = {
   pictures: "yes" | "looking" | "ask" | "no";
 };
 const starting: State = {
-  status: "starting",
+  ready: false,
   shots: [],
   merged: {},
   pictures: "no",
@@ -120,14 +118,14 @@ export async function startTimeline() {
     store.get(key),
   ).catch(() => undefined);
   if (id !== session) return;
-  if (!kept?.shots.length) return update({ status: "empty" });
+  if (!kept) return update({ ready: true });
   folder = kept.folder;
   const permission = await folder
     ?.queryPermission({ mode: "read" })
     .catch(() => undefined);
   if (id !== session) return;
   update({
-    status: "ready",
+    ready: true,
     shots: kept.shots,
     merged: kept.merged,
     pictures:
@@ -148,42 +146,27 @@ export async function askAgain() {
   if (permission === "granted") await readAgain();
 }
 
-/**
- * Shows what is in a folder instead of what was there before. `names` are the
- * characters that are known, each with what they were called before.
- */
-export function openShots(
-  shots: Shot[],
-  names: string[][],
-  chosen?: FileSystemDirectoryHandle,
-) {
+/** Shows what is in a folder instead of the one that was there before. */
+export function openShots(shots: Shot[], chosen?: FileSystemDirectoryHandle) {
   session++;
   folder = chosen as Folder | undefined;
-  const known = new Set(current.shots.map(({ folder }) => folder));
-  const folders = [...new Set(shots.map(({ folder }) => folder))];
-  update({
-    status: "ready",
-    shots,
-    // Only for new ones, as the others may have been taken apart on purpose.
-    merged: {
-      ...guessMerged(folders, names, (folder) => !known.has(folder)),
-      ...current.merged,
-    },
-    pictures: "yes",
-  });
+  update({ ready: true, shots, pictures: "yes" });
   void save();
 }
 
-/** Says which character a folder is of, or that it is one of its own. */
-export function mergeFolder(folder: string, to?: string) {
-  update({ merged: moveFolder(current.merged, folder, to) });
+/**
+ * Says which character a source is of, or that it is one of its own. `merged` is
+ * how they are now, which also has what was only guessed.
+ */
+export function mergeSource(merged: Merged, source: string, to?: string) {
+  update({ merged: moveSource(merged, source, to) });
   void save();
 }
 
 /** Forgets everything, as if no folder was ever chosen. */
-export function clearTimeline() {
+export function forgetFolder() {
   session++;
   folder = undefined;
-  update({ ...starting, status: "empty" });
+  update({ ...starting, ready: true });
   void database("readwrite", (store) => store.delete(key)).catch(() => {});
 }

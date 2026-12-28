@@ -11,16 +11,23 @@ const pageSize = 2000;
 export async function listCharacters() {
   const { id } = await requireUser();
   const { results } = await env.ACCOUNTS.prepare(
-    `SELECT id, name FROM (
+    `SELECT id, name, latest,
+       (SELECT json_group_array(name) FROM
+          (SELECT name FROM past_names WHERE character_id = found.id
+           ORDER BY until DESC)) AS past
+     FROM (
        SELECT id, key, name,
          (SELECT max(taken) FROM screenshot_events
           WHERE character_id = characters.id) AS latest
-       FROM characters WHERE user_id = ?)
+       FROM characters WHERE user_id = ?) AS found
      WHERE latest IS NOT NULL ORDER BY latest DESC, key`,
   )
     .bind(id)
-    .all<ScreenshotCharacter>();
-  return results;
+    .all<Omit<ScreenshotCharacter, "past"> & { past: string }>();
+  return results.map(({ past, ...character }): ScreenshotCharacter => ({
+    ...character,
+    past: JSON.parse(past),
+  }));
 }
 
 /**

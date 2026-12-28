@@ -1,4 +1,4 @@
-import { memo, useState } from "react";
+import { memo, useState, type ComponentType } from "react";
 import {
   Backpack,
   Coins,
@@ -113,7 +113,7 @@ export function Sprite({
   fallback: Fallback = Package,
 }: {
   id?: string;
-  fallback?: LucideIcon;
+  fallback?: ComponentType;
 }) {
   const [failed, setFailed] = useState(false);
   if (!id || failed) return <Fallback />;

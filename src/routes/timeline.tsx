@@ -1,13 +1,6 @@
 import { Checkbox } from "@base-ui/react/checkbox";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -15,29 +8,39 @@ import {
   DialogDescription,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { useAccount } from "../account";
+import { showAccount, useAccount } from "../account";
 import { ChooseShots } from "../choose-shots";
 import { ConfirmButton } from "../confirm-button";
 import { onPhone, useLinkedFile } from "../linked-file";
 import { nameKey } from "../players";
-import { getLookups } from "../prices";
+import { getLookups, loadIds } from "../prices";
 import { folderCharacter, type PriceOf } from "../runelite-screenshots";
+import {
+  loadScreenshots,
+  savedPicture,
+  useScreenshotCharacters,
+  useScreenshotRows,
+} from "../screenshots";
 import { OptionSelect, Shell, tabClass } from "../shell";
 import { fmt } from "../storage";
 import {
   buildTimeline,
   charactersOf,
-  daysBetween,
+  coins,
+  guessMerged,
+  sourcesOf,
   type Highlight,
+  type Merged,
   type TimelineCharacter,
+  type TimelineShot,
 } from "../timeline";
+import { IconIds } from "../timeline-item";
 import { TreasureMap } from "../timeline-map";
-import { Replay } from "../timeline-replay";
 import { SkillChart } from "../timeline-skills";
 import {
   askAgain,
-  clearTimeline,
-  mergeFolder,
+  forgetFolder,
+  mergeSource,
   openShots,
   startTimeline,
   useTimeline,
@@ -68,45 +71,41 @@ const mediumDate = new Intl.DateTimeFormat("en-US", {
   timeZone: "UTC",
 });
 
-/** Opens a folder, with the names that the account knows of each character. */
-function useOpenShots() {
-  const { account } = useAccount();
-  return (
-    ...[shots, folder]: Parameters<Parameters<typeof ChooseShots>[0]["found"]>
-  ) =>
-    openShots(
-      shots,
-      account?.characters.map(({ character, past }) => [character, ...past]) ??
-        [],
-      folder,
-    );
-}
-
 const Page = ({ bar, children }: { bar?: ReactNode; children: ReactNode }) => (
   <Shell title="Timeline" windowless className="page-open" bar={bar}>
     {children}
   </Shell>
 );
 
-/** What the page is, for whoever has not chosen a folder. */
-function Welcome() {
-  const open = useOpenShots();
+/** What the page is, for whoever has nothing to show on it. */
+function Welcome({ loggedIn }: { loggedIn: boolean }) {
+  const logIn = (
+    <button onClick={() => showAccount(true)}>
+      {onPhone() ? "Log in" : "log in"}
+    </button>
+  );
   return (
     <div className="timeline-welcome parchment">
       <h2>See how far you've come</h2>
       {onPhone() ? (
-        <p>
-          Open this page on the computer you play on, as that is where RuneLite
-          keeps your screenshots.
-        </p>
+        <>
+          <p>
+            Open this page on the computer you play on, as that is where
+            RuneLite keeps your screenshots.
+          </p>
+          {!loggedIn && <p>{logIn} to use the ones in your account.</p>}
+        </>
       ) : (
         <ChooseShots
-          found={open}
+          found={openShots}
           note={
             <p>
               Nothing is uploaded. The names of your screenshots say what
               happened and when, and the pictures are shown from your own
               computer.
+              {!loggedIn && (
+                <> To use the ones in your account instead, {logIn}.</>
+              )}
             </p>
           }
         >
@@ -120,81 +119,100 @@ function Welcome() {
   );
 }
 
-/** Which folders are of the character that is shown, and choosing another. */
-function Folders({
+/** Which names are of the character that is shown, and choosing a folder. */
+function Sources({
   character,
   characters,
+  merged,
   open,
   setOpen,
 }: {
   character: TimelineCharacter;
   characters: TimelineCharacter[];
+  merged: Merged;
   open: boolean;
   setOpen: (open: boolean) => void;
 }) {
-  const openChosen = useOpenShots();
-  const counts = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const { shots } of characters)
-      for (const { folder } of shots)
-        counts.set(folder, (counts.get(folder) ?? 0) + 1);
-    return [...counts].sort(([a], [b]) => a.localeCompare(b));
-  }, [characters]);
+  const all = characters
+    .flatMap(({ sources }) => sources)
+    .sort((a, b) => a.name.localeCompare(b.name));
+  const hasFolder = all.some(({ count }) => count);
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger render={<Button size="sm" />}>Folders</DialogTrigger>
-      <DialogContent title="Folders" className="upload-dialog">
-        <div className="timeline-folders">
-          {counts.length > 1 && (
+      <DialogTrigger render={<Button size="sm" />}>Sources</DialogTrigger>
+      <DialogContent title="Sources" className="upload-dialog">
+        <div className="timeline-sources">
+          {all.length > 1 && (
             <fieldset>
               <legend>
-                Tick the folders of <b>{folderCharacter(character.latest)}</b>,
+                Tick everything that is of <b>{latestName(character)}</b>,
                 including old names
               </legend>
-              {counts.map(([folder, count]) => {
-                const theirs = character.folders.includes(folder);
+              {all.map((source) => {
+                const { name, count, account } = source;
+                const theirs = character.sources.includes(source);
                 return (
-                  <label key={folder}>
+                  <label key={name}>
                     <Checkbox.Root
                       className="osrs-checkbox osrs-sprite"
                       checked={theirs}
                       // There is always one left.
-                      disabled={theirs && character.folders.length === 1}
+                      disabled={theirs && character.sources.length === 1}
                       onCheckedChange={(checked) =>
-                        mergeFolder(folder, checked ? character.id : undefined)
+                        mergeSource(
+                          merged,
+                          name,
+                          checked ? character.id : undefined,
+                        )
                       }
                     />
-                    {folder} <span className="muted">{fmt(count)}</span>
+                    <span>
+                      {name}{" "}
+                      {hasFolder && (
+                        <span className="muted">
+                          {count > 0 && fmt(count)}
+                          {account &&
+                            (count > 0
+                              ? ", also in your account"
+                              : "in your account")}
+                        </span>
+                      )}
+                    </span>
                   </label>
                 );
               })}
             </fieldset>
           )}
-          <ChooseShots
-            found={(shots, folder) => {
-              openChosen(shots, folder);
-              setOpen(false);
-            }}
-          >
-            <DialogDescription>
-              Choose the folder again to add your latest screenshots, or another
-              one to replace it.
-            </DialogDescription>
-          </ChooseShots>
-          <ConfirmButton
-            confirm="Sure?"
-            label="the timeline from this browser"
-            onConfirm={async () => clearTimeline()}
-          >
-            Clear timeline
-          </ConfirmButton>
+          {!onPhone() && (
+            <ChooseShots
+              found={(shots, folder) => {
+                openShots(shots, folder);
+                setOpen(false);
+              }}
+            >
+              <DialogDescription>
+                {hasFolder
+                  ? "Choose the folder again to add your latest screenshots, or another one to replace it."
+                  : "Choose RuneLite's screenshots folder to add those that are not in your account. Nothing is uploaded."}
+              </DialogDescription>
+            </ChooseShots>
+          )}
+          {hasFolder && (
+            <ConfirmButton
+              confirm="Sure?"
+              label="the folder's timeline from this browser"
+              onConfirm={async () => forgetFolder()}
+            >
+              Remove folder
+            </ConfirmButton>
+          )}
         </div>
       </DialogContent>
     </Dialog>
   );
 }
 
-/** A whole picture from this computer, as large as fits. */
+/** A whole picture, as large as it fits. */
 function Viewer({
   highlight,
   close,
@@ -239,7 +257,13 @@ function Viewer({
           )}
         </div>
         <div className="viewer-about timeline-about">
-          {last.detail && <b>{last.detail}</b>}
+          {last.value ? (
+            <b>
+              {last.detail} ({coins(last.value)})
+            </b>
+          ) : (
+            last.detail && <b>{last.detail}</b>
+          )}
           <time dateTime={last.shot.taken}>
             {fullTime.format(new Date(last.shot.taken + "Z"))}
           </time>
@@ -249,8 +273,85 @@ function Viewer({
   );
 }
 
+const latestName = ({ sources }: TimelineCharacter) =>
+  folderCharacter(sources[0].name);
+
+/** Everyone in the folder and the account, and what is known of each. */
+function useCharacters() {
+  const { ready, shots, merged } = useTimeline();
+  const { account } = useAccount();
+  const found = useScreenshotCharacters(!!account);
+  const saved = account ? found.characters : undefined;
+  const { sources, all } = useMemo(() => {
+    const sources = sourcesOf(shots, saved ?? []);
+    const names = [
+      ...(saved ?? []).map(({ name, past }) => [name, ...past]),
+      ...(account?.characters ?? []).map(({ character, past }) => [
+        character,
+        ...past,
+      ]),
+    ];
+    return {
+      sources,
+      all: {
+        ...guessMerged(
+          sources.map(({ name }) => name),
+          names,
+        ),
+        ...merged,
+      },
+    };
+  }, [shots, saved, account, merged]);
+  return {
+    /** Undefined until it is known. */
+    characters: useMemo(
+      () =>
+        ready && account !== undefined && (!account || saved || found.failed)
+          ? charactersOf(sources, all)
+          : undefined,
+      [ready, account, saved, found.failed, sources, all],
+    ),
+    merged: all,
+    saved,
+    failed: !!account && found.failed,
+    reload: found.reload,
+  };
+}
+
+/** Everything of a character, once it is all here. */
+function useShots(character?: TimelineCharacter) {
+  const { shots } = useTimeline();
+  const sources = character?.sources;
+  const accounts = useMemo(
+    () => sources?.flatMap(({ account }) => account ?? []) ?? [],
+    [sources],
+  );
+  const { rows, status } = useScreenshotRows(accounts);
+  const all = useMemo((): TimelineShot[] => {
+    const theirs = new Set(sources?.map(({ name }) => name));
+    return [
+      ...shots.filter(({ folder }) => theirs.has(folder)),
+      ...rows.flatMap(({ character, rows }) =>
+        rows.map(([taken, kind, title, hash, number, value, , , tier]) => ({
+          id: [hash, kind, title].join("/"),
+          folder: character,
+          ...{ taken, kind, title, number, value, tier },
+          read: (small?: boolean) => savedPicture(hash, small),
+        })),
+      ),
+    ];
+  }, [shots, sources, rows]);
+  return {
+    shots: status === "loading" ? undefined : all,
+    failed: status === "failed",
+    retry: () => accounts.forEach((id) => void loadScreenshots(id)),
+  };
+}
+
 function TimelinePage() {
-  const { status, shots, merged, pictures } = useTimeline();
+  const { pictures } = useTimeline();
+  const { account, failed: unreached } = useAccount();
+  const { characters, merged, saved, ...list } = useCharacters();
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
   const { players, player } = useLinkedFile();
@@ -267,37 +368,75 @@ function TimelinePage() {
     };
   }, []);
 
+  // Their icons can come in later.
+  const [iconId, setIconId] = useState<Awaited<ReturnType<typeof loadIds>>>();
+  useEffect(() => {
+    let current = true;
+    void loadIds().then((find) => current && setIconId(() => find));
+    return () => {
+      current = false;
+    };
+  }, []);
+
   const [choosing, setChoosing] = useState(false);
-  const characters = useMemo(
-    () => charactersOf(shots, merged),
-    [shots, merged],
-  );
   const named = (name?: string) =>
     name &&
-    characters.find(({ folders }) =>
-      folders.some(
-        (folder) => nameKey(folderCharacter(folder)) === nameKey(name),
+    characters?.find(({ sources }) =>
+      sources.some(
+        (source) => nameKey(folderCharacter(source.name)) === nameKey(name),
       ),
     );
+  const count = ({ sources }: TimelineCharacter) =>
+    sources.reduce((sum, { count }) => sum + count, 0);
   const character =
     named(search.character) ||
     // Whoever is picked on the other pages, or else the one with the most.
     named(players.find(({ id }) => id === player)?.name) ||
-    characters.toSorted((a, b) => b.shots.length - a.shots.length)[0];
+    characters?.toSorted((a, b) => count(b) - count(a))[0];
+  const { shots, ...rows } = useShots(character);
 
-  if (status === "starting")
+  const failed =
+    !account && unreached ? (
+      <div className="alert pile timeline-notice" role="alert">
+        <span>Couldn't reach your account. Reload the page to try again.</span>
+      </div>
+    ) : (
+      (list.failed || rows.failed) && (
+        <div className="alert pile timeline-notice" role="alert">
+          <span>Couldn't load all the screenshots in your account.</span>
+          <Button size="sm" onClick={list.failed ? list.reload : rows.retry}>
+            Try again
+          </Button>
+        </div>
+      )
+    );
+  if (!characters)
     return (
       <Page>
         <div className="empty">Loading…</div>
       </Page>
     );
-  if (status === "empty" || !character)
+  if (!character)
     return (
       <Page>
-        <Welcome />
+        {failed}
+        <Welcome loggedIn={!!account} />
       </Page>
     );
-  const name = folderCharacter(character.latest);
+
+  const name = latestName(character);
+  // The account may also know of names that there is no folder of.
+  const before = [
+    ...character.sources.map((source) => folderCharacter(source.name)),
+    ...character.sources.flatMap(
+      ({ account }) => saved?.find(({ id }) => id === account)?.past ?? [],
+    ),
+  ].filter(
+    (other, i, all) =>
+      nameKey(other) !== nameKey(name) &&
+      all.findIndex((same) => nameKey(same) === nameKey(other)) === i,
+  );
+  const several = characters.length > 1 || character.sources.length > 1;
   return (
     <Page
       bar={
@@ -306,22 +445,28 @@ function TimelinePage() {
             <OptionSelect
               className="character-select"
               label="Character"
-              options={characters.map(({ latest }) => ({
-                value: latest,
-                label: folderCharacter(latest),
+              options={characters.map((character) => ({
+                value: character.id,
+                label: latestName(character),
               }))}
-              value={character.latest}
-              onChange={(folder) =>
+              value={character.id}
+              onChange={(id) =>
                 void navigate({
-                  search: { ...search, character: folderCharacter(folder) },
+                  search: {
+                    ...search,
+                    character: latestName(
+                      characters.find((character) => character.id === id)!,
+                    ),
+                  },
                 })
               }
             />
           )}
-          {!onPhone() && (
-            <Folders
+          {(several || !onPhone()) && (
+            <Sources
               character={character}
               characters={characters}
+              merged={merged}
               open={choosing}
               setOpen={setChoosing}
             />
@@ -333,11 +478,9 @@ function TimelinePage() {
         <div>
           <h1>{name}</h1>
           <p className="timeline-names">
-            {character.folders.length > 1
-              ? "Before that " +
-                character.folders.slice(1).map(folderCharacter).join(", ")
-              : characters.length > 1 &&
-                !onPhone() && (
+            {before.length > 0
+              ? "Before that " + before.join(", ")
+              : several && (
                   <>
                     Changed your name?{" "}
                     <button onClick={() => setChoosing(true)}>
@@ -362,7 +505,8 @@ function TimelinePage() {
           ))}
         </nav>
       </div>
-      {(pictures === "ask" || pictures === "no") && (
+      {failed}
+      {count(character) > 0 && (pictures === "ask" || pictures === "no") && (
         <div className="alert pile timeline-notice" role="status">
           <span>
             {pictures === "ask"
@@ -384,14 +528,18 @@ function TimelinePage() {
           )}
         </div>
       )}
-      {price ? (
-        <Views
-          // Starts over for someone else.
-          key={character.id}
-          character={character}
-          price={price}
-          view={search.view}
-        />
+      {price && shots ? (
+        shots.length > 0 && (
+          <IconIds value={iconId}>
+            <Views
+              // Starts over for someone else.
+              key={character.id}
+              shots={shots}
+              price={price}
+              view={search.view}
+            />
+          </IconIds>
+        )
       ) : (
         <div className="empty">Loading…</div>
       )}
@@ -400,55 +548,25 @@ function TimelinePage() {
 }
 
 function Views({
-  character,
+  shots,
   price,
   view,
 }: {
-  character: TimelineCharacter;
+  shots: TimelineShot[];
   price: PriceOf;
   view?: "skills";
 }) {
-  const timeline = useMemo(
-    () => buildTimeline(character.shots, price)!,
-    [character.shots, price],
-  );
-  const { start, end, mixedUp } = timeline;
-  /** Unless one is picked, it is the last. */
-  const [picked, setPicked] = useState<number>();
-  const day = Math.min(picked ?? end, end);
+  const timeline = useMemo(() => buildTimeline(shots, price)!, [shots, price]);
+  const { mixedUp } = timeline;
   const [viewed, setViewed] = useState<Highlight>();
-  const replay = useRef<HTMLElement>(null);
-  const goTo = useCallback(
-    (month: string) => {
-      const part = timeline.parts.find(
-        (part) => "month" in part && part.month.month === month,
-      );
-      if (!part || !("month" in part)) return;
-      const { highlights, days } = part.month;
-      // The best of the month that has its picture in there.
-      const best = highlights.find(({ shot }) =>
-        timeline.scenes.some((scene) => scene.shot === shot),
-      );
-      setPicked(
-        daysBetween(start, best ? best.shot.taken.slice(0, 10) : days[0].date),
-      );
-      replay.current?.scrollIntoView({
-        block: "start",
-        behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
-          ? "auto"
-          : "smooth",
-      });
-    },
-    [timeline, start],
-  );
   return (
     <>
       {mixedUp && (
         <div className="alert timeline-notice" role="status">
           <span>
             {mixedUp.skill} goes from {mixedUp.from} down to {mixedUp.to} on{" "}
-            {mediumDate.format(new Date(mixedUp.date))}. These folders may be of
-            two characters. Check them under Folders.
+            {mediumDate.format(new Date(mixedUp.date))}. These may be of two
+            characters. Check what is ticked under Sources.
           </span>
         </div>
       )}
@@ -459,20 +577,11 @@ function Views({
           <div className="empty">There are no screenshots of levels.</div>
         )
       ) : (
-        <>
-          <Replay
-            ref={replay}
-            timeline={timeline}
-            day={day}
-            setDay={setPicked}
-            view={setViewed}
-          />
-          <TreasureMap timeline={timeline} goTo={goTo} view={setViewed} />
-        </>
+        <TreasureMap timeline={timeline} view={setViewed} />
       )}
       <p className="timeline-basis">
-        From the names of {fmt(timeline.total)} screenshots, over{" "}
-        {fmt(timeline.daysPlayed)} days. Anything without one is missing.
+        From {fmt(timeline.total)} screenshots, over {fmt(timeline.daysPlayed)}{" "}
+        days. Anything without one is missing.
       </p>
       <Viewer highlight={viewed} close={() => setViewed(undefined)} />
     </>

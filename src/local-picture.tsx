@@ -19,18 +19,14 @@ export function gameView(width: number, height: number, shape: number): Part {
   };
 }
 
-/** Reads a picture on this computer, all of it or only the game in this shape. */
-export async function readPicture(
-  shot: TimelineShot,
-  width: number,
-  shape?: number,
-) {
+/** Reads a picture, all of it or only the game in this shape. */
+async function readPicture(shot: TimelineShot, width: number, shape?: number) {
   if (!shot.read) throw Error("Not here");
   const options = {
     resizeWidth: width,
     resizeQuality: "medium",
   } satisfies ImageBitmapOptions;
-  const file = await shot.read();
+  const file = await shot.read(width <= 480);
   if (!shape) return createImageBitmap(file, options);
   const whole = await createImageBitmap(file);
   const part = gameView(whole.width, whole.height, shape);
@@ -48,7 +44,7 @@ export async function readPicture(
   }
 }
 
-export function drawOn(canvas: HTMLCanvasElement, bitmap: ImageBitmap) {
+function drawOn(canvas: HTMLCanvasElement, bitmap: ImageBitmap) {
   canvas.width = bitmap.width;
   canvas.height = bitmap.height;
   canvas.getContext("2d")!.drawImage(bitmap, 0, 0);
@@ -58,7 +54,7 @@ export function drawOn(canvas: HTMLCanvasElement, bitmap: ImageBitmap) {
 const drawing: Promise<unknown>[] = [];
 let turn = 0;
 
-/** A picture on this computer, drawn once it is about to be seen. */
+/** A picture, drawn once it is about to be seen. */
 export function LocalPicture({
   shot,
   shape,

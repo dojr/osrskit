@@ -1,4 +1,4 @@
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { createServerFn } from "@tanstack/react-start";
 import {
   toScreenshots,
@@ -16,7 +16,14 @@ import type { ShotEvent } from "./runelite-screenshots";
 import { readAbout } from "./uploads";
 import { addUpload } from "./uploads.server";
 
-export type ScreenshotCharacter = { id: string; name: string };
+export type ScreenshotCharacter = {
+  id: string;
+  name: string;
+  /** What they were called before, the latest first. */
+  past: string[];
+  /** When the last one was taken. */
+  latest: string;
+};
 
 const fetchCharacters = createServerFn({ method: "GET" }).handler(() =>
   listCharacters(),
@@ -73,12 +80,38 @@ async function retried<T>(request: () => Promise<T>) {
 }
 
 /** Everyone who has screenshots, the latest first. */
-export async function loadCharacters() {
+async function loadCharacters() {
   knownCharacters = await retried(() => fetchCharacters());
   return knownCharacters;
 }
 /** What was loaded before, so that coming back to the page does not wait. */
-export let knownCharacters: ScreenshotCharacter[] | undefined;
+let knownCharacters: ScreenshotCharacter[] | undefined;
+/** Everyone in the account who has screenshots, once someone is logged in. */
+export function useScreenshotCharacters(loggedIn: boolean) {
+  const [characters, setCharacters] = useState(knownCharacters);
+  const [failed, setFailed] = useState(false);
+  const missing = loggedIn && !characters && !failed;
+  useEffect(() => {
+    if (!missing) return;
+    let current = true;
+    loadCharacters().then(
+      (found) => current && setCharacters(found),
+      () => current && setFailed(true),
+    );
+    return () => {
+      current = false;
+    };
+  }, [missing]);
+  return {
+    characters,
+    failed,
+    /** Asks again, such as when they changed. */
+    reload() {
+      setCharacters(undefined);
+      setFailed(false);
+    },
+  };
+}
 
 /** A character's screenshots, the latest first. They come in several parts. */
 export type ScreenshotList = {
@@ -92,7 +125,13 @@ const lists = new Map<
   string,
   { list: ScreenshotList; rows: ScreenshotRow[]; after?: ScreenshotCursor }
 >();
+/** Goes up with every change to them. */
+let version = 0;
 const listeners = new Set<() => void>();
+function changed() {
+  version++;
+  listeners.forEach((listener) => listener());
+}
 function subscribe(listener: () => void) {
   listeners.add(listener);
   return () => {
@@ -109,7 +148,7 @@ function update(
   const pictures =
     last && last.rows === rows ? last.list.pictures : toScreenshots(rows);
   lists.set(character, { list: { pictures, status }, rows, after });
-  listeners.forEach((listener) => listener());
+  changed();
 }
 
 /** Loads all of a character's screenshots, or those that are still missing. */
@@ -174,7 +213,7 @@ export async function findSaved(name: string) {
 export function forgetScreenshots() {
   knownCharacters = undefined;
   lists.clear();
-  listeners.forEach((listener) => listener());
+  changed();
 }
 
 /** A character's screenshots, as far as they are loaded. */
@@ -185,6 +224,35 @@ export function useScreenshots(character: string) {
     () => lists.get(character)?.list ?? starting,
     () => starting,
   );
+}
+
+/** What several characters' screenshots were taken for, in no order. */
+export function useScreenshotRows(characters: string[]) {
+  const ids = characters.join();
+  useEffect(() => {
+    for (const id of ids.split(",")) if (id) void loadScreenshots(id);
+  }, [ids]);
+  const now = useSyncExternalStore(
+    subscribe,
+    () => version,
+    () => 0,
+  );
+  return useMemo(() => {
+    const found = ids
+      .split(",")
+      .flatMap((id) => (id ? [{ id, ...lists.get(id) }] : []));
+    const any = (status: ScreenshotList["status"]) =>
+      found.some(({ list }) => (list ?? starting).status === status);
+    return {
+      rows: found.map(({ id, rows = [] }) => ({ character: id, rows })),
+      status: any("loading")
+        ? ("loading" as const)
+        : any("failed")
+          ? ("failed" as const)
+          : ("complete" as const),
+    };
+    // They are read from outside, which `now` stands for.
+  }, [ids, now]);
 }
 
 /** Deletes a picture from the account. */
@@ -202,3 +270,9 @@ export async function deleteScreenshot(hash: string) {
 
 export const pictureUrl = (hash: string) => `/screenshot/${hash}.webp`;
 export const thumbnailUrl = (hash: string) => `/screenshot/${hash}-thumb.webp`;
+/** Gets one from the account to draw. */
+export async function savedPicture(hash: string, small = false) {
+  const response = await fetch(small ? thumbnailUrl(hash) : pictureUrl(hash));
+  if (!response.ok) throw Error("Not there");
+  return response.blob();
+}

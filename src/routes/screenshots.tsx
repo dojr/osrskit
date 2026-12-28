@@ -34,11 +34,10 @@ import {
 } from "../screenshot-list";
 import {
   deleteScreenshot,
-  knownCharacters,
-  loadCharacters,
   loadScreenshots,
   pictureUrl,
   thumbnailUrl,
+  useScreenshotCharacters,
   useScreenshots,
   type ScreenshotCharacter,
 } from "../screenshots";
@@ -108,33 +107,6 @@ const joined = ({ events }: Screenshot, part: "title" | "detail") =>
     .map((event) => event[part])
     .filter(Boolean)
     .join(", ");
-
-/** Everyone in the account who has screenshots, once someone is logged in. */
-function useCharacters(loggedIn: boolean) {
-  const [characters, setCharacters] = useState(knownCharacters);
-  const [failed, setFailed] = useState(false);
-  const missing = loggedIn && !characters && !failed;
-  useEffect(() => {
-    if (!missing) return;
-    let current = true;
-    loadCharacters().then(
-      (found) => current && setCharacters(found),
-      () => current && setFailed(true),
-    );
-    return () => {
-      current = false;
-    };
-  }, [missing]);
-  return {
-    characters,
-    failed,
-    /** Asks again, such as when they changed. */
-    reload() {
-      setCharacters(undefined);
-      setFailed(false);
-    },
-  };
-}
 
 const Tiles = memo(function Tiles({
   pictures,
@@ -435,7 +407,11 @@ const Failed = ({ retry }: { retry: () => void }) => (
 function ScreenshotsPage() {
   const navigate = Route.useNavigate();
   const { account, failed } = useAccount();
-  const { characters, failed: missing, reload } = useCharacters(!!account);
+  const {
+    characters,
+    failed: missing,
+    reload,
+  } = useScreenshotCharacters(!!account);
   if (account === undefined)
     return (
       <Shell title="Screenshots" closable className="page-waiting">

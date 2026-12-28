@@ -1,5 +1,6 @@
-// Puts a character's screenshots in order as a story of their progress. It only
-// goes by RuneLite's file names, so all it knows is what they were taken for.
+// Puts a character's screenshots in order as a story of their progress. All it
+// goes by is what they were taken for, as said by RuneLite's file names or the
+// account.
 import { nameKey } from "./players.ts";
 import {
   folderCharacter,
@@ -10,23 +11,30 @@ import {
 } from "./runelite-screenshots.ts";
 import { describeEvent } from "./screenshot-list.ts";
 
-/** A screenshot, which can only be shown while its folder can be read. */
-export type TimelineShot = Omit<Shot, "read"> & Partial<Pick<Shot, "read">>;
+/** A screenshot, from a folder or the account. */
+export type TimelineShot = Omit<Shot, "read"> & {
+  /** Of combat tasks and diaries, where that is known. */
+  tier?: string | null;
+  /**
+   * Gets the picture, or one that is just large enough for a thumbnail. Missing
+   * while its folder cannot be read.
+   */
+  read?: (small?: boolean) => Promise<Blob>;
+};
 /** Something worth showing, with what to call it. */
 export type Highlight = {
   shot: TimelineShot;
   title: string;
-  /** Such as "4.4M GP". */
+  /** Such as "Collection log". */
   detail: string;
+  /** The name of the item or pet that it is, or of what stands for it. */
+  item?: string;
+  /** In coins, for items that are worth any. */
+  value?: number;
 };
 /** A skill and when it was first seen at each level, by day of the timeline. */
 export type Skill = { name: string; steps: [day: number, level: number][] };
-export type LevelGain = {
-  skill: string;
-  /** Unless this is the first that is known of it. */
-  from?: number;
-  to: number;
-};
+export type LevelGain = { skill: string; to: number };
 export type Day = {
   /** Such as "2026-12-02". */
   date: string;
@@ -39,8 +47,15 @@ export type Month = {
   /** Such as "2026-12". */
   month: string;
   gains: LevelGain[];
-  /** The best first. */
+  /** The best first. Those in `pictured` have their picture on the map. */
+  pictured: Highlight[];
   highlights: Highlight[];
+  /** The skills that got to 99. */
+  capes: Highlight[];
+  /** The best of those without their picture on the map. */
+  quests: Highlight[];
+  /** The best of all, also of those that have it. */
+  items: Highlight[];
   days: Day[];
   deaths: number;
   /** Those that begin and end in it. */
@@ -57,9 +72,6 @@ export type Timeline = {
   skills: Skill[];
   /** By day of the timeline, for those that have any. */
   deaths: Map<number, number>;
-  activity: Map<number, number>;
-  /** What the replay stops at, in order. */
-  scenes: (Highlight & { day: number })[];
   total: number;
   deathTotal: number;
   daysPlayed: number;
@@ -81,64 +93,163 @@ const gapDays = 14;
 /** RuneLite takes one for each thing that happens, such as a drop being new. */
 const sameMoment = 10_000;
 
-/** In order, without those that are there twice. */
-function inOrder(shots: TimelineShot[]) {
-  const seen = new Set<string>();
-  const ordered = shots
-    .filter(({ taken, kind, title, number, value }) => {
-      const key = [taken, kind, title, number, value].join("\n");
-      return !seen.has(key) && seen.add(key);
-    })
-    // Two levels at once can be taken in the same second.
-    .sort((a, b) =>
-      a.taken === b.taken
-        ? (a.number ?? 0) - (b.number ?? 0)
-        : a.taken < b.taken
-          ? -1
-          : 1,
-    );
-  // Some deaths are taken twice, once under each name.
-  const deaths = ordered.filter(({ title }) => title === "Death").map(time);
-  return ordered.filter(
-    (shot) =>
-      shot.title !== "Doom Death" ||
-      !deaths.some((death) => Math.abs(death - time(shot)) <= 2000),
+/** What only happens once, so another one right after it is the same. */
+const once = new Set([
+  ...["level", "collection", "pet", "quest", "boss", "clue"],
+  ...["combat-task", "league-task", "diary"],
+]);
+/** Dink's come in a little later than RuneLite's own of the same thing. */
+const twinMs = 60_000;
+/** Whether the later of two that are called the same is the other one again. */
+function isTwin(a: TimelineShot, b: TimelineShot) {
+  const apart = time(b) - time(a);
+  return (
+    apart === 0 ||
+    (apart <= twinMs &&
+      once.has(a.kind) &&
+      // All chompy bird hats are called the same. Only Dink says the price.
+      (a.kind !== "collection" || (a.value === null) !== (b.value === null)))
   );
 }
+/** One from what both say, with the picture that is the closest by. */
+const joined = (a: TimelineShot, b: TimelineShot): TimelineShot => ({
+  ...a,
+  // Only Dink says which pet it was.
+  title: a.kind === "pet" && a.title === "Pet" ? b.title : a.title,
+  tier: a.tier ?? b.tier,
+  read: a.read ?? b.read,
+});
+
+/** In order, without those that are there twice. */
+function inOrder(shots: TimelineShot[]) {
+  const ordered: TimelineShot[] = [];
+  const latest = new Map<string, number>();
+  for (const shot of shots.toSorted((a, b) =>
+    a.taken === b.taken
+      ? // Two levels at once can be taken in the same second.
+        (a.number ?? 0) - (b.number ?? 0)
+      : a.taken < b.taken
+        ? -1
+        : 1,
+  )) {
+    const { kind, title, number } = shot;
+    const key = [kind, kind === "pet" ? "" : title, number].join("\n");
+    const at = latest.get(key);
+    const last = at === undefined ? undefined : ordered[at];
+    if (last && isTwin(last, shot)) ordered[at!] = joined(last, shot);
+    else latest.set(key, ordered.push(shot) - 1);
+  }
+  const deaths = ordered.filter(({ title }) => title === "Death");
+  // Only Dink says what was lost, so that is how to tell its deaths.
+  const own = deaths.filter(({ value }) => value === null);
+  const paired = new Set<TimelineShot>();
+  return ordered.filter((shot) => {
+    // Some deaths are taken twice, once under each name.
+    if (shot.title === "Doom Death")
+      return !deaths.some(
+        (death) => Math.abs(time(death) - time(shot)) <= 2000,
+      );
+    if (shot.title !== "Death" || shot.value === null) return true;
+    const twin = own.find(
+      (death) =>
+        !paired.has(death) && Math.abs(time(death) - time(shot)) <= twinMs,
+    );
+    if (twin) paired.add(twin);
+    return !twin;
+  });
+}
+
+/** The level of a skill, if it is of one. Dink also sends those above 99. */
+export const skillLevel = ({ kind, title, number }: TimelineShot) =>
+  kind === "level" && title !== "Combat" && number !== null && number <= 99
+    ? number
+    : undefined;
 
 const compact = (value: number) =>
   value >= 1e9
     ? (value / 1e9).toFixed(2) + "B"
-    : value >= 1e6
+    : value >= 999_500
       ? (value / 1e6).toFixed(1) + "M"
       : value >= 1e4
         ? Math.round(value / 1e3) + "K"
         : value.toLocaleString("en-US");
 
-function describe(shot: TimelineShot, pet?: string): Highlight {
+/** Such as "4.4M GP". */
+export const coins = (value: number) =>
+  compact(value).replace(/\.0+(?=[MB])/, "") + " GP";
+
+const tiers = [
+  ["insane", 10_000_000],
+  ["high", 1_000_000],
+  ["medium", 100_000],
+  ["low", 20_000],
+] as const;
+/** How RuneLite's Ground Items colors it, unless it is worth too little. */
+export const itemTier = (value: number) =>
+  tiers.find(([, above]) => value > above)?.[0];
+
+const capeNames: Record<string, string> = {
+  Construction: "Construct.",
+  Ranged: "Ranging",
+};
+const skillcape = (skill: string) => `${capeNames[skill] ?? skill} cape`;
+
+function describe(shot: TimelineShot, price: PriceOf, pet?: string): Highlight {
   const { kind, title, number, value } = shot;
   const { title: name, detail } = describeEvent(shot);
-  const as = (title: string, detail = "") => ({ shot, title, detail });
+  const as = (title: string, detail = "", item?: string, value?: number) => ({
+    ...{ shot, title, detail, item },
+    value: value || undefined,
+  });
   switch (kind) {
     case "level":
-      return title === "Combat"
-        ? as("Combat level " + number)
-        : as(`${number} ${title}`);
+      if (title === "Combat") return as("Combat level " + number);
+      // Dink's way to say that it cannot go any higher.
+      if (number === 127) return as(`200M ${title} XP`);
+      return as(
+        `${number} ${title}`,
+        "",
+        number === 99 ? skillcape(title) : undefined,
+      );
     case "boss":
       return number === 1 ? as("First " + title) : as(title, detail);
     case "clue":
       return number === 1 ? as(`First ${name}`) : as(name, detail);
     case "drop":
-      return as(name, value === null ? "" : compact(value) + " GP");
+      // RuneLite wrote what it was worth at the time.
+      return as(
+        name,
+        "Drop",
+        title,
+        value ?? (price(title) ?? 0) * (number ?? 1),
+      );
+    case "collection":
+      return as(name, detail, title, price(title));
     case "manual":
       return as(title || "Your own screenshot");
     case "pet":
-      return as(pet ?? "A new pet", pet ? "Pet" : "");
+      if (title !== "Pet") return as(title, "Pet", title);
+      return pet ? as(pet, "Pet", pet) : as("A new pet");
     default:
       return as(name, detail);
   }
 }
 
+/** Untradeable items that take luck or skill, as no price says so. */
+const rares = [
+  /^(abyssal|kq|vorkath's) head$/i,
+  /^(alchemical hydra heads|hydra's (eye|fang|heart))$/i,
+  /^(bludgeon (axon|claw|spine)|unsired)$/i,
+  /^(noxious (blade|point|pommel)|araxyte fang)$/i,
+  /^(thread of elidinis|breach of the scarab|eye of the corruptor)$/i,
+  /^(jewel of (amascut|the sun)|cursed phalanx|remnant of .+)$/i,
+  /^(metamorphic dust|xeric's (guard|warrior|sentinel|general|champion))$/i,
+  /^(sinhaza|icthlarin's) shroud/i,
+  /^(dragon defender|fighter torso|elite void (top|robe)|gauntlet cape)$/i,
+  /^(avernic treads|celestial ring|imcando hammer)/i,
+  /^(curved bone|dark claw|golden tench|jar of .+)$/i,
+  / (vestige|champion scroll)$/i,
+];
 /** How much it says about a month, up to 100. Nothing for what never does. */
 function interest(shot: TimelineShot, price: PriceOf) {
   const best = worth(shot, price);
@@ -154,13 +265,17 @@ function interest(shot: TimelineShot, price: PriceOf) {
       return 30;
     case "level":
       if (title === "Combat") return number === 100 ? 45 : 8;
+      if (number === 127) return 90;
       return number && number % 10 === 0 ? number / 3 : 2;
     case "clue":
       return number === 1 ? 25 : 1;
     case "drop":
       return coins(value ?? 0);
     case "collection":
-      return Math.max(4, coins(price(title) ?? 0));
+      // As much as one of about 3M.
+      return rares.some((rare) => rare.test(title))
+        ? 60
+        : Math.max(4, coins(price(title) ?? 0));
     case "manual":
       return 6;
     case "death":
@@ -173,11 +288,13 @@ function interest(shot: TimelineShot, price: PriceOf) {
 function gainsOf(shots: TimelineShot[], known: Map<string, number>) {
   const gains = new Map<string, LevelGain>();
   const first = new Map<string, number>();
-  for (const { kind, title, number } of shots) {
-    if (kind !== "level" || title === "Combat" || number === null) continue;
+  for (const shot of shots) {
+    const { title } = shot;
+    const number = skillLevel(shot);
+    if (number === undefined) continue;
     const gain = gains.get(title);
     if (gain) gain.to = number;
-    else gains.set(title, { skill: title, from: known.get(title), to: number });
+    else gains.set(title, { skill: title, to: number });
     if (!first.has(title)) first.set(title, known.get(title) ?? number - 1);
     known.set(title, number);
   }
@@ -197,28 +314,30 @@ function groupBy<T>(list: T[], keyOf: (value: T) => string) {
 }
 
 type Ranked = { shot: TimelineShot; score: number };
-/** The best of them, which are all at least this far apart. */
-function pickApart(
-  ranked: Ranked[],
-  most: number,
-  apart: number,
-  different?: (shot: TimelineShot) => string,
-) {
+// Pets are all called the same, and each level is a new one.
+const sameThing = ({ kind, title, taken }: TimelineShot) =>
+  kind === "pet" || kind === "level" ? taken : title;
+/** The best of them, each of another moment and thing. */
+function pickApart(ranked: Ranked[], most: number) {
   const picked: TimelineShot[] = [];
   for (const { shot } of ranked) {
     if (picked.length === most) break;
     if (
       picked.every(
         (other) =>
-          Math.abs(time(other) - time(shot)) > apart &&
+          Math.abs(time(other) - time(shot)) > sameMoment &&
           // The same item again says less than something else.
-          (different ? different(other) !== different(shot) : true),
+          sameThing(other) !== sameThing(shot),
       )
     )
       picked.push(shot);
   }
   return picked;
 }
+
+export const isQuest = ({ kind }: ShotEvent) => kind === "quest";
+export const isItem = ({ kind }: ShotEvent) =>
+  kind === "collection" || kind === "drop" || kind === "pet";
 
 /** Makes a timeline of one character's screenshots, if there are any. */
 export function buildTimeline(
@@ -236,6 +355,7 @@ export function buildTimeline(
   const highlight = (shot: TimelineShot) =>
     describe(
       shot,
+      price,
       shot.kind === "pet"
         ? logged.find(
             (other) => Math.abs(time(other) - time(shot)) <= sameMoment,
@@ -246,13 +366,12 @@ export function buildTimeline(
   const skills = new Map<string, Skill>();
   let mixedUp: Timeline["mixedUp"];
   const deaths = new Map<number, number>();
-  const activity = new Map<number, number>();
   for (const shot of all) {
     const day = dayOf(shot);
-    activity.set(day, (activity.get(day) ?? 0) + 1);
     if (shot.kind === "death") deaths.set(day, (deaths.get(day) ?? 0) + 1);
-    const { kind, title, number } = shot;
-    if (kind !== "level" || title === "Combat" || number === null) continue;
+    const { title } = shot;
+    const number = skillLevel(shot);
+    if (number === undefined) continue;
     const skill = skills.get(title) ?? { name: title, steps: [] };
     skills.set(title, skill);
     const last = skill.steps.at(-1)?.[1];
@@ -292,25 +411,29 @@ export function buildTimeline(
       );
     });
     if (gap) parts.push({ gap });
+    const best = rankedIn.get(month) ?? [];
+    const picked = pickApart(best, 6);
+    const pictured = picked.slice(0, 2);
+    const bestOf = (most: number, ofKind: (shot: TimelineShot) => boolean) =>
+      pickApart(
+        best.filter(({ shot }) => ofKind(shot)),
+        most,
+      ).map(highlight);
     parts.push({
       month: {
         month,
         gains: gainsOf(inMonth, known),
-        highlights: pickApart(
-          rankedIn.get(month) ?? [],
-          6,
-          sameMoment,
-          // Pets are all called the same, and each level is a new one.
-          ({ kind, title, taken }) =>
-            kind === "pet" || kind === "level" ? taken : title,
-        ).map(highlight),
+        pictured: pictured.map(highlight),
+        highlights: picked.slice(2).map(highlight),
+        capes: inMonth.filter((shot) => skillLevel(shot) === 99).map(highlight),
+        quests: bestOf(3, (shot) => isQuest(shot) && !pictured.includes(shot)),
+        items: bestOf(8, isItem),
         days: [...groupBy(inMonth, dateOf)].map(([date, inDay]) => ({
           date,
           gains: gainsOf(inDay, knownByDay),
           others: inDay
             .filter(
-              ({ kind, title }) =>
-                kind !== "death" && (kind !== "level" || title === "Combat"),
+              (shot) => shot.kind !== "death" && skillLevel(shot) === undefined,
             )
             .map(highlight),
           deaths: inDay.filter(({ kind }) => kind === "death").length,
@@ -332,11 +455,6 @@ export function buildTimeline(
     parts,
     skills: [...skills.values()],
     deaths,
-    activity,
-    // Often enough to have something new to see, but not a blur.
-    scenes: pickApart(ranked, 60, Math.max(1, end / 110) * dayMs)
-      .sort((a, b) => time(a) - time(b))
-      .map((shot) => ({ ...highlight(shot), day: dayOf(shot) })),
     total: all.length,
     deathTotal: all.filter(({ kind }) => kind === "death").length,
     daysPlayed: dates.length,
@@ -355,68 +473,109 @@ export function levelOn({ steps }: Skill, day: number) {
   return level;
 }
 
-/** Which character each folder is of, by the folder that others belong to. */
+/** A name with screenshots, which is a folder, a character in the account or both. */
+export type Source = {
+  /** Such as "Zezima" or "Zezima-Deadman". */
+  name: string;
+  /** When the last one was taken. */
+  latest: string;
+  /** How many are in the folder. */
+  count: number;
+  /** The character's ID in the account. */
+  account?: string;
+};
+/** What a folder is called here, to compare it by. */
+const keyOf = (name: string) => nameKey(folderCharacter(name));
+
+/** Everything there are screenshots of, the latest first. */
+export function sourcesOf(
+  shots: TimelineShot[],
+  saved: { id: string; name: string; latest: string }[],
+) {
+  const sources = new Map<string, Source>();
+  for (const { folder, taken } of shots) {
+    const source = sources.get(folder);
+    if (!source) sources.set(folder, { name: folder, latest: taken, count: 1 });
+    else {
+      source.count++;
+      if (taken > source.latest) source.latest = taken;
+    }
+  }
+  for (const { id, name, latest } of saved) {
+    const folder = [...sources.values()].find(
+      (source) => keyOf(source.name) === nameKey(name),
+    );
+    if (!folder) sources.set(name, { name, latest, count: 0, account: id });
+    else {
+      folder.account = id;
+      if (latest > folder.latest) folder.latest = latest;
+    }
+  }
+  return [...sources.values()].sort((a, b) => (a.latest < b.latest ? 1 : -1));
+}
+
+/**
+ * Which character each source is of, by the source that others belong to. One
+ * that is of its own on purpose has itself.
+ */
 export type Merged = Record<string, string>;
 export type TimelineCharacter = {
-  /** The folder that the others belong to. */
+  /** The source that the others belong to. */
   id: string;
-  /** The folder that was used last, which has their latest name. */
-  latest: string;
-  folders: string[];
-  shots: TimelineShot[];
+  /** The latest first, which has their latest name. */
+  sources: Source[];
 };
 
-/** Everyone in the folders, whoever played last first. */
+/** Everyone there are screenshots of, whoever played last first. */
 export function charactersOf(
-  shots: TimelineShot[],
+  sources: Source[],
   merged: Merged,
 ): TimelineCharacter[] {
-  const newest = shots.toSorted((a, b) => (a.taken < b.taken ? 1 : -1));
-  return [...groupBy(newest, ({ folder }) => merged[folder] ?? folder)].map(
-    ([id, shots]) => ({
-      id,
-      latest: shots[0].folder,
-      folders: [...groupBy(shots, ({ folder }) => folder).keys()],
-      shots,
-    }),
+  function belongsTo(name: string) {
+    const passed = [name];
+    while (true) {
+      const next = merged[passed.at(-1)!];
+      if (next === undefined || next === passed.at(-1)) return passed.at(-1)!;
+      const before = passed.indexOf(next);
+      // Those that belong to each other are one.
+      if (before >= 0) return passed.slice(before).sort()[0];
+      passed.push(next);
+    }
+  }
+  return [...groupBy(sources, ({ name }) => belongsTo(name))].map(
+    ([id, sources]) => ({ id, sources }),
   );
 }
 
 /**
- * Puts folders together that are known to be of one character, by the names of
- * each, the latest first. Only those that `isNew` go to another.
+ * Puts together what is known to be of one character, by the names of each, the
+ * latest first.
  */
-export function guessMerged(
-  folders: string[],
-  names: string[][],
-  isNew: (folder: string) => boolean = () => true,
-) {
-  const keyOf = (folder: string) => nameKey(folderCharacter(folder));
+export function guessMerged(sources: string[], names: string[][]) {
   const merged: Merged = {};
-  for (const folder of folders) {
-    const key = keyOf(folder);
+  for (const source of sources) {
+    const key = keyOf(source);
     const known = names
       .map((list) => list.map(nameKey))
       .find((list) => list.includes(key)) ?? [key];
-    const [first] = folders
+    const [first] = sources
       .filter((other) => known.includes(keyOf(other)))
       .sort((a, b) => known.indexOf(keyOf(a)) - known.indexOf(keyOf(b)));
-    if (first !== folder && isNew(folder)) merged[folder] = first;
+    if (first !== source) merged[source] = first;
   }
   return merged;
 }
 
-/** Moves a folder to another character, or back to one of its own. */
-export function moveFolder(merged: Merged, folder: string, to?: string) {
-  const next: Merged = {};
+/** Moves a source to another character, or makes it one of its own. */
+export function moveSource(merged: Merged, source: string, to = source) {
   // The rest stay together when the one they belong to leaves.
-  const left = Object.keys(merged).filter((other) => merged[other] === folder);
-  const heir = to === undefined ? left[0] : to;
-  for (const [other, id] of Object.entries(merged)) {
-    if (other === folder) continue;
-    const now = id === folder ? heir : id;
-    if (now !== undefined && now !== other) next[other] = now;
-  }
-  if (to !== undefined && to !== folder) next[folder] = to;
-  return next;
+  const left = Object.keys(merged).filter(
+    (other) => other !== source && merged[other] === source,
+  );
+  const heir = to === source ? left[0] : to;
+  return {
+    ...merged,
+    ...Object.fromEntries(left.map((other) => [other, heir])),
+    [source]: to,
+  };
 }

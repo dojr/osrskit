@@ -227,15 +227,21 @@ Loot Tracker starts again from zero when it is reset, or for a source without lo
 
 ## Timeline
 
-[Timeline](http://localhost:5174/timeline) shows a character's progress from the names of the screenshots in RuneLite's folder, without uploading anything or logging in. **Journey** has a replay, which plays the pictures while the levels and deaths count up, above a map with a stop for each month. The mark on a stop shows that month in the replay, and **Day by day** lists what happened in it. **Skills** shows when each skill reached what level and the deaths of each week.
+[Timeline](http://localhost:5174/timeline) shows a character's progress from their screenshots. It goes by what each was taken for, and has two sources. Whoever is logged in gets the ones in their account, as on [Screenshots](#screenshots). Anyone can choose RuneLite's folder, which works without logging in and uploads nothing.
 
-It asks for the same folder as [Uploads](#uploads) and reads the names the same way, so there is only what RuneLite took a screenshot of. A level without one is missing, and a skill is unknown until its first. Two weeks or more without any screenshots are shown as a gap. A death that both RuneLite and a plugin took a picture of counts once. The replay has room for the 60 best pictures, spread out over the time there is.
+**Journey** is a map with a stop for each month. The mark on a stop lists what happened in it by day. **Skills** shows when each skill reached what level and the deaths of each week.
 
-Someone who changed their name has a folder for each. **Folders** says which ones are of the character. Those the site knows from their exports are ticked at first. If a level goes down along the way, the page warns that they may be of different characters.
+The folder is the same as for [Uploads](#uploads) and its names are read the same way. All the timeline knows is what there is a screenshot of. A level without one is missing, and a skill is unknown until its first. Two weeks or more without any are shown as a gap.
 
-The names, and which folders belong together, are kept in the browser's IndexedDB until **Clear timeline**. Chromium also keeps access to the folder, so the page finds new screenshots by itself, after asking again if the browser wants that. In other browsers the timeline stays, but the folder has to be chosen again to see the pictures.
+Items have their icon and their value beside them, and are bold from 1M. The value is in the colors that RuneLite's Ground Items plugin starts with: above 20K, 100K, 1M and 10M. They are darker on the map to be readable. Drops have what RuneLite wrote, which is what they were worth at the time, and everything else has today's guide price. Untradeable items have neither. The stops say what level skills ended the month at, with the skillcape beside those that got to 99. They only have the icons of a month's best items. Pets and fire capes come first, then the most valuable, and rare untradeables count as about 3M. Which those are is in `src/timeline.ts`. Pointing at one, or at a photo, says what it is, its value and when it was, and clicking it shows its picture.
 
-`src/timeline.ts` works everything out, `src/timeline-state.ts` holds and keeps it, and `src/routes/timeline.tsx` is the page. The replay, map and skills are in `src/timeline-replay.tsx`, `src/timeline-map.tsx` and `src/timeline-skills.tsx`. Run `npm test` to test how the names are read and counted.
+What is in both sources counts once, and so does what both RuneLite and [Dink](#dink) sent. Dink's arrive a little later, so the same level, quest or pet within a minute is taken as one. The same goes for a death and a collection log item, if only one of the two says what it is worth, which is how to tell Dink's.
+
+**Sources** says which names are of the character, as RuneLite has a folder for each name. Old names that the account knows are ticked at first. If a level goes down along the way, the page warns that there may be two characters in it.
+
+The names in the folder, and which belong together, are kept in the browser's IndexedDB until **Remove folder**. Chromium also keeps access to the folder, so the page finds new screenshots by itself, after asking again if the browser wants that. In other browsers the timeline stays, but the folder has to be chosen again to see its pictures. Nothing from the account is kept there, apart from the names of what was ticked by hand.
+
+`src/timeline.ts` works everything out, `src/timeline-state.ts` holds and keeps the folder, `src/screenshots.ts` loads the account's, and `src/routes/timeline.tsx` is the page. The map and the skills are in `src/timeline-map.tsx` and `src/timeline-skills.tsx`. Run `npm test` to test how it is read and counted.
 
 ## FAQ
 

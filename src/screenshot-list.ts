@@ -102,12 +102,14 @@ export const describeEvent = ({
   title,
   number,
   value,
+  tier,
 }: {
   kind: string;
   title: string;
   number: number | null;
   value: number | null;
-}) => describe(kind, title, number, value, null);
+  tier?: string | null;
+}) => describe(kind, title, number, value, tier ?? null);
 
 /** Puts together what the same picture was taken for. Keeps the order. */
 export function toScreenshots(rows: ScreenshotRow[]) {
