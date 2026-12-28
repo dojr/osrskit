@@ -15,13 +15,34 @@ Open the [Storage Log](http://localhost:5174/storage-log) or use the address Vit
 
 ## Deploy
 
-The site is a Cloudflare Worker, set up in `cloudflare.config.ts`. Sign in once with `npx cf auth login`, then run
+The site is a Cloudflare Worker, set up in `cloudflare.config.ts`. Sign in once with `npx cf auth login` and `npx sentry@4.9.0 auth login`, commit your changes, then run
 
 ```sh
 npm run deploy
 ```
 
 This builds the site and replaces the live one straight away. Merging does not deploy. The domain's DNS record and certificate belong to the Worker, so they need no setup of their own. `public/_headers` lets browsers keep the built assets, whose names change with their contents.
+
+### Error reports
+
+The live site reports its errors to [Sentry](https://dj-shamblin.sentry.io), to `osrskit-web` from browsers and to `osrskit-api` from the Worker, which also renders the pages. Only errors are sent: no tracing, replays, logs or cookies. Local development and `npm run build` report nothing.
+
+`npm run deploy` runs `scripts/build.mjs`, which names the release after the commit, uploads the source maps to Sentry and removes the browser's from what is published. It gets each project's client key (DSN) with your Sentry login, and keeps neither the login nor the keys in the repository.
+
+- **Who reports.** Each error is reported once, by the first that catches it. In `src/start.ts` that is the server's requests and functions, in `src/server.ts` pages and the Worker, and in `src/monitoring/report.browser.ts` the browser. An error that was dealt with is marked with `settle`, and an answer such as "Not logged in" is thrown with `refusal`, so neither is reported.
+- **What is sent.** `src/monitoring/event.ts` makes a new event of the few things that are allowed: the error's type, where it was in the code, the release and the kind of page. Messages are only kept if they are on its list, and are "Message withheld" otherwise, as they can have names or files in them. Add a message there if it helps and never has anything of a visitor in it. The Worker's own logs on Cloudflare leave out query strings.
+- **How often.** The same error is sent once an hour by each page or copy of the Worker. Reaching the database's daily limit is one report for each outage, until the database works again. Other database errors are still reported meanwhile.
+
+To try it, `npm run preview:sentry` serves a production build here that reports as `preview`, which sends no email. `npm run test:sentry` builds a copy of the site that is broken on purpose and checks what it would send, without sending it.
+
+To turn reporting off, deploy with `SENTRY_ENABLED=false npm run deploy`. That needs no Sentry login, and leaves the SDK out of the browser's files. To stop it without a deploy, turn off the client keys in both projects' settings in Sentry. Setting `SENTRY_ENABLED` to `false` in the Worker's settings on Cloudflare only stops the Worker's reports, until the next deploy. The site works the same when Sentry cannot be reached.
+
+To go back to an earlier version, use **Deployments** on the Worker's page in the Cloudflare dashboard, or these. Neither touches the database or the secrets.
+
+```sh
+npx cf workers versions list --worker osrskit
+npx cf workers deployments create --worker osrskit --strategy percentage --versions '[{"version_id":"<id>","percentage":100}]'
+```
 
 ## RuneLite companion
 

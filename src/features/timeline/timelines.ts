@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { refusal } from "../../monitoring/faults";
 import { z } from "zod";
 import { isPlayerName, type Gained } from "../character/hiscores";
 import {
@@ -106,7 +107,7 @@ const listCopiesFn = createServerFn({ method: "GET" }).handler(() =>
 );
 const addCopyFn = createServerFn({ method: "POST" })
   .validator((data: FormData) => {
-    if (!(data instanceof FormData)) throw Error("Invalid request");
+    if (!(data instanceof FormData)) throw refusal("Invalid request");
     const about = copyAboutSchema.parse({
       hash: data.get("hash"),
       edits: data.get("edits"),
@@ -119,7 +120,7 @@ const addCopyFn = createServerFn({ method: "POST" })
     if (picture instanceof Blob && thumbnail instanceof Blob)
       return { about, files: { picture, thumbnail } };
     if (original instanceof Blob) return { about, files: { original } };
-    throw Error("Invalid request");
+    throw refusal("Invalid request");
   })
   .handler(({ data }) => addCopy(data.about, data.files));
 const findTimelineFn = createServerFn({ method: "GET" })
@@ -143,8 +144,7 @@ export const readWhenMaxed = async (name: string) =>
   isPlayerName(name) ? lookupMaxedFn({ data: { name } }) : null;
 export const read99s = async (name: string) =>
   isPlayerName(name) ? lookup99sFn({ data: { name } }) : [];
-export const endCheck = (name: string) =>
-  finishNameCheckFn({ data: { name } });
+export const endCheck = (name: string) => finishNameCheckFn({ data: { name } });
 
 /** Creates a link, which this browser can then delete again. */
 export async function shareTimeline(

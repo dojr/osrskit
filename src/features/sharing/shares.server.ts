@@ -1,5 +1,6 @@
 import { env } from "cloudflare:workers";
 import { getRequestHeader } from "@tanstack/react-start/server";
+import { readSent, refusal } from "../../monitoring/faults";
 import { parseExport } from "../storage/export-file";
 import { drawItems, readIcon } from "./share-image.server";
 import { lifetimes, type NewShare, type SharedExport } from "./shares";
@@ -37,14 +38,14 @@ export async function createShare({
   minutes,
   preview,
 }: SharedExport & { minutes: number; preview: Preview }) {
-  if (!lifetimes.includes(minutes)) throw Error("Invalid request");
+  if (!lifetimes.includes(minutes)) throw refusal("Invalid request");
   const { success } = await env.SHARE_LIMIT.limit({
     key: getRequestHeader("CF-Connecting-IP") ?? "",
   });
-  if (!success) throw Error("Too many links");
-  if (text.length > maxLength) throw Error("Export too large");
+  if (!success) throw refusal("Too many links");
+  if (text.length > maxLength) throw refusal("Export too large");
   // Throws, so that nothing else can be kept here.
-  parseExport(text);
+  readSent(() => parseExport(text));
   const share: NewShare = {
     id: newId(),
     secret: crypto.randomUUID(),
@@ -128,6 +129,6 @@ export async function deleteShare({ id, secret }: Omit<NewShare, "expires">) {
   const { metadata } = await env.SHARES.getWithMetadata<Details>(id);
   // Already gone is as good as deleted.
   if (!metadata) return;
-  if (metadata.secret !== secret) throw Error("Not your link");
+  if (metadata.secret !== secret) throw refusal("Not your link");
   await env.SHARES.delete(id);
 }

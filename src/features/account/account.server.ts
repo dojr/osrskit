@@ -19,6 +19,12 @@ import {
   users,
   webhooks,
 } from "../../db";
+import { readSent, refusal, settle } from "../../monitoring/faults";
+import {
+  recovered,
+  reportOutage,
+  reportServerError,
+} from "../../monitoring/report.server";
 import type { Account, Webhook } from "./account";
 import { returnUrl } from "./account-sync";
 import {
@@ -95,7 +101,7 @@ const callbackUrl = () => getRequestUrl().origin + "/auth/callback";
 
 async function limit(key: string) {
   const { success } = await env.ACCOUNT_LIMIT.limit({ key });
-  if (!success) throw Error("Too many requests");
+  if (!success) throw refusal("Too many requests");
 }
 
 /** Sends the visitor to Discord, which only tells the site who they are. */
@@ -103,20 +109,26 @@ export async function startLogin() {
   const url = getRequestUrl();
   const to = returnUrl(url.searchParams.get("to"), url.origin);
   if (!env.DISCORD_CLIENT_ID || !env.DISCORD_CLIENT_SECRET) {
-    console.error("Login unavailable: Discord OAuth secrets are not configured");
+    console.error(
+      "Login unavailable: Discord OAuth secrets are not configured",
+    );
     return redirect(to + "#login-failed");
   }
   try {
     // Check D1 before sending the visitor off to Discord so we don't round-trip
     // through OAuth only to fail when saving the session.
-    await db().select({ ok: sql<number>`1` }).from(users).limit(1);
+    await db()
+      .select({ ok: sql<number>`1` })
+      .from(users)
+      .limit(1);
   } catch (error) {
+    reportServerError(error, {
+      surface: "handled",
+      operation: "startLogin",
+    });
     const info = classifyServerError(error);
     if (info && !info.retryable) {
-      console.warn(
-        `Login blocked (${info.code}):`,
-        serverErrorDetail(error),
-      );
+      console.warn(`Login blocked (${info.code}):`, serverErrorDetail(error));
       return redirect(`${to}#server-error=${info.code}`);
     }
     console.error("Login unavailable: database check failed", error);
@@ -152,8 +164,17 @@ async function askDiscord<T>(path: string, init: RequestInit): Promise<T> {
     },
     signal: AbortSignal.timeout(10_000),
   });
-  if (!response.ok)
-    throw Error(`Discord answered ${response.status} to ${path}`);
+  if (!response.ok) {
+    const error = Error(`Discord answered ${response.status} to ${path}`);
+    // It answers 400 to a code that is not from this login or was used before.
+    if (response.status === 400) throw settle(error);
+    reportOutage("discord", error, {
+      surface: "handled",
+      operation: "askDiscord",
+    });
+    throw error;
+  }
+  recovered("discord");
   return response.json();
 }
 
@@ -191,15 +212,15 @@ export async function finishLogin() {
   clearCookie("login");
   let to = "/storage-log";
   try {
-    if (!kept) throw Error("The login took too long or was not started here");
-    const login: Login = JSON.parse(kept);
+    if (!kept) throw refusal("The login took too long or was not started here");
+    const login: Login = readSent(() => JSON.parse(kept));
     to = returnUrl(login.to, getRequestUrl().origin);
     if (searchParams.get("state") !== login.state)
-      throw Error("Another login was started here");
+      throw refusal("Another login was started here");
     // They pressed Cancel.
     if (searchParams.get("error") === "access_denied") return redirect(to);
     const code = searchParams.get("code");
-    if (!code) throw Error("Discord sent no code");
+    if (!code) throw refusal("Discord sent no code");
     await limit(getRequestHeader("CF-Connecting-IP") ?? "");
     const { id, name } = await discordUser(code, login.verifier);
     const token = newSecret();
@@ -223,12 +244,13 @@ export async function finishLogin() {
     writeCookie("session", token, sessionSeconds);
     return redirect(to + "#logged-in");
   } catch (error) {
+    reportServerError(error, {
+      surface: "handled",
+      operation: "finishLogin",
+    });
     const info = classifyServerError(error);
     if (info && !info.retryable) {
-      console.warn(
-        `Login failed (${info.code}):`,
-        serverErrorDetail(error),
-      );
+      console.warn(`Login failed (${info.code}):`, serverErrorDetail(error));
       return redirect(`${to}#server-error=${info.code}`);
     }
     console.error("Login failed", error);
@@ -273,7 +295,7 @@ async function currentUser() {
 /** `purpose` is for what is counted apart from everything else they do. */
 export async function requireUser(purpose = "") {
   const user = await currentUser();
-  if (!user) throw Error("Not logged in");
+  if (!user) throw refusal("Not logged in");
   await limit(purpose + user.id);
   return user;
 }
@@ -336,11 +358,11 @@ export async function readAccount() {
 
 /** Whose export it is. Throws for anything else, so that it cannot be kept. */
 function ownerOf(text: string) {
-  if (text.length > maxLength) throw Error("Export too large");
-  const { character } = parseExport(text);
+  if (text.length > maxLength) throw refusal("Export too large");
+  const { character } = readSent(() => parseExport(text));
   if (typeof character !== "string" || !character.trim())
-    throw Error("The export does not say whose it is");
-  if (character.length > 60) throw Error("Name too long");
+    throw refusal("The export does not say whose it is");
+  if (character.length > 60) throw refusal("Name too long");
   return { name: character, key: nameKey(character) };
 }
 
@@ -392,7 +414,7 @@ export async function saveExport({
       !meta.changes &&
       !account.characters.some((saved) => nameKey(saved.character) === key)
     )
-      throw Error("Too many characters");
+      throw refusal("Too many characters");
     return account;
   }
   const older = sql`(SELECT ${characters.id} FROM ${characters}
@@ -436,21 +458,16 @@ export async function renameCharacter({
       ),
     );
   if (results.some((character) => character.key === key))
-    throw Error("That name is already saved");
-  if (!results.length) throw Error("Not saved");
+    throw refusal("That name is already saved");
+  if (!results.length) throw refusal("Not saved");
   const [{ id }] = results;
   // All of it or nothing.
   await database.batch([
-    database
-      .insert(pastNames)
-      .select(
-        sql`SELECT ${characters.id}, ${characters.key}, ${modified}, ${characters.name}
+    database.insert(pastNames).select(
+      sql`SELECT ${characters.id}, ${characters.key}, ${modified}, ${characters.name}
           FROM ${characters} WHERE ${characters.id} = ${id}`,
-      ),
-    database
-      .update(characters)
-      .set({ key, name })
-      .where(eq(characters.id, id)),
+    ),
+    database.update(characters).set({ key, name }).where(eq(characters.id, id)),
     database
       .update(exportsTable)
       .set({ modified, text })

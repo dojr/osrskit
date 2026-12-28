@@ -29,7 +29,16 @@ const dropEmbeddedFonts = (): Plugin => ({
   },
 });
 
+/** How the browser reports errors, which scripts/build.mjs turns on. */
+const sentry = process.env.SENTRY_ENABLED === "true" && {
+  dsn: process.env.SENTRY_BROWSER_DSN,
+  environment: process.env.SENTRY_ENVIRONMENT,
+  release: process.env.SENTRY_RELEASE,
+  dist: process.env.SENTRY_DIST,
+};
+
 export default defineConfig({
+  define: { __SENTRY__: JSON.stringify(sentry || null) },
   plugins: [
     cloudflare(),
     tailwindcss(),
@@ -41,6 +50,8 @@ export default defineConfig({
   resolve: { tsconfigPaths: true },
   server: { port: 5174 },
   build: {
+    // For scripts/build.mjs, which sends them to Sentry and takes them out.
+    sourcemap: sentry ? "hidden" : undefined,
     // The Credits page links to it.
     license: { fileName: "package-licenses.txt" },
     // Small ones too, so that they can be preloaded.

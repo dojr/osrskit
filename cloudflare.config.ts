@@ -3,11 +3,12 @@ import { bindings, defineConfig } from "cf/config";
 export default defineConfig(({ mode }) => ({
   worker: {
     name: "osrskit",
-    entrypoint: "@tanstack/react-start/server-entry",
+    entrypoint: "./src/server.ts",
     compatibilityDate: "2026-12-17",
     domains: ["osrskit.diarrhea.dev"],
     workersDev: false,
-    observability: { enabled: true },
+    // The addresses of server functions hold what they were asked.
+    observability: { enabled: true, redactQueryString: true },
     env: {
       // Shared exports. The first deploy creates it.
       SHARES: bindings.kv(),
@@ -43,6 +44,12 @@ export default defineConfig(({ mode }) => ({
       // From the Discord application that people log in with.
       DISCORD_CLIENT_ID: bindings.secret(),
       DISCORD_CLIENT_SECRET: bindings.secret(),
+      // Error reports, which are off unless scripts/build.mjs turns them on.
+      SENTRY_ENABLED: bindings.text(process.env.SENTRY_ENABLED ?? "false"),
+      SENTRY_DSN: bindings.text(process.env.SENTRY_DSN ?? ""),
+      SENTRY_ENVIRONMENT: bindings.text(process.env.SENTRY_ENVIRONMENT ?? ""),
+      SENTRY_RELEASE: bindings.text(process.env.SENTRY_RELEASE ?? ""),
+      SENTRY_DIST: bindings.text(process.env.SENTRY_DIST ?? ""),
     },
   },
 }));
