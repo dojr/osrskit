@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { QueryClientProvider } from "@tanstack/react-query";
 import {
   createRootRoute,
   HeadContent,
@@ -6,10 +8,31 @@ import {
 } from "@tanstack/react-router";
 import { AccountDialog } from "../features/account/account-dialog";
 import { FileDrop } from "../shared/file-drop";
+import { getQueryClient } from "../shared/query-client";
 import bold12 from "../fonts/runescape-bold-12.woff2";
 import plain11 from "../fonts/runescape-plain-11.woff2";
 import plain12 from "../fonts/runescape-plain-12.woff2";
 import "../style.css";
+
+function RootComponent() {
+  const [queryClient] = useState(getQueryClient);
+  return (
+    <html lang="en">
+      <head>
+        <HeadContent />
+      </head>
+      <body className="osrs osrs-text">
+        <QueryClientProvider client={queryClient}>
+          <Outlet />
+          <FileDrop />
+          <AccountDialog />
+        </QueryClientProvider>
+        <Scripts />
+      </body>
+    </html>
+  );
+}
+
 export const Route = createRootRoute({
   head: () => ({
     links: [
@@ -29,17 +52,5 @@ export const Route = createRootRoute({
       { title: "OSRSKit" },
     ],
   }),
-  component: () => (
-    <html lang="en">
-      <head>
-        <HeadContent />
-      </head>
-      <body className="osrs osrs-text">
-        <Outlet />
-        <FileDrop />
-        <AccountDialog />
-        <Scripts />
-      </body>
-    </html>
-  ),
+  component: RootComponent,
 });

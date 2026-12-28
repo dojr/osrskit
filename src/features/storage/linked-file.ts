@@ -18,7 +18,7 @@ import {
   withCharacter,
   type Owned,
 } from "./players";
-import { getLookups, known } from "../../shared/prices";
+import { getKnownLookups, getLookups } from "../../shared/prices";
 
 // Chromium's file linking, which TypeScript's DOM types leave out. Firefox
 // follows the chosen file itself instead, and other browsers open it once.
@@ -221,7 +221,7 @@ export const openExport = () =>
 
 /** Shows a player's file as it was last read. */
 function show(player: Player, link: LinkedFile["link"]) {
-  const data = readSnapshot(player.text, player.modified, known);
+  const data = readSnapshot(player.text, player.modified, getKnownLookups());
   shown = player;
   misses = 0;
   nextPricing = Date.now() + repriceMs;
@@ -391,7 +391,7 @@ async function read({ file, character, ...chosen }: Chosen, last?: Player) {
   const nameless = !characterOf(inside);
   const text = withCharacter(inside, character);
   // Throws if it is anything else, before anything is kept.
-  readSnapshot(text, file.lastModified, known);
+  readSnapshot(text, file.lastModified, getKnownLookups());
   const linked = final ? undefined : handle;
   const sharing = linked ? await shareHandle(linked) : [];
   const follow = !final && rereadsFiles();
@@ -462,7 +462,7 @@ function receive(
   { modified, version, ...change }: Change,
 ) {
   const text = toStorageJson(change.text);
-  readSnapshot(text, modified, known);
+  readSnapshot(text, modified, getKnownLookups());
   markSeen(source, version);
   const owner = ownerOf(players, text, player);
   // Firefox has no date for it, and this one was read before.
@@ -768,7 +768,7 @@ export async function openOnline({
 }: Pick<Saved, "text" | "modified">) {
   await loading;
   // Throws if it is from a version that this page does not know yet.
-  readSnapshot(text, modified, known);
+  readSnapshot(text, modified, getKnownLookups());
   const name = characterOf(text);
   const owner = name ? findPlayer(players, name) : undefined;
   const player = keep(

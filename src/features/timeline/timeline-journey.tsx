@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
-import { loadIds } from "../../shared/prices";
+import { useItemIds } from "../../shared/prices";
 import { fmt } from "../storage/storage";
 import { coins, isLookedUp, type Highlight, type Timeline } from "./timeline";
 import { IconIds } from "./timeline-item";
@@ -78,17 +78,7 @@ function Viewer({
 }
 
 /** Finds the icons of items, which can come in later than the rest. */
-function useIconIds() {
-  const [iconId, setIconId] = useState<Awaited<ReturnType<typeof loadIds>>>();
-  useEffect(() => {
-    let current = true;
-    void loadIds().then((find) => current && setIconId(() => find));
-    return () => {
-      current = false;
-    };
-  }, []);
-  return iconId;
-}
+const useIconIds = useItemIds;
 
 /** The map of a timeline, whose pictures can be opened. */
 export function Journey({

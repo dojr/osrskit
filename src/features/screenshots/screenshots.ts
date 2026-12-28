@@ -1,6 +1,8 @@
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { queryOptions, useQueries, useQuery } from "@tanstack/react-query";
+import { useMemo } from "react";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { getQueryClient } from "../../shared/query-client";
 import { screenshotCursorSchema, sha256Schema } from "../../shared/schemas";
 import type { ScreenshotCursor, ScreenshotRow } from "./screenshot-list";
 import {
@@ -8,7 +10,7 @@ import {
   listScreenshots,
   removeScreenshot,
 } from "./screenshots.server";
-import { findPlayer } from "../storage/players";
+import { findPlayer, nameKey } from "../storage/players";
 import type { ShotEvent } from "./runelite-screenshots";
 import type { TimelineShot } from "../timeline/timeline";
 import { readAbout } from "./uploads";
@@ -58,188 +60,193 @@ export const sendUpload = createServerFn({ method: "POST" })
 
 // A connection can drop at any time, and it mostly works right after.
 const retryMs = [500, 2000, 5000];
-async function retried<T>(request: () => Promise<T>) {
-  for (const wait of retryMs)
-    try {
-      return await request();
-    } catch {
-      await new Promise((done) => setTimeout(done, wait));
-    }
-  return request();
-}
+const retryDelay = (attempt: number) =>
+  retryMs[attempt] ?? retryMs[retryMs.length - 1];
 
-/** Everyone who has screenshots, the latest first. */
-async function loadCharacters() {
-  knownCharacters = await retried(() => fetchCharacters());
-  return knownCharacters;
-}
-/** What was loaded before, so that coming back to the page does not wait. */
-let knownCharacters: ScreenshotCharacter[] | undefined;
+const screenshotsPrefix = ["screenshots"] as const;
+const screenshotCharactersKey = ["screenshots", "characters"] as const;
+const screenshotRowsPrefix = ["screenshots", "rows"] as const;
+const screenshotRowsKey = (character: string) =>
+  ["screenshots", "rows", character] as const;
+const screenshotPageKey = (character: string, after?: ScreenshotCursor) =>
+  ["screenshots", "page", character, after ?? null] as const;
+
+const screenshotCharactersOptions = () =>
+  queryOptions({
+    queryKey: screenshotCharactersKey,
+    queryFn: () => fetchCharacters(),
+    staleTime: Infinity,
+    retry: retryMs.length,
+    retryDelay,
+  });
+
 /** Everyone in the account who has screenshots, once someone is logged in. */
 export function useScreenshotCharacters(loggedIn: boolean) {
-  const [characters, setCharacters] = useState(knownCharacters);
-  const [failed, setFailed] = useState(false);
-  const missing = loggedIn && !characters && !failed;
-  useEffect(() => {
-    if (!missing) return;
-    let current = true;
-    loadCharacters().then(
-      (found) => current && setCharacters(found),
-      () => current && setFailed(true),
-    );
-    return () => {
-      current = false;
-    };
-  }, [missing]);
+  const query = useQuery({
+    ...screenshotCharactersOptions(),
+    enabled: loggedIn,
+  });
+  const { refetch } = query;
   return {
-    characters,
-    failed,
+    characters: query.data,
+    failed: query.isError,
     /** Asks again, such as when they changed. */
     reload() {
-      setCharacters(undefined);
-      setFailed(false);
+      void refetch();
     },
   };
 }
 
 /** With `failed`, those that came before it are still there. */
 export type ScreenshotStatus = "loading" | "failed" | "complete";
-/**
- * What each character's were taken for, the latest first. They come in several
- * parts, and are kept so that coming back to someone does not load them again.
- */
-const lists = new Map<
-  string,
-  { rows: ScreenshotRow[]; status: ScreenshotStatus; after?: ScreenshotCursor }
->();
-/** Goes up with every change to them. */
-let version = 0;
-const listeners = new Set<() => void>();
-function changed() {
-  version++;
-  listeners.forEach((listener) => listener());
-}
-function subscribe(listener: () => void) {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-}
-function update(
-  character: string,
-  rows: ScreenshotRow[],
-  status: ScreenshotStatus,
-  after?: ScreenshotCursor,
-) {
-  lists.set(character, { rows, status, after });
-  changed();
-}
+
+type ScreenshotList = {
+  rows: ScreenshotRow[];
+  after?: ScreenshotCursor;
+  complete: boolean;
+};
+
+const screenshotRowsOptions = (character: string) =>
+  queryOptions({
+    queryKey: screenshotRowsKey(character),
+    queryFn: async (): Promise<ScreenshotList> => {
+      const queryClient = getQueryClient();
+      const key = screenshotRowsKey(character);
+      const last = queryClient.getQueryData<ScreenshotList>(key);
+      const resuming = !!last && !last.complete;
+      let after = resuming ? last.after : undefined;
+      let first = !resuming;
+      while (true) {
+        const { list, pageSize } = await queryClient.fetchQuery({
+          queryKey: screenshotPageKey(character, after),
+          queryFn: () => fetchPage({ data: { character, after } }),
+          retry: retryMs.length,
+          retryDelay,
+          staleTime: 0,
+          gcTime: 0,
+        });
+        const page: ScreenshotRow[] = JSON.parse(list);
+        if (page.length) {
+          const [taken, kind, title, hash] = page[page.length - 1];
+          after = [taken, kind, title, hash];
+        }
+        const complete = page.length < pageSize;
+        // Read again after each part, as some may have been deleted meanwhile.
+        const prev = first
+          ? []
+          : (queryClient.getQueryData<ScreenshotList>(key)?.rows ?? []);
+        first = false;
+        const next: ScreenshotList = {
+          rows: [...prev, ...page],
+          after,
+          complete,
+        };
+        if (complete) return next;
+        queryClient.setQueryData(key, next);
+      }
+    },
+    staleTime: Infinity,
+    retry: false,
+  });
 
 /** Loads all of a character's screenshots, or those that are still missing. */
 export async function loadScreenshots(character: string) {
-  const last = lists.get(character);
-  if (last && last.status !== "failed") return;
-  let after = last?.after;
-  update(character, last?.rows ?? [], "loading", after);
-  // Read again after each part, as some may have been deleted meanwhile.
-  const rows = () => lists.get(character)?.rows ?? [];
-  try {
-    while (true) {
-      const { list, pageSize } = await retried(() =>
-        fetchPage({ data: { character, after } }),
-      );
-      const page: ScreenshotRow[] = JSON.parse(list);
-      if (page.length) {
-        const [taken, kind, title, hash] = page[page.length - 1];
-        after = [taken, kind, title, hash];
-      }
-      const complete = page.length < pageSize;
-      update(
-        character,
-        [...rows(), ...page],
-        complete ? "complete" : "loading",
-        after,
-      );
-      if (complete) return;
-    }
-  } catch {
-    update(character, rows(), "failed", after);
+  const queryClient = getQueryClient();
+  const key = screenshotRowsKey(character);
+  const state = queryClient.getQueryState<ScreenshotList>(key);
+  if (state?.status === "error") {
+    await queryClient.refetchQueries({ queryKey: key });
+    return;
   }
+  await queryClient
+    .ensureQueryData(screenshotRowsOptions(character))
+    .catch(() => {});
 }
 
 const eventKey = (taken: string, kind: string, title: string) =>
   [taken, kind, title].join("\n");
+
 /** Tells which pictures someone has in the account already. */
 export async function findSaved(name: string) {
-  const { id } = findPlayer(knownCharacters ?? [], name) ?? {};
+  const queryClient = getQueryClient();
+  const characters = await queryClient
+    .ensureQueryData(screenshotCharactersOptions())
+    .catch(() => [] as ScreenshotCharacter[]);
+  const { id } = findPlayer(characters, name) ?? {};
   if (!id) return () => false;
-  void loadScreenshots(id);
-  // It may be loading for the page already.
-  await new Promise<void>((done) => {
-    const check = () => {
-      if (lists.get(id)?.status === "loading") return;
-      listeners.delete(check);
-      done();
-    };
-    listeners.add(check);
-    check();
-  });
+  const key = screenshotRowsKey(id);
+  const data = await queryClient
+    .ensureQueryData(screenshotRowsOptions(id))
+    .catch(() => queryClient.getQueryData<ScreenshotList>(key));
   const saved = new Set(
-    lists
-      .get(id)
-      ?.rows.map(([taken, kind, title]) => eventKey(taken, kind, title)),
+    data?.rows.map(([taken, kind, title]) => eventKey(taken, kind, title)),
   );
   return ({ taken, kind, title }: ShotEvent) =>
     saved.has(eventKey(taken, kind, title));
 }
 
+/** Tells which pictures someone has in the account already, cached by name. */
+export function useSavedShots(name: string) {
+  return useQuery({
+    queryKey: ["screenshots", "saved", nameKey(name)],
+    queryFn: () => findSaved(name),
+    staleTime: Infinity,
+  });
+}
+
 /** Has everything loaded again by the page, such as after adding some. */
 export function forgetScreenshots() {
-  knownCharacters = undefined;
-  lists.clear();
-  changed();
+  const queryClient = getQueryClient();
+  queryClient.removeQueries({ queryKey: ["screenshots", "page"] });
+  void queryClient.invalidateQueries({ queryKey: screenshotsPrefix });
 }
 
 /** What several characters' screenshots were taken for, as far as is loaded. */
 export function useScreenshotRows(characters: string[]) {
-  const ids = characters.join();
-  useEffect(() => {
-    for (const id of ids.split(",")) if (id) void loadScreenshots(id);
-  }, [ids]);
-  const now = useSyncExternalStore(
-    subscribe,
-    () => version,
-    () => 0,
+  const joined = characters.join();
+  const ids = useMemo(
+    () => (joined ? joined.split(",").filter(Boolean) : []),
+    [joined],
   );
+  const results = useQueries({
+    queries: ids.map((id) => screenshotRowsOptions(id)),
+  });
   return useMemo(() => {
-    const found = ids
-      .split(",")
-      .flatMap((id) => (id ? [{ id, ...lists.get(id) }] : []));
-    const any = (status: ScreenshotStatus) =>
-      found.some((list) => (list.status ?? "loading") === status);
+    const statuses = results.map<ScreenshotStatus>((q) =>
+      q.isFetching
+        ? "loading"
+        : q.isError
+          ? "failed"
+          : q.data?.complete
+            ? "complete"
+            : "loading",
+    );
     return {
-      rows: found.map(({ id, rows = [] }) => ({ character: id, rows })),
-      status: any("loading")
+      rows: ids.map((id, i) => ({
+        character: id,
+        rows: results[i]?.data?.rows ?? [],
+      })),
+      status: statuses.includes("loading")
         ? ("loading" as const)
-        : any("failed")
+        : statuses.includes("failed")
           ? ("failed" as const)
           : ("complete" as const),
     };
-    // They are read from outside, which `now` stands for.
-  }, [ids, now]);
+  }, [ids, results]);
 }
 
 /** Deletes a picture from the account. */
 export async function deleteScreenshot(hash: string) {
   await remove({ data: { hash } });
-  for (const [character, { rows, status, after }] of lists)
-    if (rows.some((row) => row[3] === hash))
-      update(
-        character,
-        rows.filter((row) => row[3] !== hash),
-        status,
-        after,
-      );
+  const queryClient = getQueryClient();
+  queryClient.setQueriesData<ScreenshotList>(
+    { queryKey: screenshotRowsPrefix },
+    (list) =>
+      list && list.rows.some((row) => row[3] === hash)
+        ? { ...list, rows: list.rows.filter((row) => row[3] !== hash) }
+        : list,
+  );
+  void queryClient.invalidateQueries({ queryKey: ["screenshots", "saved"] });
 }
 
 export const pictureUrl = (hash: string) => `/screenshot/${hash}.webp`;

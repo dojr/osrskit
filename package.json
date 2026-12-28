@@ -12,6 +12,7 @@
   "type": "module",
   "dependencies": {
     "@base-ui/react": "^1.10.0",
+    "@tanstack/react-query": "^5.109.0",
     "@tanstack/react-router": "^1.171.0",
     "@tanstack/react-start": "^1.170.1",
     "class-variance-authority": "^0.7.1",

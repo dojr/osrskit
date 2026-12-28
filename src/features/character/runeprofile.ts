@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useCallback, useMemo } from "react";
 import { readRuneProfile, splitCharacterMode, type Profile } from "./character";
 import { isPlayerName } from "./hiscores";
 import { showPlayer, useLinkedFile } from "../storage/linked-file";
 import { findPlayer, nameKey } from "../storage/players";
+import { getQueryClient } from "../../shared/query-client";
 
 const apiBase = "https://api.runeprofile.com/v1/accounts/";
 const cacheMs = 5 * 60_000;
@@ -16,47 +18,61 @@ export type ProfileResult =
   | { status: "rate-limited" }
   | { status: "error" };
 
-type Cached = { result: ProfileResult; at: number };
-const cache = new Map<string, Cached>();
-const inflight = new Map<string, Promise<ProfileResult>>();
+type CachedProfileResult =
+  | { status: "ready"; profile: Profile }
+  | { status: "not-found" };
+
+class RuneProfileError extends Error {
+  constructor(public readonly status: "rate-limited" | "error") {
+    super(status);
+  }
+}
+
+const runeProfileKey = (name: string) =>
+  ["runeprofile", nameKey(name)] as const;
+
+async function fetchRuneProfile(
+  name: string,
+  signal?: AbortSignal,
+): Promise<CachedProfileResult> {
+  const timeout = AbortSignal.timeout(10_000);
+  const combined = signal ? AbortSignal.any([signal, timeout]) : timeout;
+  let response: Response;
+  try {
+    response = await fetch(
+      `${apiBase}${encodeURIComponent(name.trim())}/full`,
+      { signal: combined },
+    );
+  } catch {
+    throw new RuneProfileError("error");
+  }
+  if (response.status === 404) return { status: "not-found" };
+  if (response.status === 429) throw new RuneProfileError("rate-limited");
+  if (!response.ok) throw new RuneProfileError("error");
+  try {
+    const profile = readRuneProfile(await response.json());
+    return { status: "ready", profile };
+  } catch {
+    throw new RuneProfileError("error");
+  }
+}
 
 /** Fetches a character's full profile from RuneProfile, caching brief repeats. */
 export async function loadRuneProfile(
   name: string,
   { refresh }: { refresh?: boolean } = {},
 ): Promise<ProfileResult> {
-  const key = nameKey(name);
-  if (!refresh) {
-    const cached = cache.get(key);
-    if (cached && Date.now() - cached.at < cacheMs) return cached.result;
-    const pending = inflight.get(key);
-    if (pending) return pending;
+  try {
+    return await getQueryClient().fetchQuery({
+      queryKey: runeProfileKey(name),
+      queryFn: ({ signal }) => fetchRuneProfile(name, signal),
+      staleTime: refresh ? 0 : cacheMs,
+      retry: false,
+    });
+  } catch (error) {
+    if (error instanceof RuneProfileError) return { status: error.status };
+    return { status: "error" };
   }
-  const request = (async (): Promise<ProfileResult> => {
-    try {
-      const response = await fetch(
-        `${apiBase}${encodeURIComponent(name.trim())}/full`,
-        { signal: AbortSignal.timeout(10_000) },
-      );
-      if (response.status === 404) {
-        const result: ProfileResult = { status: "not-found" };
-        cache.set(key, { result, at: Date.now() });
-        return result;
-      }
-      if (response.status === 429) return { status: "rate-limited" };
-      if (!response.ok) return { status: "error" };
-      const profile = readRuneProfile(await response.json());
-      const result: ProfileResult = { status: "ready", profile };
-      cache.set(key, { result, at: Date.now() });
-      return result;
-    } catch {
-      return { status: "error" };
-    } finally {
-      inflight.delete(key);
-    }
-  })();
-  inflight.set(key, request);
-  return request;
 }
 
 export type ProfileState =
@@ -70,71 +86,41 @@ export type ProfileState =
 /** Loads and tracks a RuneProfile account for the given character name. */
 export function useRuneProfile(name?: string) {
   const valid = name && isPlayerName(name) ? name.trim() : undefined;
-  const cached = valid ? cache.get(nameKey(valid)) : undefined;
-  const fresh =
-    cached && Date.now() - cached.at < cacheMs ? cached.result : undefined;
-
-  const [state, setState] = useState<ProfileState>(() => {
-    if (!valid) return { status: "idle" };
-    if (fresh) {
-      return fresh.status === "ready"
-        ? { status: "ready", profile: fresh.profile, refreshing: false }
-        : fresh;
-    }
-    return { status: "loading" };
+  const query = useQuery({
+    queryKey: runeProfileKey(valid ?? ""),
+    queryFn: ({ signal }) => fetchRuneProfile(valid!, signal),
+    enabled: !!valid,
+    staleTime: cacheMs,
+    retry: false,
   });
 
-  const load = useCallback(
-    async (target: string, refresh: boolean, alive: () => boolean) => {
-      if (refresh) {
-        setState((prev) =>
-          prev.status === "ready"
-            ? { ...prev, refreshing: true }
-            : { status: "loading" },
-        );
-      } else {
-        setState({ status: "loading" });
-      }
-      const result = await loadRuneProfile(target, { refresh });
-      if (!alive()) return;
-      setState(
-        result.status === "ready"
-          ? { status: "ready", profile: result.profile, refreshing: false }
-          : result,
-      );
-    },
-    [],
-  );
-
-  useEffect(() => {
-    if (!valid) {
-      setState({ status: "idle" });
-      return;
+  const state: ProfileState = useMemo(() => {
+    if (!valid) return { status: "idle" };
+    if (query.isPending) return { status: "loading" };
+    if (query.isError) {
+      if (query.isFetching) return { status: "loading" };
+      return {
+        status:
+          query.error instanceof RuneProfileError
+            ? query.error.status
+            : "error",
+      };
     }
-    const entry = cache.get(nameKey(valid));
-    if (entry && Date.now() - entry.at < cacheMs) {
-      setState(
-        entry.result.status === "ready"
-          ? {
-              status: "ready",
-              profile: entry.result.profile,
-              refreshing: false,
-            }
-          : entry.result,
-      );
-      return;
+    if (query.data.status === "ready") {
+      return {
+        status: "ready",
+        profile: query.data.profile,
+        refreshing: query.isFetching,
+      };
     }
-    let active = true;
-    void load(valid, false, () => active);
-    return () => {
-      active = false;
-    };
-  }, [valid, load]);
+    return query.isFetching ? { status: "loading" } : { status: "not-found" };
+  }, [valid, query.isPending, query.isError, query.isFetching, query.error, query.data]);
 
+  const { refetch } = query;
   const refresh = useCallback(() => {
     if (!valid) return;
-    void load(valid, true, () => true);
-  }, [valid, load]);
+    void refetch();
+  }, [valid, refetch]);
 
   return { state, refresh };
 }
