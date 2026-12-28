@@ -335,19 +335,25 @@ const checkFor = 30 * 60_000;
 /** How many checks one account can start in a day. */
 const maxChecks = 10;
 
+/** How often to ask the hiscores, which answer 502 to about a third. */
+const maxAsks = 5;
+
 /** What a player has on the hiscores, or null if they are not on there. */
 async function askHiscores(name: string) {
-  const response = await fetch(
-    "https://secure.runescape.com/m=hiscore_oldschool/index_lite.json?" +
-      new URLSearchParams({ player: name }),
-    {
-      headers: { "User-Agent": "Mozilla/5.0 (compatible)" },
-      signal: AbortSignal.timeout(10_000),
-    },
-  );
-  if (response.status === 404) return null;
-  if (!response.ok) throw Error(`The hiscores answered ${response.status}`);
-  return readHiscores(await response.json());
+  const signal = AbortSignal.timeout(15_000);
+  for (let asked = 1; ; asked++) {
+    const response = await fetch(
+      "https://secure.runescape.com/m=hiscore_oldschool/index_lite.json?" +
+        new URLSearchParams({ player: name }),
+      { headers: { "User-Agent": "Mozilla/5.0 (compatible)" }, signal },
+    );
+    if (response.ok) return readHiscores(await response.json());
+    await response.body?.cancel();
+    if (response.status === 404) return null;
+    if (response.status < 500 || asked === maxAsks)
+      throw Error(`The hiscores answered ${response.status}`);
+    await new Promise((done) => setTimeout(done, 1_000));
+  }
 }
 
 /** Picks what someone has to gain XP in to prove that a character is theirs. */
