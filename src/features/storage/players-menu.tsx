@@ -17,7 +17,7 @@ import {
   useLinkedFile,
 } from "./linked-file";
 import { OptionSelect } from "../../shared/shell";
-import { age, useNow } from "../../shared/time";
+import { RelativeAge } from "../../shared/relative-time";
 
 /** Swaps between the characters whose files are open, and adds more or closes all. */
 export function PlayersMenu() {
@@ -28,7 +28,6 @@ export function PlayersMenu() {
       canRefresh: s.canRefresh,
     })),
   );
-  const now = useNow();
   const input = useRef<HTMLInputElement>(null);
   const shown = players.find(({ id }) => id === player);
   if (!shown) return null;
@@ -41,7 +40,7 @@ export function PlayersMenu() {
           options={players.map(({ id, label, saved }) => ({
             value: id,
             label,
-            note: age(saved, now),
+            note: <RelativeAge updated={saved} />,
           }))}
           value={shown.id}
           onChange={(id) => void showPlayer(id)}

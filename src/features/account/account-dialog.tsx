@@ -32,7 +32,7 @@ import { nameShown } from "../storage/file-status";
 import { useLinkedFile } from "../storage/linked-file";
 import { NameForm } from "../../shared/name-form";
 import { findPlayer, nameKey } from "../storage/players";
-import { age, useNow } from "../../shared/time";
+import { RelativeAge } from "../../shared/relative-time";
 
 type Row = {
   key: string;
@@ -96,12 +96,10 @@ function useRows({ characters }: Account): Row[] {
 function CharacterRow({
   row,
   others,
-  now,
 }: {
   row: Row;
   /** Who is saved, one of whom may have this name now. */
   others: string[];
-  now: number;
 }) {
   const player = useLinkedFile((s) => s.player);
   const { label, id, saved, past, formerly } = row;
@@ -126,7 +124,9 @@ function CharacterRow({
         <b>{label}</b>
         <div>
           <span>{saved ? "Saved" : "Only in this browser"}</span>
-          <span>Exported {age(row.exported, now)}</span>
+          <span>
+            Exported <RelativeAge updated={row.exported} />
+          </span>
           {!!past?.length && <span>Was {past.join(", ")}</span>}
           {formerly && <span>Old name of {formerly}</span>}
         </div>
@@ -217,7 +217,6 @@ function CharacterRow({
 
 function LoggedIn({ account }: { account: Account }) {
   const { failed } = useAccount();
-  const now = useNow();
   const rows = useRows(account);
   const leaving = useAction(logOut, "Couldn't log out. Try again.");
   const deleting = useAction(
@@ -244,7 +243,6 @@ function LoggedIn({ account }: { account: Account }) {
                 key={row.key}
                 row={row}
                 others={account.characters.map(({ character }) => character)}
-                now={now}
               />
             ))}
           </ul>
@@ -252,7 +250,7 @@ function LoggedIn({ account }: { account: Account }) {
           <p>None yet. Open an export on the Storage Log to save it.</p>
         )}
       </section>
-      <DinkSection account={account} now={now} />
+      <DinkSection account={account} />
       <section>
         <div className="account-actions">
           <Button

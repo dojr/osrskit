@@ -16,13 +16,30 @@ export function age(updated: string, now: number) {
     : relative.format(-Math.floor(days / 30.44), "month");
 }
 
+const listeners = new Set<(now: number) => void>();
+let timer: ReturnType<typeof setInterval> | undefined;
+
+function subscribeNow(listener: (now: number) => void) {
+  if (listeners.size === 0) {
+    timer = setInterval(() => {
+      const now = Date.now();
+      for (const notify of listeners) notify(now);
+    }, 20_000);
+  }
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+    if (listeners.size === 0 && timer !== undefined) {
+      clearInterval(timer);
+      timer = undefined;
+    }
+  };
+}
+
 /** The current time, kept fresh so that ages count up on an open page. */
 export function useNow() {
   const [now, setNow] = useState(Date.now);
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 20_000);
-    return () => clearInterval(timer);
-  }, []);
+  useEffect(() => subscribeNow(setNow), []);
   return now;
 }
 

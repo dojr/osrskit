@@ -5,7 +5,6 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogTrigger,
 } from "@/components/ui/dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { CopyButton } from "../../shared/copy-path";
@@ -71,19 +70,7 @@ export function ShareRow({ share, now }: { share: OwnShare; now: number }) {
   );
 }
 
-/**
- * Creates links to the open export, or to one location in it, and lists the
- * ones created before.
- */
-export function ShareDialog({
-  place,
-  open,
-  onOpenChange,
-}: {
-  place?: Place;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-}) {
+function ShareDialogBody({ place }: { place?: Place }) {
   const data = useLinkedFile((s) => s.data);
   const now = useNow();
   const shares = useOwnShares(now);
@@ -100,7 +87,7 @@ export function ShareDialog({
   }, [created]);
   // Waits for prices, as they decide which items it shows.
   const preview = useMemo(() => {
-    if (!open || !data?.prices) return;
+    if (!data?.prices) return;
     const { character, rows, prices } = data;
     return summarize(
       {
@@ -115,7 +102,7 @@ export function ShareDialog({
       },
       place?.name,
     );
-  }, [open, data, named, place]);
+  }, [data, named, place]);
   async function create() {
     const shared = openExport();
     if (!shared) return;
@@ -132,87 +119,99 @@ export function ShareDialog({
     setCreating(false);
   }
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        onOpenChange(next);
-        setFailed(false);
-      }}
-    >
+    <ScrollArea className="share-body">
+      <DialogDescription>
+        Anyone with the link can see{" "}
+        {place ? (
+          <>
+            what's in <b>{place.name}</b> now, and nothing else.
+          </>
+        ) : (
+          "everything you have stored now, and your ships."
+        )}
+      </DialogDescription>
+      {preview ? (
+        <SharePicture preview={preview} />
+      ) : (
+        <p role="status">Loading...</p>
+      )}
+      <div className="share-options">
+        <div>
+          <span>Expires after</span>
+          <OptionSelect
+            label="Link expires after"
+            options={lifetimes.map((minutes) => ({
+              value: String(minutes),
+              label: duration(minutes),
+            }))}
+            value={String(minutes)}
+            onChange={(value) => setMinutes(Number(value))}
+          />
+        </div>
+        {data?.character && (
+          <label>
+            Show my character name
+            <Checkbox.Root
+              className="osrs-checkbox osrs-sprite"
+              checked={named}
+              onCheckedChange={setNamed}
+            />
+          </label>
+        )}
+      </div>
+      <div className="share-actions">
+        <Button disabled={creating} onClick={create}>
+          {creating ? "Creating..." : "Create link"}
+        </Button>
+        <CopyButton
+          disabled={!preview}
+          copy={async () => preview && copyPicture(preview)}
+        >
+          Copy image
+        </CopyButton>
+      </div>
+      <p className="share-note">
+        Chats like Discord may keep the preview after the link expires.
+      </p>
+      {failed && (
+        <p className="open-problem" role="alert">
+          Couldn't create the link. Wait a minute and try again.
+        </p>
+      )}
+      {shares.length > 0 && (
+        <section>
+          <h3 className="osrs-text-bold">Your links</h3>
+          <ul className="share-links" ref={links}>
+            {shares.map((share) => (
+              <ShareRow key={share.id} share={share} now={now} />
+            ))}
+          </ul>
+        </section>
+      )}
+    </ScrollArea>
+  );
+}
+
+/**
+ * Creates links to the open export, or to one location in it, and lists the
+ * ones created before.
+ */
+export function ShareDialog({
+  place,
+  open,
+  onOpenChange,
+}: {
+  place?: Place;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         title={place ? "Share one location" : "Share your storage"}
         className="share-dialog"
       >
-        <ScrollArea className="share-body">
-          <DialogDescription>
-            Anyone with the link can see{" "}
-            {place ? (
-              <>
-                what's in <b>{place.name}</b> now, and nothing else.
-              </>
-            ) : (
-              "everything you have stored now, and your ships."
-            )}
-          </DialogDescription>
-          {preview ? (
-            <SharePicture preview={preview} />
-          ) : (
-            <p role="status">Loading...</p>
-          )}
-          <div className="share-options">
-            <div>
-              <span>Expires after</span>
-              <OptionSelect
-                label="Link expires after"
-                options={lifetimes.map((minutes) => ({
-                  value: String(minutes),
-                  label: duration(minutes),
-                }))}
-                value={String(minutes)}
-                onChange={(value) => setMinutes(Number(value))}
-              />
-            </div>
-            {data?.character && (
-              <label>
-                Show my character name
-                <Checkbox.Root
-                  className="osrs-checkbox osrs-sprite"
-                  checked={named}
-                  onCheckedChange={setNamed}
-                />
-              </label>
-            )}
-          </div>
-          <div className="share-actions">
-            <Button disabled={creating} onClick={create}>
-              {creating ? "Creating..." : "Create link"}
-            </Button>
-            <CopyButton
-              disabled={!preview}
-              copy={async () => preview && copyPicture(preview)}
-            >
-              Copy image
-            </CopyButton>
-          </div>
-          <p className="share-note">
-            Chats like Discord may keep the preview after the link expires.
-          </p>
-          {failed && (
-            <p className="open-problem" role="alert">
-              Couldn't create the link. Wait a minute and try again.
-            </p>
-          )}
-          {shares.length > 0 && (
-            <section>
-              <h3 className="osrs-text-bold">Your links</h3>
-              <ul className="share-links" ref={links}>
-                {shares.map((share) => (
-                  <ShareRow key={share.id} share={share} now={now} />
-                ))}
-              </ul>
-            </section>
-          )}
-        </ScrollArea>
+        {open && <ShareDialogBody place={place} />}
       </DialogContent>
     </Dialog>
   );

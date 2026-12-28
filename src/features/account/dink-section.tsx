@@ -12,9 +12,9 @@ import { CopyButton } from "../../shared/copy-path";
 import { dinkSettings, maxSent, maxWebhooks } from "./dink";
 import { NameForm } from "../../shared/name-form";
 import { findPlayer } from "../storage/players";
-import { age } from "../../shared/time";
+import { RelativeAge } from "../../shared/relative-time";
 
-function WebhookRow({ webhook, now }: { webhook: Webhook; now: number }) {
+function WebhookRow({ webhook }: { webhook: Webhook }) {
   const { id, name, received, other } = webhook;
   const deleting = useAction(
     () => deleteWebhook(id),
@@ -26,11 +26,16 @@ function WebhookRow({ webhook, now }: { webhook: Webhook; now: number }) {
         <b>{name}</b>
         <div>
           <span>
-            {received
-              ? `Last sent ${age(new Date(received).toISOString(), now)}`
-              : other
-                ? `Only sent for ${other} so far`
-                : "Waiting for Dink"}
+            {received ? (
+              <>
+                Last sent{" "}
+                <RelativeAge updated={new Date(received).toISOString()} />
+              </>
+            ) : other ? (
+              `Only sent for ${other} so far`
+            ) : (
+              "Waiting for Dink"
+            )}
           </span>
         </div>
       </div>
@@ -68,10 +73,8 @@ function WebhookRow({ webhook, now }: { webhook: Webhook; now: number }) {
 /** Links that the Dink plugin can send each character's screenshots to. */
 export function DinkSection({
   account: { characters, webhooks, sent },
-  now,
 }: {
   account: Account;
-  now: number;
 }) {
   // Special worlds are left out, as Dink does not say which one it was.
   const others = characters
@@ -86,7 +89,7 @@ export function DinkSection({
       </p>
       <ul className="share-links">
         {webhooks.map((webhook) => (
-          <WebhookRow key={webhook.id} webhook={webhook} now={now} />
+          <WebhookRow key={webhook.id} webhook={webhook} />
         ))}
         {webhooks.length < maxWebhooks && (
           <NewWebhook key={webhooks.length} names={others} />

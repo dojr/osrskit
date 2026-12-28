@@ -1,7 +1,8 @@
+import { useVirtualizer } from "@tanstack/react-virtual";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import {
-  memo,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -17,6 +18,12 @@ import {
   type Screenshot,
 } from "./screenshot-list";
 import {
+  buildTimelineRows,
+  estimateRowHeight,
+  gridColumns,
+  type TimelineRow,
+} from "./screenshot-timeline-rows";
+import {
   joined,
   monthLabel,
   ScreenshotViewer,
@@ -24,15 +31,42 @@ import {
 } from "./screenshot-viewer";
 import { thumbnailUrl } from "./screenshots";
 
-export const ScreenshotTiles = memo(function ScreenshotTiles({
+/** Size of one game pixel in CSS px, read from --osrs-px (handles calc() values). */
+function readGamePixel(el: HTMLElement): number {
+  const probe = document.createElement("div");
+  probe.style.width = "var(--osrs-px)";
+  el.appendChild(probe);
+  const width = probe.getBoundingClientRect().width;
+  probe.remove();
+  return width > 0 ? width : 1;
+}
+
+export function ScreenshotTiles({
   pictures,
   open,
+  columns,
+  first,
 }: {
   pictures: Screenshot[];
   open: (id: string) => void;
+  columns?: number;
+  first?: boolean;
 }) {
   return (
-    <div className="shots">
+    <div
+      className={
+        columns === undefined
+          ? "shots"
+          : first
+            ? "shots shots-row shots-row-first"
+            : "shots shots-row"
+      }
+      style={
+        columns === undefined
+          ? undefined
+          : { gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }
+      }
+    >
       {pictures.map((picture) => (
         <button
           key={picture.id}
@@ -58,10 +92,97 @@ export const ScreenshotTiles = memo(function ScreenshotTiles({
       ))}
     </div>
   );
-});
+}
 
-/** How many more are added at a time, near the end of those that are shown. */
-const tilesShown = 120;
+const useIsomorphicLayoutEffect =
+  typeof document !== "undefined" ? useLayoutEffect : useEffect;
+
+/**
+ * Virtualized row renderer. Opts out of React Compiler memoization because
+ * TanStack Virtual mutates the stable Virtualizer instance across scroll ticks.
+ */
+function VirtualizedTimelineRows({
+  rows,
+  width,
+  columns,
+  gamePx,
+  scrollElement,
+  openPicture,
+  toggleDeaths,
+}: {
+  rows: TimelineRow[];
+  width: number;
+  columns: number;
+  gamePx: number;
+  scrollElement: HTMLElement | null;
+  openPicture: (id: string) => void;
+  toggleDeaths: (month: string) => void;
+}) {
+  "use no memo";
+
+  const virtualizer = useVirtualizer({
+    count: rows.length,
+    getScrollElement: () => scrollElement,
+    getItemKey: (index) => rows[index].key,
+    estimateSize: (index) =>
+      estimateRowHeight(rows[index], width, columns, gamePx),
+    overscan: 6,
+  });
+
+  // Invalidate cached row measurements when container width or column count changes.
+  useEffect(() => {
+    virtualizer.measure();
+  }, [virtualizer, width, columns, gamePx]);
+
+  const virtualRows = virtualizer.getVirtualItems();
+
+  return (
+    <div
+      className="shots-virtual"
+      style={{ height: virtualizer.getTotalSize() }}
+    >
+      {virtualRows.map((virtualRow) => {
+        const row = rows[virtualRow.index];
+        return (
+          <div
+            key={virtualRow.key}
+            data-index={virtualRow.index}
+            ref={virtualizer.measureElement}
+            className="shots-virtual-row"
+            style={{ transform: `translateY(${virtualRow.start}px)` }}
+          >
+            {row.kind === "heading" ? (
+              <h2 className="log-title osrs-text-bold">
+                {monthLabel(row.month)} <b>{fmt(row.total)}</b>
+              </h2>
+            ) : row.kind === "deaths" ? (
+              <button
+                className="shot-deaths"
+                aria-expanded={row.open}
+                onClick={() => toggleDeaths(row.month)}
+              >
+                {row.open ? "Hide" : "Show"} {fmt(row.count)}{" "}
+                {row.count === 1 ? "death" : "deaths"}
+                {row.open ? (
+                  <ChevronUp aria-hidden />
+                ) : (
+                  <ChevronDown aria-hidden />
+                )}
+              </button>
+            ) : (
+              <ScreenshotTiles
+                pictures={row.pictures}
+                open={openPicture}
+                columns={columns}
+                first={row.first}
+              />
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
 
 /** Pictures by month, with the deaths of each folded unless they are the point. */
 export function ScreenshotTimeline({
@@ -85,7 +206,36 @@ export function ScreenshotTimeline({
   loggedIn: boolean;
 }) {
   const [unfolded, setUnfolded] = useState<string[]>([]);
-  const [limit, setLimit] = useState(tilesShown);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [scrollElement, setScrollElement] = useState<HTMLElement | null>(null);
+  const [layout, setLayout] = useState({ width: 720, gamePx: 1 });
+
+  useIsomorphicLayoutEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+    setScrollElement(
+      container.closest<HTMLElement>("[data-slot=scroll-area-viewport]"),
+    );
+
+    const update = () => {
+      const width = container.clientWidth;
+      if (width <= 0) return;
+      const gamePx = readGamePixel(container);
+      setLayout((prev) =>
+        prev.width === width && prev.gamePx === gamePx
+          ? prev
+          : { width, gamePx },
+      );
+    };
+    update();
+
+    const observer = new ResizeObserver(update);
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, []);
+
+  const columns = gridColumns(layout.width, layout.gamePx);
+
   const months = useMemo(
     () =>
       byMonth(pictures).map(([month, all]) => ({
@@ -96,46 +246,18 @@ export function ScreenshotTimeline({
       })),
     [pictures, foldDeaths],
   );
-  const { sections, full } = useMemo(() => {
-    const sections = [];
-    let room = limit;
-    for (const { month, total, shown, deaths } of months) {
-      if (room <= 0) break;
-      const open = unfolded.includes(month);
-      const tiles = shown.slice(0, room);
-      // The heading counts too, for months that only have deaths.
-      room -= shown.length + 1;
-      const more = open ? deaths.slice(0, Math.max(room, 0)) : [];
-      sections.push({
-        month,
-        total,
-        tiles,
-        more,
-        open,
-        // Not before everything above it is there.
-        folded: room > 0 ? deaths.length : 0,
-      });
-      if (open) room -= deaths.length;
-    }
-    return { sections, full: room > 0 };
-  }, [months, unfolded, limit]);
 
-  const end = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const element = end.current;
-    if (!element) return;
-    const observer = new IntersectionObserver(
-      ([{ isIntersecting }]) =>
-        isIntersecting && setLimit((limit) => limit + tilesShown),
-      {
-        root: element.closest("[data-slot=scroll-area-viewport]"),
-        rootMargin: "1200px 0px",
-      },
+  const rows = useMemo(
+    () => buildTimelineRows(months, unfolded, columns),
+    [months, unfolded, columns],
+  );
+
+  const toggleDeaths = (month: string) =>
+    setUnfolded((current) =>
+      current.includes(month)
+        ? current.filter((other) => other !== month)
+        : [...current, month],
     );
-    observer.observe(element);
-    return () => observer.disconnect();
-    // Looks again after each time, as the end may still be near.
-  }, [limit, full]);
 
   const visible = useMemo(
     () =>
@@ -153,41 +275,17 @@ export function ScreenshotTimeline({
   return (
     <>
       <ScrollArea className="pane-scroll">
-        {sections.map(({ month, total, tiles, more, folded, open }) => (
-          <section key={month}>
-            <h2 className="log-title osrs-text-bold">
-              {monthLabel(month)} <b>{fmt(total)}</b>
-            </h2>
-            {tiles.length > 0 && (
-              <ScreenshotTiles pictures={tiles} open={openPicture} />
-            )}
-            {folded > 0 && (
-              <button
-                className="shot-deaths"
-                aria-expanded={open}
-                onClick={() =>
-                  setUnfolded(
-                    open
-                      ? unfolded.filter((other) => other !== month)
-                      : [...unfolded, month],
-                  )
-                }
-              >
-                {open ? "Hide" : "Show"} {fmt(folded)}{" "}
-                {folded === 1 ? "death" : "deaths"}
-                {open ? (
-                  <ChevronUp aria-hidden />
-                ) : (
-                  <ChevronDown aria-hidden />
-                )}
-              </button>
-            )}
-            {more.length > 0 && (
-              <ScreenshotTiles pictures={more} open={openPicture} />
-            )}
-          </section>
-        ))}
-        {!full && <div ref={end} />}
+        <div ref={containerRef}>
+          <VirtualizedTimelineRows
+            rows={rows}
+            width={layout.width}
+            columns={columns}
+            gamePx={layout.gamePx}
+            scrollElement={scrollElement}
+            openPicture={openPicture}
+            toggleDeaths={toggleDeaths}
+          />
+        </div>
       </ScrollArea>
       <ScreenshotViewer
         picture={opened}

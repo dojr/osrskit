@@ -6,7 +6,7 @@ import { NameForm } from "../../shared/name-form";
 import { nameKey } from "../storage/players";
 import { runeProfileUrl, type ProfileState as LoadState } from "./runeprofile";
 import { OptionSelect } from "../../shared/shell";
-import { age, useNow } from "../../shared/time";
+import { RelativeAge } from "../../shared/relative-time";
 
 /** Character switcher, lookup toggle and refresh button for the site bar. */
 export function ProfileBar({
@@ -225,15 +225,13 @@ export function ProfileFooter({
   username: string;
   updatedAt?: string;
 }) {
-  const now = useNow();
-  const synced = updatedAt ? age(updatedAt, now) : undefined;
   return (
     <span className="profile-footer">
       Data from{" "}
       <a href={runeProfileUrl(username)} target="_blank" rel="noreferrer">
         RuneProfile
       </a>
-      {synced && <> · synced {synced}</>}
+      {updatedAt && <RelativeAge updated={updatedAt} prefix=" · synced " />}
     </span>
   );
 }

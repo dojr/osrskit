@@ -31,7 +31,7 @@ import { gearscapeText } from "../character/gearscape";
 import { NameForm } from "../../shared/name-form";
 import { ShareButton } from "../sharing/share-button";
 import { useShare } from "../sharing/shares";
-import { age, useNow } from "../../shared/time";
+import { RelativeAge } from "../../shared/relative-time";
 
 /** Phones do not have the plugins' folders, so files are chosen there instead. */
 export const chooseLabel = () => (onPhone() ? "Choose file" : "Choose folder");
@@ -187,10 +187,9 @@ export function ShareNotice() {
 }
 
 function ExportAge({ saved }: { saved: string }) {
-  const now = useNow();
   return (
     <span>
-      Exported {age(saved, now)}
+      Exported <RelativeAge updated={saved} />
       <span className="file-date"> ({saved})</span>
     </span>
   );

@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { z } from "zod";
 import { optionalAlchParam, optionalStringParam } from "../shared/schemas";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ArrowLeftRight } from "lucide-react";
 import type { Snapshot } from "../features/storage/data";
 import { ExportPage } from "../features/storage/export-page";
@@ -43,7 +43,7 @@ import {
   Shell,
   tabClass,
 } from "../shared/shell";
-import { useNow } from "../shared/time";
+import { RelativeAge } from "../shared/relative-time";
 import "../features/storage/storage-log.css";
 
 const logSearchSchema = z.object({
@@ -75,7 +75,6 @@ export const Route = createFileRoute("/storage-log")({
 });
 
 function StorageLog({ character, rows, storages, values, prices }: Snapshot) {
-  const now = useNow();
   const {
     category,
     location: rawLocation,
@@ -223,7 +222,7 @@ function StorageLog({ character, rows, storages, values, prices }: Snapshot) {
   });
   const visible = filterLogSections(sections, term, house);
   const entries = visible.flatMap((section) => section.items);
-  const { stats, owned } = buildLogStats({
+  const { stats: baseStats, owned, updatedInfo } = buildLogStats({
     empty,
     emptyText: emptyLabel(selected),
     entries,
@@ -236,8 +235,28 @@ function StorageLog({ character, rows, storages, values, prices }: Snapshot) {
     selected,
     observed,
     imported,
-    now,
   });
+  const stats: [string, ReactNode][] = updatedInfo
+    ? [
+        ...baseStats,
+        [
+          updatedInfo.label,
+          updatedInfo.updated ? (
+            <>
+              {updatedInfo.updated}
+              <RelativeAge
+                updated={updatedInfo.updated}
+                prefix=" ("
+                suffix=")"
+                nonBreaking
+              />
+            </>
+          ) : (
+            "Not recorded"
+          ),
+        ],
+      ]
+    : baseStats;
 
   return (
     <Shell
@@ -418,7 +437,7 @@ function StorageLog({ character, rows, storages, values, prices }: Snapshot) {
                 : undefined
           }
           by={by}
-          now={mixed ? now : undefined}
+          showUpdated={mixed}
         />
       </Panes>
     </Shell>

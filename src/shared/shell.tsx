@@ -217,7 +217,7 @@ export type Option = {
   value: string;
   label: string;
   /** Shown beside the label in the list. */
-  note?: string;
+  note?: ReactNode;
   /** Heading to list the option under. */
   group?: string;
   muted?: boolean;

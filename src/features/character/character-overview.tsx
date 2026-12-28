@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { Progress } from "@/components/ui/progress";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { PaneHeading } from "../../shared/shell";
-import { age, useNow } from "../../shared/time";
+import { RelativeAge } from "../../shared/relative-time";
 import { fmt } from "../storage/storage";
 import {
   accountTypes,
@@ -108,7 +108,6 @@ export function CharacterOverview({
     combatAchievements,
     log,
   } = profile;
-  const now = useNow();
   const combat = skills.length ? combatLevel(skills) : undefined;
   const finished = quests.list.filter(({ state }) => state === "finished");
   const logged = log && logProgress(log);
@@ -126,7 +125,7 @@ export function CharacterOverview({
   ];
   if (clan) stats.push(["Clan", clan]);
   if (groupName) stats.push(["Group", groupName]);
-  if (updatedAt) stats.push(["Synced", age(updatedAt, now)]);
+  if (updatedAt) stats.push(["Synced", <RelativeAge updated={updatedAt} />]);
 
   return (
     <>
