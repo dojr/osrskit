@@ -105,16 +105,18 @@ The adapted list is shared under the same license.
 
 
 ================================================================================
-Old School RuneScape Wiki contributors - Ultimate Ironman storage rules and equipment slots
+Old School RuneScape Wiki contributors - Ultimate Ironman storage rules, equipment slots and grind notes
 https://oldschool.runescape.wiki/w/Ultimate_Ironman_Guide/Item_Management
 https://oldschool.runescape.wiki/w/Item_Retrieval_Service
 https://oldschool.runescape.wiki/w/Looting_bag
 https://oldschool.runescape.wiki/w/Cargo_hold
+https://oldschool.runescape.wiki/w/Tormented_Demon/Strategies
+https://oldschool.runescape.wiki/w/Prayer
 ================================================================================
 
 Creative Commons Attribution-NonCommercial-ShareAlike 3.0 Unported (CC BY-NC-SA 3.0)
 https://creativecommons.org/licenses/by-nc-sa/3.0/
 https://creativecommons.org/licenses/by-nc-sa/3.0/legalcode
 
-Changes: the rules were shortened and written as code, in src/storage-rules.ts, and the slots are listed by item ID, in src/item-facts.json.
+Changes: the rules were shortened and written as code, in src/storage-rules.ts, and the slots are listed by item ID, in src/item-facts.json. The grind notes and what potions do were shortened and reworded, in src/grinds.ts and src/supplies.ts.
 The adapted lists are shared under the same license.

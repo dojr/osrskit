@@ -8,6 +8,8 @@
  * https://oldschool.runescape.wiki/w/Cargo_hold
  * https://oldschool.runescape.wiki/w/Moon_equipment
  * https://oldschool.runescape.wiki/w/Barrows_equipment
+ * https://oldschool.runescape.wiki/w/Horn_of_Plenty
+ * https://oldschool.runescape.wiki/w/Accursed_sceptre
  */
 import type { ItemBook, ItemFacts } from "./item-facts.ts";
 
@@ -209,6 +211,11 @@ export type Form = {
   how: string;
   /** The container this empties for good. */
   loses?: string;
+  /**
+   * What comes out of it, with the least there can be. Storages do not say how
+   * much it is, but any amount takes one slot.
+   */
+  gives?: { id: number; quantity: number };
 };
 const barrowsRepairs: Partial<Record<string, number>> = {
   weapon: 100_000,
@@ -217,8 +224,12 @@ const barrowsRepairs: Partial<Record<string, number>> = {
   head: 60_000,
 };
 const moonRepair = 1_500_000;
+const hornOfPlenty = "Horn of Plenty";
+/** Weapons that hold revenant ether, of which 1,000 only turns them on. */
+const etherWeapon =
+  /^(?:Craw's bow|Webweaver bow|Viggora's chainmace|Ursine chainmace|(?:Thammaron's|Accursed) sceptre(?: \(a\))?)$/;
 /**
- * What a worn down or put together item can be made into to be tradeable. At an
+ * What a worn down, charged or put together item can be made into to be tradeable. At an
  * armour stand every Smithing level takes 0.5% off a repair.
  */
 export function tradeableForm(
@@ -238,6 +249,23 @@ export function tradeableForm(
         loses: "Chugging Barrel",
       }
     );
+  }
+  const isHorn = item.name === hornOfPlenty;
+  if (isHorn || etherWeapon.test(item.name)) {
+    const empty = items.find(
+      isHorn
+        ? `${hornOfPlenty} (empty)`
+        : item.name.replace(/(?: \((a)\))?$/, " ($1u)"),
+    );
+    const charge = items.find(isHorn ? "Gryphon feather" : "Revenant ether");
+    if (!empty?.tradeable || !charge) return;
+    return {
+      id: empty.id,
+      coins: 0,
+      standCoins: 0,
+      how: "has to be uncharged",
+      gives: { id: charge.id, quantity: isHorn ? 1 : 1_000 },
+    };
   }
   const barrows = /^(.+) (?:100|75|50|25)$/.exec(item.name)?.[1];
   const moon = /^(?:Blood|Blue|Eclipse) Moon (?:helm|chestplate|tassets)$/i;

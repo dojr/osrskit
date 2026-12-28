@@ -16,6 +16,7 @@ import {
   type Stack,
 } from "./planner.ts";
 import { fillStash } from "./stash-sets.ts";
+import { tradeableForm } from "./storage-rules.ts";
 
 const items = itemBook(
   JSON.parse(readFileSync(new URL("item-facts.json", import.meta.url), "utf8")),
@@ -706,6 +707,50 @@ test("only takes a chugging barrel apart when asked, as it loses potions", () =>
   assert.equal(checked.slots.used, 1);
   assert.deepEqual(inside(checked.after, "Chugging Barrel"), {});
   assert.match(checked.notes[0].message + checked.notes[1].message, /loses/);
+});
+
+test("uncharges things for the bag, if what comes out also fits", () => {
+  const horn = stack("Horn of Plenty");
+  const sceptre = stack("Accursed sceptre");
+  const go = (carried: Stack[], sharks: number) =>
+    pack(
+      storages({ Inventory: [bag, ...carried, stack("Shark", sharks)] }),
+      { worn: [stack("Dragon claws")], inventory: [] },
+      boss,
+      { items },
+    ).checked;
+  const both = go([horn, sceptre], 24);
+  assert.equal(both.slots.used, 1);
+  assert.deepEqual(inside(both.after, "Looting Bag"), {
+    "Horn of Plenty (empty)": 1,
+    "Gryphon feather": 1,
+    "Accursed sceptre (u)": 1,
+    "Revenant ether": 1000,
+    Shark: 24,
+  });
+  assert.match(both.notes[0].message, /uncharged.*comes out/);
+  // With one slot left in the bag, it would only move the problem.
+  const tight = go([horn], 27);
+  assert.deepEqual(codes(tight.notes), ["fill-bag"]);
+  assert.deepEqual(tight.slots, { used: 2, free: 26, bagUsed: 27 });
+  // Unless there already are feathers to add it to.
+  const more = go([horn, stack("Gryphon feather", 50)], 26);
+  assert.deepEqual(more.slots, { used: 1, free: 27, bagUsed: 28 });
+  assert.equal(inside(more.after, "Looting Bag")["Gryphon feather"], 51);
+});
+
+test("knows the uncharged form of everything that holds ether", () => {
+  for (const [charged, empty] of [
+    ["Craw's bow", "Craw's bow (u)"],
+    ["Webweaver bow", "Webweaver bow (u)"],
+    ["Viggora's chainmace", "Viggora's chainmace (u)"],
+    ["Ursine chainmace", "Ursine chainmace (u)"],
+    ["Thammaron's sceptre", "Thammaron's sceptre (u)"],
+    ["Thammaron's sceptre (a)", "Thammaron's sceptre (au)"],
+    ["Accursed sceptre", "Accursed sceptre (u)"],
+    ["Accursed sceptre (a)", "Accursed sceptre (au)"],
+  ])
+    assert.equal(tradeableForm(items.find(charged)!, items)?.id, id(empty));
 });
 
 test("leaves the rest in a new deathbank for something safe only", () => {

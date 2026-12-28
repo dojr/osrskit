@@ -272,9 +272,9 @@ export function checkStep(
 
   // Everything is picked up first, so that it can be put where something was.
   const picked: Move[] = [];
-  const changed: { id: number; quantity: number; form: Form }[] = [];
+  const changed: (Stack & { to: string; form: Form })[] = [];
   for (const move of moves) {
-    const { id, quantity, from, as } = move;
+    const { id, quantity, from, to, as } = move;
     if (!Number.isSafeInteger(quantity) || quantity <= 0) {
       problem("bad-quantity", `Can't move ${quantity} ${names([id])}.`, [id]);
       continue;
@@ -312,7 +312,7 @@ export function checkStep(
     const item = items.get(id)!;
     if (item.noted && as === item.id) continue;
     const form = tradeableForm(item, items, account?.levels.Smithing);
-    if (form?.id === as) changed.push({ id, quantity: taken, form });
+    if (form?.id === as) changed.push({ id, quantity: taken, to, form });
     else
       problem(
         "wrong-form",
@@ -342,11 +342,7 @@ export function checkStep(
       else problem("not-tradeable", `${names([id])} can't be sold.`, [id]);
       continue;
     }
-    let place = after.places.get(to);
-    if (!place) {
-      place = newPlace(to);
-      if (place) after.places.set(to, place);
-    }
+    const place = placeCalled(to);
     if (!place) problem("no-such-place", `There is no storage called ${to}.`);
     else add(place.stacks, { id: as ?? id, quantity });
   }
@@ -379,20 +375,36 @@ export function checkStep(
     );
   return { after, problems, notes, slots: { used, free, bagUsed } };
 
+  /** Finds a storage, or makes it if it is there once something is put in. */
+  function placeCalled(name: string) {
+    const place = after.places.get(name) ?? newPlace(name);
+    if (place) after.places.set(name, place);
+    return place;
+  }
+
   function changeForms() {
     let cost = 0;
-    for (const { id, quantity, form } of changed) {
-      const { coins, standCoins, how, loses } = form;
+    for (const { id, quantity, to, form } of changed) {
+      const { coins, standCoins, how, loses, gives } = form;
       cost += coins * quantity;
       const lost = loses ? stacksIn(after, loses).map(({ id }) => id) : [];
       if (loses) after.places.get(loses)?.stacks.splice(0);
+      // It goes along into the bag, and otherwise stays in the inventory.
+      if (gives && quantity)
+        add(placeCalled(to === lootingBag ? to : inventory)!.stacks, {
+          id: gives.id,
+          quantity: gives.quantity * quantity,
+        });
       note(
         "changes-form",
         `${names([id])} ${how} to be tradeable` +
           (coins
             ? `, for at most ${amount(coins, "coins")}, or ${amount(standCoins, "coins")} at an armour stand in the house.`
             : ".") +
-          (lost.length ? ` That loses the ${names(lost)} in it.` : ""),
+          (lost.length ? ` That loses the ${names(lost)} in it.` : "") +
+          (gives
+            ? ` The ${names([gives.id])} in it comes out, which takes a slot of its own.`
+            : ""),
         [id],
       );
     }
@@ -542,15 +554,7 @@ export function checkStep(
         ? `A new looting bag costs ${amount(price.amount, price.points)}.`
         : "A new looting bag has to drop from a monster in the Wilderness, as there are no points for it.",
     );
-    const place = after.places.get(inventory);
-    if (place) add(place.stacks, { id: bag, quantity: 1 });
-    else
-      after.places.set(inventory, {
-        name: inventory,
-        category: "carryable",
-        observed: true,
-        stacks: [{ id: bag, quantity: 1 }],
-      });
+    add(placeCalled(inventory)!.stacks, { id: bag, quantity: 1 });
   }
 
   function hasBag(): boolean {
@@ -1061,7 +1065,7 @@ function packOnce(
   const isBag = ({ id }: Stack) => lootingBags.includes(id);
   const bagOpened = moves.some(({ from }) => from === lootingBag);
   const newBag = bagOpened || !rest.some(({ stack }) => isBag(stack));
-  const bag = stacksIn(pool, lootingBag).map((stack) => ({ ...stack }));
+  let bag = stacksIn(pool, lootingBag).map((stack) => ({ ...stack }));
   const extra: Packed["extra"] = { worn: [], bag: [], inventory: [], left: [] };
   const move = (stack: Stack, from: string, to: string) => {
     if (stack.quantity > 0 && from !== to) moves.push({ ...stack, from, to });
@@ -1093,10 +1097,11 @@ function packOnce(
   };
   let budget = total(before, coins);
   // What is worn stays on if it can. Notes can be of use on the way, so they are
-  // the first to stay out of the bag. Repairs are last, as they only help if
-  // there is room for them.
+  // the first to stay out of the bag. Repairs are late, as they only help if
+  // there is room for them, and what is uncharged can take up even more of it.
   const order = ({ stack, from }: (typeof rest)[number]) => {
-    if (formOf(stack.id)) return 4;
+    const form = formOf(stack.id);
+    if (form) return form.gives ? 5 : 4;
     if (replaceable(stack)) return 3;
     return from === worn ? 0 : items.get(stack.id)?.noted ? 2 : 1;
   };
@@ -1135,13 +1140,18 @@ function packOnce(
       continue;
     }
     const form = formOf(stack.id);
+    const bagWith = bag.map((stack) => ({ ...stack }));
+    if (form) {
+      add(bagWith, { id: form.id, quantity: stack.quantity });
+      if (form.gives) add(bagWith, form.gives);
+    }
     if (
       form &&
       form.coins * stack.quantity <= budget &&
-      bagSize - slotsFor(bag, items) >= stack.quantity
+      slotsFor(bagWith, items) <= bagSize
     ) {
       budget -= form.coins * stack.quantity;
-      add(bag, { id: form.id, quantity: stack.quantity });
+      bag = bagWith;
       extra.bag.push({ ...stack });
       moves.push({ ...stack, from, to: lootingBag, as: form.id });
       continue;
