@@ -3,17 +3,15 @@ import { ArrowLeftRight, ChevronDown } from "lucide-react";
 import { z } from "zod";
 import { useShallow } from "zustand/react/shallow";
 import { optionalAlchParam, optionalNonEmptyParam } from "../shared/schemas";
-import { formatLocalMediumDate, formatLocalShortTime } from "../shared/time";
+import { formatLocalMediumDate } from "../shared/time";
 import {
-  memo,
   useCallback,
   useEffect,
   useMemo,
-  useRef,
   useState,
   type ReactNode,
 } from "react";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -23,23 +21,28 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { WindowClose } from "@/components/ui/window";
-import type { Item } from "../features/storage/data";
-import { CopyPath, CopyPathItem, localPath, pasteHint } from "../shared/copy-path";
-import { ItemMenu } from "../features/storage/favourites";
-import type { MissingPiece } from "../features/storage/house-sets";
-import { onPhone, showPlayer, useLinkedFile } from "../features/storage/linked-file";
+import { CopyPathItem, localPath, pasteHint } from "../shared/copy-path";
+import {
+  onPhone,
+  showPlayer,
+  useLinkedFile,
+} from "../features/storage/linked-file";
 import { NameForm } from "../shared/name-form";
 import {
   alphabetical,
-  itemValue,
   sortItems,
   totalValue,
   type Valuation,
 } from "../features/storage/log-sort";
-import { decodeKill, logTime } from "../features/loot/loot-data";
-import { chosenFiles } from "../features/loot/loot-files";
 import {
-  killBars,
+  characterLabel,
+  loggerPath,
+  LootWelcome,
+  splitCharacter,
+  trackerPath,
+  useFilePickers,
+} from "../features/loot/loot-pickers";
+import {
   lootEntry,
   lootItems,
   lootSorts,
@@ -51,7 +54,6 @@ import {
   type LootTab,
 } from "../features/loot/loot-sources";
 import {
-  addLoot,
   dismissStatus,
   downloadLoot,
   ensureLoot,
@@ -60,7 +62,11 @@ import {
   saveName,
   useLoot,
 } from "../features/loot/loot-state";
-import { loadKills, type Loot } from "../features/loot/loot-store";
+import {
+  LootView,
+  SourceTable,
+  type LootSearch,
+} from "../features/loot/loot-view";
 import { findPlayer } from "../features/storage/players";
 import { useItemList } from "../shared/prices";
 import {
@@ -71,7 +77,7 @@ import {
   Shell,
   tabClass,
 } from "../shared/shell";
-import { fmt, ItemGrid } from "../features/storage/storage";
+import { fmt } from "../features/storage/storage";
 import "../features/storage/storage-log.css";
 import "../features/loot/loot.css";
 
@@ -86,7 +92,7 @@ const lootSearchSchema = z.object({
   items: optionalNonEmptyParam,
   value: optionalAlchParam,
 });
-type LootSearch = z.infer<typeof lootSearchSchema>;
+
 export const Route = createFileRoute("/loot")({
   validateSearch: lootSearchSchema,
   head: () => ({ meta: [{ title: "Loot | OSRSKit" }] }),
@@ -98,390 +104,12 @@ export const Route = createFileRoute("/loot")({
   component: LootPage,
 });
 
-const trackerPath = "~/.runelite/profiles2/$rsprofile--1.properties";
-const loggerPath = "~/.runelite/loots";
-
 const allItems = "items";
 const itemSorts = [
   { value: "value", label: "Value" },
   { value: "quantity", label: "Quantity" },
   { value: "name", label: "Name" },
 ] as const;
-
-/** Splits "hash-Game Mode". Hashes can start with a minus. */
-function splitCharacter(key: string) {
-  const [, hash = key, mode] = /^(-?\d+)-(.+)$/.exec(key) ?? [];
-  return { hash, mode };
-}
-function characterLabel(key: string, names: Loot["characters"]) {
-  const { hash, mode } = splitCharacter(key);
-  // Old logs are in folders named after a login, which may be an email address.
-  const name =
-    names[hash] ??
-    (/^-?\d+$/.test(hash) ? "Account " + hash.slice(-4) : "Old account");
-  return name + (mode ? " (" + mode + ")" : "");
-}
-
-/** Buttons for picking files, for when they cannot be dragged. */
-function useFilePickers() {
-  const folder = useRef<HTMLInputElement>(null);
-  const profile = useRef<HTMLInputElement>(null);
-  const backup = useRef<HTMLInputElement>(null);
-  const input = (ref: typeof folder, label: string, props: object) => (
-    <input
-      ref={ref}
-      type="file"
-      hidden
-      aria-label={label}
-      onChange={(event) => {
-        const { files } = event.target;
-        if (files?.length) void addLoot(chosenFiles(files));
-        // So the same files can be picked again.
-        event.target.value = "";
-      }}
-      {...props}
-    />
-  );
-  return {
-    inputs: (
-      <>
-        {input(folder, "Loots folder", { webkitdirectory: "" })}
-        {input(profile, "Loot Tracker file", { accept: ".properties" })}
-        {input(backup, "Loot backup", { accept: ".json,application/json" })}
-      </>
-    ),
-    pickFolder: () => folder.current?.click(),
-    pickProfile: () => profile.current?.click(),
-    pickBackup: () => backup.current?.click(),
-  };
-}
-
-/** Where one kind of loot is, with buttons to get it. */
-function LootSection({
-  title,
-  children,
-  path,
-  choose,
-}: {
-  title: string;
-  children: ReactNode;
-  path: string;
-  choose: ReactNode;
-}) {
-  return (
-    <section>
-      <h2 className="osrs-text-bold">{title}</h2>
-      <p>{children}</p>
-      {!onPhone() && <code>{localPath(path)}</code>}
-      <div className="loot-buttons">
-        {choose}
-        {!onPhone() && <CopyPath path={localPath(path)} />}
-      </div>
-    </section>
-  );
-}
-
-function Welcome({
-  busy,
-  pickFolder,
-  pickProfile,
-  pickBackup,
-}: {
-  busy?: boolean;
-  pickFolder: () => void;
-  pickProfile: () => void;
-  pickBackup: () => void;
-}) {
-  return (
-    <div className="loot-welcome">
-      <h1 className="osrs-text-bold">Drop your loot here</h1>
-      <p>
-        Browse your RuneLite loot by boss, monster and item. Add either of
-        these, or both for the fullest record.
-      </p>
-      <LootSection
-        title="Loot Tracker"
-        path={trackerPath}
-        choose={
-          <Button size="sm" disabled={busy} onClick={pickProfile}>
-            Choose file
-          </Button>
-        }
-      >
-        RuneLite's own totals for each monster, and your character names.
-      </LootSection>
-      <LootSection
-        title="Loot Logger"
-        path={loggerPath}
-        choose={
-          <Button size="sm" disabled={busy} onClick={pickFolder}>
-            Choose folder
-          </Button>
-        }
-      >
-        Every kill with its date and drops, if you use the Loot Logger plugin.
-      </LootSection>
-      {!onPhone() && (
-        <p className="loot-hint">
-          Both are in a hidden folder. Copy a path, press its Choose button,
-          then {pasteHint("file or folder")} You can also drop the whole{" "}
-          <b>.runelite</b> folder here. Only these two are read.
-        </p>
-      )}
-      <section>
-        <h2 className="osrs-text-bold">Backup</h2>
-        <p>Loot you downloaded from this page before.</p>
-        <div className="loot-buttons">
-          <Button size="sm" disabled={busy} onClick={pickBackup}>
-            Choose backup
-          </Button>
-        </div>
-      </section>
-      <p className="loot-hint">
-        Your loot stays in this browser and isn't uploaded.
-      </p>
-      <Link to="/faq" className="loot-help">
-        Need help? Read the FAQ
-      </Link>
-    </div>
-  );
-}
-
-/** Sources with their kills and value, each opening its loot. */
-const SourceTable = memo(function SourceTable({
-  entries,
-  by,
-  count,
-  search,
-  open,
-}: {
-  entries: LootEntry[];
-  by: Valuation;
-  count: string;
-  search: LootSearch;
-  open: () => void;
-}) {
-  return (
-    <table className="loot-table">
-      <thead>
-        <tr>
-          <th>Name</th>
-          <th>{count}</th>
-          <th>{by === "alch" ? "High alch" : "GE value"}</th>
-          <th>Last looted</th>
-        </tr>
-      </thead>
-      <tbody>
-        {entries.map((entry) => (
-          <tr key={entry.id}>
-            <td>
-              <Link
-                to="/loot"
-                search={{ ...search, source: entry.id }}
-                onClick={open}
-              >
-                {entry.name}
-              </Link>
-            </td>
-            <td>{fmt(entry.kills)}</td>
-            <td>{fmt(totalValue(entry.items, by))}</td>
-            <td>{entry.last ? formatLocalMediumDate(entry.last) : ""}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  );
-});
-
-function KillChart({
-  days,
-  count,
-  inspect,
-}: {
-  days: [number, number][];
-  count: string;
-  inspect: (detail: ReactNode) => void;
-}) {
-  const bars = useMemo(() => killBars(days), [days]);
-  // One bar would only repeat the total.
-  if (bars.length < 2) return null;
-  const most = Math.max(...bars.map(({ kills }) => kills));
-  const short = (label: string) => label.replace("Week of ", "");
-  return (
-    <section>
-      <h2 className="log-title osrs-text-bold">{count} over time</h2>
-      <div className="loot-chart">
-        <span className="loot-chart-most">{fmt(most)}</span>
-        <div className="loot-bars">
-          {bars.map(({ label, kills }) => {
-            const show = () =>
-              inspect(
-                <span>
-                  <b>{label}</b> · {fmt(kills)} {count.toLowerCase()}
-                </span>,
-              );
-            return (
-              <button
-                key={label}
-                aria-label={label + ": " + fmt(kills)}
-                onMouseEnter={show}
-                onFocus={show}
-                onClick={show}
-              >
-                <span style={{ height: (kills / most) * 100 + "%" }} />
-              </button>
-            );
-          })}
-        </div>
-        <div className="loot-chart-ends">
-          <span>{short(bars[0].label)}</span>
-          <span>{short(bars[bars.length - 1].label)}</span>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-const killsShown = 25;
-function LatestKills({
-  entry,
-  find,
-  by,
-  inspect,
-}: {
-  entry: LootEntry;
-  find: FindItem;
-  by: Valuation;
-  inspect: (item: Item | MissingPiece) => void;
-}) {
-  const [kills, setKills] = useState<string[]>();
-  const [shown, setShown] = useState(killsShown);
-  const { key, log } = entry.source;
-  useEffect(() => {
-    let current = true;
-    if (log)
-      loadKills(key).then(
-        (kills) => current && setKills(kills),
-        () => current && setKills([]),
-      );
-    return () => {
-      current = false;
-    };
-  }, [key, log]);
-  const latest = useMemo(
-    () =>
-      (kills?.slice(-shown) ?? []).reverse().map((text) => {
-        const { time, kc, items } = decodeKill(text);
-        const at = time && logTime(time);
-        return {
-          date: at ? formatLocalMediumDate(at) : "No date",
-          time: at ? formatLocalShortTime(at) : "",
-          kc,
-          items: sortItems(lootItems(items, entry.name, find), "value", by),
-        };
-      }),
-    [kills, shown, entry.name, find, by],
-  );
-  return (
-    <section>
-      <h2 className="log-title osrs-text-bold">Latest loot</h2>
-      {!log ? (
-        <p className="loot-none">
-          Loot Tracker only keeps totals. Loot Logger records each kill.
-        </p>
-      ) : (
-        latest.map(({ date, time, kc, items }, i) => (
-          <section className="log-set" key={i}>
-            <h2>
-              {date}
-              {time && <small>{time}</small>}
-              {kc > 0 && <small>Kill count: {fmt(kc)}</small>}
-            </h2>
-            <ItemGrid items={items} inspect={inspect} />
-          </section>
-        ))
-      )}
-      {kills && kills.length > shown && (
-        <div className="loot-more">
-          <Button size="sm" onClick={() => setShown(shown + killsShown)}>
-            Show more
-          </Button>
-        </div>
-      )}
-    </section>
-  );
-}
-
-/** Items on their own, or with a source's kills under them. */
-function LootView({
-  items,
-  entry,
-  count,
-  character,
-  find,
-  by,
-  searching,
-}: {
-  items: Item[];
-  entry?: LootEntry;
-  count: string;
-  character: string;
-  find: FindItem;
-  by: Valuation;
-  searching: boolean;
-}) {
-  const [detail, setDetail] = useState<ReactNode>();
-  const inspect = useCallback(
-    (item: Item | MissingPiece) => {
-      if ("id" in item) return;
-      const value = itemValue(item, by);
-      setDetail(
-        <>
-          <span>
-            <b>{item.item_name}</b> × {fmt(item.quantity)}
-            {value > 0 &&
-              item.item_id !== "995" &&
-              " · " + fmt(value) + (by === "alch" ? " GP high alch" : " GP")}
-          </span>
-          <span>#{item.item_id}</span>
-        </>,
-      );
-    },
-    [by],
-  );
-  if (!items.length) return <div className="empty">No matching items</div>;
-  return (
-    <>
-      <ScrollArea className="pane-scroll">
-        <ItemMenu character={character}>
-          <ItemGrid items={items} inspect={inspect} />
-          {entry && !searching && (
-            <>
-              {entry.source.log && (
-                <KillChart
-                  days={entry.source.log.days}
-                  count={count}
-                  inspect={setDetail}
-                />
-              )}
-              <LatestKills
-                entry={entry}
-                find={find}
-                by={by}
-                inspect={inspect}
-              />
-            </>
-          )}
-        </ItemMenu>
-      </ScrollArea>
-      <div className="log-detail-slot">
-        <div className="log-detail">
-          {detail ?? "Select an item to see its quantity and value."}
-        </div>
-      </div>
-    </>
-  );
-}
 
 function LootPage() {
   const search = Route.useSearch();
@@ -565,7 +193,7 @@ function LootPage() {
       <Shell title="Loot" closable className="page-fitted">
         {inputs}
         {notice}
-        <Welcome
+        <LootWelcome
           busy={status?.busy}
           pickFolder={pickFolder}
           pickProfile={pickProfile}
