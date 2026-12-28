@@ -1,7 +1,15 @@
 import { env } from "cloudflare:workers";
 import { getRequestHeader, getRequestUrl } from "@tanstack/react-start/server";
 import { requireUser, sessionUser } from "./account.server";
-import { compareXp, pickSkills, readHiscores, type SkillXp } from "./hiscores";
+import {
+  compareXp,
+  pickSkills,
+  readFound99s,
+  readHiscores,
+  readMaxed,
+  skillsAt99,
+  type SkillXp,
+} from "./hiscores";
 import { nameKey } from "./players";
 import { copyKeys, storePictures } from "./pictures.server";
 import { copyQuestions, judge } from "./scan";
@@ -10,12 +18,14 @@ import {
   readTimeline,
   timelinePictureUrl,
 } from "./shared-timeline";
+import { isLookedUp } from "./timeline";
 import { newId } from "./shares.server";
 import { lifetimes, type NewShare } from "./shares";
 import type {
   CheckAnswer,
   Copy,
   FoundTimeline,
+  MaxedLookup,
   NameCheck,
   NewCheck,
   OwnPage,
@@ -116,6 +126,7 @@ type Kept = {
 function keep({ id, user, key, link, name, text, cover }: Kept) {
   // Throws, so that nothing else can be kept here.
   const { shots } = readTimeline(text);
+  const taken = shots.filter(([, kind]) => !isLookedUp({ kind }));
   const pictures = new Set(
     shots.flatMap(([, , , , , , picture]) => picture ?? []),
   );
@@ -135,8 +146,8 @@ function keep({ id, user, key, link, name, text, cover }: Kept) {
       link?.secret ?? null,
       name ?? null,
       Date.now(),
-      shots.length,
-      new Set(shots.map(([taken]) => taken.slice(0, 10))).size,
+      taken.length,
+      new Set(taken.map(([when]) => when.slice(0, 10))).size,
       cover && pictures.has(cover) ? cover : null,
       text,
       user ? maxLinks : maxAnonymous,
@@ -354,6 +365,58 @@ async function askHiscores(name: string) {
       throw Error(`The hiscores answered ${response.status}`);
     await new Promise((done) => setTimeout(done, 1_000));
   }
+}
+
+/** What another site says of a player, or null if it does not know them. */
+async function askSite(url: string) {
+  const response = await fetch(url, {
+    headers: { "User-Agent": "Mozilla/5.0 (compatible)" },
+    signal: AbortSignal.timeout(5_000),
+  });
+  if (response.ok) return response.json();
+  await response.body?.cancel();
+  if (response.status === 404) return null;
+  throw Error(`${new URL(url).hostname} answered ${response.status}`);
+}
+
+/** When RuneProfile's plugin saw someone max, as again after Sailing came out. */
+async function askRuneProfile(name: string) {
+  const answer = await askSite(
+    `https://api.runeprofile.com/v1/accounts/${encodeURIComponent(name)}/activities?activityTypes=maxed`,
+  );
+  return answer ? readMaxed(answer) : [];
+}
+
+/** Only whoever is in their account can be looked up. */
+async function requireTheirs(name: string) {
+  const { id } = await requireUser();
+  const theirs = await env.ACCOUNTS.prepare(
+    "SELECT 1 FROM characters WHERE user_id = ? AND key = ?",
+  )
+    .bind(id, nameKey(name))
+    .first();
+  if (!theirs) throw Error("Not in the account");
+}
+
+/**
+ * When a character in the account maxed. If only the hiscores know them, it is
+ * which skills are at 99 by now, and null if those do not either.
+ */
+export async function lookUpMaxed(name: string): Promise<MaxedLookup> {
+  await requireTheirs(name);
+  const when = await askRuneProfile(name).catch(() => []);
+  if (when.length) return { when };
+  const player = await askHiscores(name);
+  return player && { at99: skillsAt99(player.xp) };
+}
+
+/** Around when a character in the account got their 99s, as Wise Old Man saw it. */
+export async function lookUp99s(name: string) {
+  await requireTheirs(name);
+  const answer = await askSite(
+    `https://api.wiseoldman.net/v2/players/${encodeURIComponent(name)}/achievements`,
+  );
+  return answer ? readFound99s(answer) : [];
 }
 
 /** Picks what someone has to gain XP in to prove that a character is theirs. */

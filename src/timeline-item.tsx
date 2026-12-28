@@ -40,6 +40,20 @@ const fullDay = new Intl.DateTimeFormat("en-US", {
   timeZone: "UTC",
 });
 
+/** Such as "February 7 to 28, 2026", or one day if it was within that. */
+export const between = (
+  { shot, since }: Highlight,
+  format: Intl.DateTimeFormat,
+) => {
+  const to = new Date(shot.taken + "Z");
+  return (
+    format
+      .formatRange(since ? new Date(since) : to, to)
+      // The font has no dash that is this long.
+      .replace(/\s*\u2013\s*/, " to ")
+  );
+};
+
 /** Something on the map, which says what it is when it is pointed at. */
 export function Pointable({
   of,
@@ -57,7 +71,7 @@ export function Pointable({
 }) {
   const { shot, title, value } = of;
   const worth = value && coins(value);
-  const date = fullDay.format(new Date(shot.taken + "Z"));
+  const date = between(of, fullDay);
   return (
     <Tooltip>
       <TooltipTrigger

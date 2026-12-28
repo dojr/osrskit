@@ -1,47 +1,35 @@
-import { Checkbox } from "@base-ui/react/checkbox";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogTrigger,
-} from "@/components/ui/dialog";
 import { showAccount, useAccount } from "../account";
 import { ChooseShots } from "../choose-shots";
-import { ConfirmButton } from "../confirm-button";
-import { onPhone, useLinkedFile } from "../linked-file";
+import { timeIn } from "../dink";
+import { onPhone } from "../linked-file";
 import { nameKey } from "../players";
 import { getLookups } from "../prices";
 import { folderCharacter, type PriceOf } from "../runelite-screenshots";
-import {
-  loadScreenshots,
-  savedPicture,
-  useScreenshotCharacters,
-  useScreenshotRows,
-} from "../screenshots";
+import { loadScreenshots, savedShot, useScreenshotRows } from "../screenshots";
 import { OptionSelect, Shell } from "../shell";
-import { fmt } from "../storage";
 import {
   buildTimeline,
-  charactersOf,
-  guessMerged,
-  sourcesOf,
-  type Merged,
+  looked99,
+  skillLevel,
+  type Timeline,
   type TimelineCharacter,
   type TimelineShot,
 } from "../timeline";
 import { Journey } from "../timeline-journey";
 import { ShareTimeline } from "../timeline-share";
 import {
-  askAgain,
-  forgetFolder,
-  mergeSource,
-  openShots,
-  startTimeline,
-  useTimeline,
-} from "../timeline-state";
+  FolderNotice,
+  latestName,
+  Sources,
+  useCharacters,
+  usePicked,
+} from "../timeline-sources";
+import { skillsAt } from "../hiscores";
+import { answerMaxed, openShots, useTimeline } from "../timeline-state";
+import { read99s, readWhenMaxed } from "../timelines";
 import "../screenshots.css";
 import "../timeline.css";
 
@@ -55,6 +43,11 @@ export const Route = createFileRoute("/timeline")({
   }),
   head: () => ({ meta: [{ title: "Timeline | OSRSKit" }] }),
   component: TimelinePage,
+});
+
+const fullDay = new Intl.DateTimeFormat("en-US", {
+  dateStyle: "long",
+  timeZone: "UTC",
 });
 
 const Page = ({ bar, children }: { bar?: ReactNode; children: ReactNode }) => (
@@ -105,144 +98,6 @@ function Welcome({ loggedIn }: { loggedIn: boolean }) {
   );
 }
 
-/** Which names are of the character that is shown, and choosing a folder. */
-function Sources({
-  character,
-  characters,
-  merged,
-  open,
-  setOpen,
-}: {
-  character: TimelineCharacter;
-  characters: TimelineCharacter[];
-  merged: Merged;
-  open: boolean;
-  setOpen: (open: boolean) => void;
-}) {
-  const all = characters
-    .flatMap(({ sources }) => sources)
-    .sort((a, b) => a.name.localeCompare(b.name));
-  const hasFolder = all.some(({ count }) => count);
-  return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger render={<Button size="sm" />}>Sources</DialogTrigger>
-      <DialogContent title="Sources" className="upload-dialog">
-        <div className="timeline-sources">
-          {all.length > 1 && (
-            <fieldset>
-              <legend>
-                Tick everything that is of <b>{latestName(character)}</b>,
-                including old names
-              </legend>
-              {all.map((source) => {
-                const { name, count, account } = source;
-                const theirs = character.sources.includes(source);
-                return (
-                  <label key={name}>
-                    <Checkbox.Root
-                      className="osrs-checkbox osrs-sprite"
-                      checked={theirs}
-                      // There is always one left.
-                      disabled={theirs && character.sources.length === 1}
-                      onCheckedChange={(checked) =>
-                        mergeSource(
-                          merged,
-                          name,
-                          checked ? character.id : undefined,
-                        )
-                      }
-                    />
-                    <span>
-                      {name}{" "}
-                      {hasFolder && (
-                        <span className="muted">
-                          {count > 0 && fmt(count)}
-                          {account &&
-                            (count > 0
-                              ? ", also in your account"
-                              : "in your account")}
-                        </span>
-                      )}
-                    </span>
-                  </label>
-                );
-              })}
-            </fieldset>
-          )}
-          {!onPhone() && (
-            <ChooseShots
-              found={(shots, folder) => {
-                openShots(shots, folder);
-                setOpen(false);
-              }}
-            >
-              <DialogDescription>
-                {hasFolder
-                  ? "Choose the folder again to add your latest screenshots, or another one to replace it."
-                  : "Choose RuneLite's screenshots folder to add those that are not in your account. Nothing is uploaded."}
-              </DialogDescription>
-            </ChooseShots>
-          )}
-          {hasFolder && (
-            <ConfirmButton
-              confirm="Sure?"
-              label="the folder's timeline from this browser"
-              onConfirm={async () => forgetFolder()}
-            >
-              Remove folder
-            </ConfirmButton>
-          )}
-        </div>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-const latestName = ({ sources }: TimelineCharacter) =>
-  folderCharacter(sources[0].name);
-
-/** Everyone in the folder and the account, and what is known of each. */
-function useCharacters() {
-  const { ready, shots, merged } = useTimeline();
-  const { account } = useAccount();
-  const found = useScreenshotCharacters(!!account);
-  const saved = account ? found.characters : undefined;
-  const { sources, all } = useMemo(() => {
-    const sources = sourcesOf(shots, saved ?? []);
-    const names = [
-      ...(saved ?? []).map(({ name, past }) => [name, ...past]),
-      ...(account?.characters ?? []).map(({ character, past }) => [
-        character,
-        ...past,
-      ]),
-    ];
-    return {
-      sources,
-      all: {
-        ...guessMerged(
-          sources.map(({ name }) => name),
-          names,
-        ),
-        ...merged,
-      },
-    };
-  }, [shots, saved, account, merged]);
-  return {
-    /** Undefined until it is known. */
-    characters: useMemo(
-      () =>
-        ready && account !== undefined && (!account || saved || found.failed)
-          ? charactersOf(sources, all)
-          : undefined,
-      [ready, account, saved, found.failed, sources, all],
-    ),
-    merged: all,
-    saved,
-    failed: !!account && found.failed,
-    reload: found.reload,
-  };
-}
-
 /** Everything of a character, once it is all here. */
 function useShots(character?: TimelineCharacter) {
   const { shots } = useTimeline();
@@ -257,13 +112,7 @@ function useShots(character?: TimelineCharacter) {
     return [
       ...shots.filter(({ folder }) => theirs.has(folder)),
       ...rows.flatMap(({ character, rows }) =>
-        rows.map(([taken, kind, title, hash, number, value, , , tier]) => ({
-          id: [hash, kind, title].join("/"),
-          folder: character,
-          ...{ taken, kind, title, number, value, tier },
-          hash,
-          read: (small?: boolean) => savedPicture(hash, small),
-        })),
+        rows.map((row) => savedShot(character, row)),
       ),
     ];
   }, [shots, sources, rows]);
@@ -274,14 +123,109 @@ function useShots(character?: TimelineCharacter) {
   };
 }
 
+/** A time as RuneLite names a screenshot, which is in that of this computer. */
+const localTime = (utc: string) =>
+  timeIn(
+    Intl.DateTimeFormat().resolvedOptions().timeZone,
+    new Date(utc).getTime(),
+  );
+
+const found99s = new Map<string, Promise<TimelineShot[]>>();
+/** Asks once for each character until the page is loaded again. */
+function find99s(name: string) {
+  let found = found99s.get(name);
+  if (!found) {
+    found = read99s(name).then((all) =>
+      all.map(({ skill, from, to }) =>
+        looked99(skill, localTime(from), localTime(to)),
+      ),
+    );
+    found99s.set(name, found);
+    found.catch(() => found99s.delete(name));
+  }
+  return found;
+}
+/**
+ * Adds around when they got the 99s that there is no screenshot of, as far as Wise
+ * Old Man knows. As with maxing, only those in the account are looked up.
+ */
+function useMissing99s(
+  shots: TimelineShot[] | undefined,
+  character?: TimelineCharacter,
+) {
+  const name =
+    shots && character?.sources[0].account ? latestName(character) : undefined;
+  const missing = useMemo(() => {
+    const done = new Set(
+      shots?.flatMap((shot) => (skillLevel(shot) === 99 ? shot.title : [])),
+    );
+    return skillsAt(new Date().toISOString()).some((skill) => !done.has(skill));
+  }, [shots]);
+  const [found, setFound] = useState<{ name: string; all: TimelineShot[] }>();
+  useEffect(() => {
+    if (!name || !missing) return;
+    let current = true;
+    find99s(name).then(
+      (all) => current && setFound({ name, all }),
+      // The map only goes without them.
+      () => {},
+    );
+    return () => {
+      current = false;
+    };
+  }, [name, missing]);
+  return useMemo(
+    () =>
+      shots && found && found.name === name ? [...shots, ...found.all] : shots,
+    [shots, found, name],
+  );
+}
+
+/**
+ * Finds out when they maxed if the screenshots do not say. RuneProfile knows when,
+ * and the hiscores if they have by now. Only those in the account are looked up, as
+ * the server has their names already. Says whether to ask the player instead.
+ */
+function useAskMaxed(
+  maybe: Timeline["maybeMaxed"],
+  character?: TimelineCharacter,
+) {
+  const { maxed, asking } = useTimeline();
+  const { taken, wasNot } =
+    maybe && maxed[maybe.taken] === undefined ? maybe : {};
+  const name =
+    taken && !asking && character?.sources[0].account
+      ? latestName(character)
+      : undefined;
+  /** The one that nothing is known of. */
+  const [unknown, setUnknown] = useState<string>();
+  useEffect(() => {
+    if (!name || !taken) return;
+    let current = true;
+    readWhenMaxed(name)
+      .catch(() => null)
+      .then((found) => {
+        if (!current) return;
+        if (!found) setUnknown(taken);
+        else if ("when" in found) answerMaxed(taken, found.when.map(localTime));
+        else if (
+          !wasNot &&
+          skillsAt(taken).every((skill) => found.at99.includes(skill))
+        )
+          answerMaxed(taken, true);
+      });
+    return () => {
+      current = false;
+    };
+  }, [name, taken, wasNot]);
+  return !!taken && !wasNot && (!name || unknown === taken);
+}
+
 function TimelinePage() {
-  const { pictures } = useTimeline();
   const { account, failed: unreached } = useAccount();
   const { characters, merged, saved, ...list } = useCharacters();
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
-  const { players, player } = useLinkedFile();
-  useEffect(() => void startTimeline(), []);
   // Collection log items are only worth something once the prices are known.
   const [price, setPrice] = useState<PriceOf>();
   useEffect(() => {
@@ -295,25 +239,17 @@ function TimelinePage() {
   }, []);
 
   const [choosing, setChoosing] = useState(false);
-  const named = (name?: string) =>
-    name &&
-    characters?.find(({ sources }) =>
-      sources.some(
-        (source) => nameKey(folderCharacter(source.name)) === nameKey(name),
-      ),
-    );
-  const count = ({ sources }: TimelineCharacter) =>
-    sources.reduce((sum, { count }) => sum + count, 0);
-  const character =
-    named(search.character) ||
-    // Whoever is picked on the other pages, or else the one with the most.
-    named(players.find(({ id }) => id === player)?.name) ||
-    characters?.toSorted((a, b) => count(b) - count(a))[0];
-  const { shots, ...rows } = useShots(character);
+  const character = usePicked(characters, search.character);
+  const { shots: taken, ...rows } = useShots(character);
+  const shots = useMissing99s(taken, character);
+  const { maxed } = useTimeline();
   const timeline = useMemo(
-    () => (shots && price ? buildTimeline(shots, price) : undefined),
-    [shots, price],
+    () => (shots && price ? buildTimeline(shots, price, maxed) : undefined),
+    [shots, price, maxed],
   );
+
+  const maybe = timeline?.maybeMaxed;
+  const askMaxed = useAskMaxed(maybe, character);
 
   const failed =
     !account && unreached ? (
@@ -389,57 +325,61 @@ function TimelinePage() {
               merged={merged}
               open={choosing}
               setOpen={setChoosing}
-            />
-          )}
-          {timeline && price && (
-            <ShareTimeline
-              key={character.id}
-              name={name}
-              timeline={timeline}
-              price={price}
+              keep={(character) =>
+                void navigate({ search: { character }, replace: true })
+              }
             />
           )}
         </>
       }
     >
-      <div className="timeline-head">
-        <h1>{name}</h1>
-        <p className="timeline-names">
-          {before.length > 0
-            ? "Before that " + before.join(", ")
-            : several && (
-                <>
-                  Changed your name?{" "}
-                  <button onClick={() => setChoosing(true)}>
-                    Add the old one
-                  </button>
-                </>
-              )}
-        </p>
-      </div>
       {failed}
-      {count(character) > 0 && (pictures === "ask" || pictures === "no") && (
+      <FolderNotice
+        className="alert pile timeline-notice"
+        character={character}
+        missing="your pictures and latest progress"
+        choose={() => setChoosing(true)}
+      />
+      {maybe && askMaxed && (
         <div className="alert pile timeline-notice" role="status">
           <span>
-            {pictures === "ask"
-              ? "Allow the folder again to see your pictures and latest progress."
-              : onPhone()
-                ? "The pictures are on the computer you play on."
-                : "Choose the folder again to see your pictures and latest progress."}
+            Did you max with 99 {maybe.skill} on{" "}
+            {fullDay.format(new Date(maybe.taken + "Z"))}? Some of your other
+            99s have no screenshot.
           </span>
-          {pictures === "ask" ? (
-            <Button size="sm" onClick={() => void askAgain()}>
-              Allow
-            </Button>
-          ) : (
-            !onPhone() && (
-              <Button size="sm" onClick={() => setChoosing(true)}>
-                Choose folder
-              </Button>
-            )
-          )}
+          <Button size="sm" onClick={() => answerMaxed(maybe.taken, true)}>
+            Yes
+          </Button>
+          <Button size="sm" onClick={() => answerMaxed(maybe.taken)}>
+            No
+          </Button>
         </div>
       )}
+      <div className="timeline-head">
+        <div>
+          <h1>{name}</h1>
+          <p className="timeline-names">
+            {before.length > 0
+              ? "Before that " + before.join(", ")
+              : several && (
+                  <>
+                    Changed your name?{" "}
+                    <button onClick={() => setChoosing(true)}>
+                      Add the old one
+                    </button>
+                  </>
+                )}
+          </p>
+        </div>
+        {timeline && price && (
+          <ShareTimeline
+            key={character.id}
+            name={name}
+            timeline={timeline}
+            price={price}
+          />
+        )}
+      </div>
       {price && shots ? (
         timeline && (
           <Journey

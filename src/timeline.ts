@@ -1,6 +1,7 @@
 // Puts a character's screenshots in order as a story of their progress. All it
 // goes by is what they were taken for, as said by RuneLite's file names or the
 // account.
+import { skillsAt } from "./hiscores.ts";
 import { nameKey } from "./players.ts";
 import {
   folderCharacter,
@@ -35,6 +36,8 @@ export type Highlight = {
   item?: string;
   /** In coins, for items that are worth any. */
   value?: number;
+  /** The first day it can have been, if only a time around it is known. */
+  since?: string;
 };
 export type LevelGain = { skill: string; to: number };
 export type Day = {
@@ -52,7 +55,7 @@ export type Month = {
   /** The best first. Those in `pictured` have their picture on the map. */
   pictured: Highlight[];
   highlights: Highlight[];
-  /** The skills that got to 99. */
+  /** The skills that got to 99, after all of them having done so. */
   capes: Highlight[];
   /** The best of those without their picture on the map. */
   quests: Highlight[];
@@ -71,6 +74,11 @@ export type Timeline = {
   /** All that it is made of, in order and each once. */
   shots: TimelineShot[];
   daysPlayed: number;
+  /**
+   * The last 99 that there is a screenshot of, if that is not of all but of most.
+   * `wasNot` is with a lower level after it, as then another one was the last.
+   */
+  maybeMaxed?: { skill: string; taken: string; wasNot?: boolean };
   /** A level that went down, as when two characters were put together. */
   mixedUp?: { skill: string; from: number; to: number; date: string };
 };
@@ -106,6 +114,13 @@ function isTwin(a: TimelineShot, b: TimelineShot) {
       (a.kind !== "collection" || (a.value === null) !== (b.value === null)))
   );
 }
+/** What two have to share to be of the same thing. */
+const thingOf = ({ kind, title, number }: TimelineShot) =>
+  [kind, kind === "pet" ? "" : title, number].join("\n");
+const inTurn = (
+  a: TimelineShot,
+  b: TimelineShot,
+): [TimelineShot, TimelineShot] => (a.taken <= b.taken ? [a, b] : [b, a]);
 /** One from what both say, with the picture that is the closest by. */
 const joined = (a: TimelineShot, b: TimelineShot): TimelineShot => ({
   ...a,
@@ -128,8 +143,7 @@ function inOrder(shots: TimelineShot[]) {
         ? -1
         : 1,
   )) {
-    const { kind, title, number } = shot;
-    const key = [kind, kind === "pet" ? "" : title, number].join("\n");
+    const key = thingOf(shot);
     const at = latest.get(key);
     const last = at === undefined ? undefined : ordered[at];
     if (last && isTwin(last, shot)) ordered[at!] = joined(last, shot);
@@ -155,12 +169,122 @@ function inOrder(shots: TimelineShot[]) {
   });
 }
 
+/**
+ * Which of the account's each in the folder is, for those that are in both. It
+ * is the same file, or what Dink sent of the same thing. Each is only one.
+ */
+export function findSame(shots: TimelineShot[], saved: TimelineShot[]) {
+  const same = new Map<TimelineShot, TimelineShot>();
+  const taken = new Set<TimelineShot>();
+  function match(
+    keyOf: (shot: TimelineShot) => string,
+    fits: (shot: TimelineShot, other: TimelineShot) => boolean,
+  ) {
+    const left = groupBy(
+      saved.filter((other) => !taken.has(other)),
+      keyOf,
+    );
+    for (const shot of shots) {
+      if (same.has(shot)) continue;
+      const others = left.get(keyOf(shot));
+      const at = others?.findIndex((other) => fits(shot, other)) ?? -1;
+      if (at < 0) continue;
+      const [other] = others!.splice(at, 1);
+      taken.add(other);
+      same.set(shot, other);
+    }
+  }
+  match(
+    (shot) => shot.taken + "\n" + thingOf(shot),
+    () => true,
+  );
+  match(thingOf, (shot, other) =>
+    shot.kind === "death"
+      ? shot.title === "Death" &&
+        (shot.value === null) !== (other.value === null) &&
+        Math.abs(time(other) - time(shot)) <= twinMs
+      : once.has(shot.kind) && isTwin(...inTurn(shot, other)),
+  );
+  return same;
+}
+
 /** The level of a skill, if it is of one. Dink also sends those above 99. */
 export const skillLevel = ({ kind, title, number }: TimelineShot) =>
   kind === "level" && title !== "Combat" && number !== null && number <= 99
     ? number
     : undefined;
 
+const about99 = "about-99";
+/** A 99 without a screenshot, from when it may have been until when it was. */
+export const looked99 = (
+  skill: string,
+  from: string,
+  to: string,
+): TimelineShot => ({
+  ...{ id: about99 + "/" + skill, folder: "", kind: about99, title: skill },
+  ...{ taken: to, number: 99, value: null, tier: from.slice(0, 10) },
+});
+/** Whether it is only known from others, and is no screenshot. */
+export const isLookedUp = ({ kind }: { kind: string }) =>
+  kind === "maxed" || kind === about99;
+
+/** From here on, the others may only be missing their screenshot. */
+const nearlyMaxed = 18;
+
+/**
+ * What is known of a 99 that may have been the last of all, by when it was taken:
+ * whether it was, or when they maxed.
+ */
+export type MaxedAnswers = Readonly<Record<string, boolean | string[]>>;
+
+/**
+ * Finds when they maxed. No screenshot is named after that, so it gets one of its
+ * own with the picture of the 99 that did it. Some 99s may have no screenshot, so
+ * `answers` has what is known from elsewhere.
+ */
+function findMaxed(shots: TimelineShot[], answers: MaxedAnswers) {
+  // It is known already for a timeline that was shared.
+  if (shots.some(({ kind }) => kind === "maxed")) return { maxed: [] };
+  const maxedAt = (taken: string, shot?: TimelineShot): TimelineShot => ({
+    ...(shot ?? { folder: "", value: null }),
+    id: (shot?.id ?? taken) + "/maxed",
+    taken: shot?.taken ?? taken,
+    kind: "maxed",
+    title: "Maxed",
+    number: skillsAt(taken.slice(0, 10)).length * 99,
+  });
+  const maxed: TimelineShot[] = [];
+  const done = new Map<string, TimelineShot>();
+  let maybe: Timeline["maybeMaxed"];
+  for (const shot of shots) {
+    const level = skillLevel(shot);
+    if (level === undefined || done.has(shot.title)) continue;
+    // They were not done yet.
+    if (maybe) maybe = { ...maybe, wasNot: true };
+    if (level !== 99) continue;
+    done.set(shot.title, shot);
+    const all = skillsAt(dateOf(shot));
+    const left = all.filter((skill) => !done.has(skill)).length;
+    if (!left || answers[shot.taken] === true)
+      maxed.push(maxedAt(shot.taken, shot));
+    else if (all.length - left >= nearlyMaxed)
+      maybe = { skill: shot.title, taken: shot.taken };
+  }
+  if (maxed.length || !maybe) return { maxed };
+  const known = answers[maybe.taken];
+  if (!Array.isArray(known)) return { maxed, maybe };
+  return {
+    maxed: known.map((at) => {
+      const apart = (shot: TimelineShot) =>
+        Math.abs(time(shot) - Date.parse(at + "Z"));
+      const [closest] = [...done.values()].sort((a, b) => apart(a) - apart(b));
+      return maxedAt(at, apart(closest) < dayMs ? closest : undefined);
+    }),
+    maybe,
+  };
+}
+
+const fmt = (count: number) => count.toLocaleString("en-US");
 const compact = (value: number) =>
   value >= 1e9
     ? (value / 1e9).toFixed(2) + "B"
@@ -207,6 +331,13 @@ function describe(shot: TimelineShot, price: PriceOf, pet?: string): Highlight {
         "",
         number === 99 ? skillcape(title) : undefined,
       );
+    case about99:
+      return {
+        ...as(`99 ${title}`, "", skillcape(title)),
+        since: shot.tier ?? undefined,
+      };
+    case "maxed":
+      return as(title, `Total level ${fmt(number ?? 0)}`, "Max cape");
     case "boss":
       return number === 1 ? as("First " + title) : as(title, detail);
     case "clue":
@@ -255,6 +386,9 @@ function interest(shot: TimelineShot, price: PriceOf) {
   const coins = (value: number) =>
     value >= 1e5 ? 5 + 40 * Math.log10(value / 1e5) : 0;
   switch (kind) {
+    case "maxed":
+      // Before anything else.
+      return 200;
     case "boss":
       return number === 1 ? 65 : number && number % 500 === 0 ? 45 : 0;
     case "quest":
@@ -339,9 +473,12 @@ export const isItem = ({ kind }: ShotEvent) =>
 export function buildTimeline(
   shots: TimelineShot[],
   price: PriceOf = () => undefined,
+  answers: MaxedAnswers = {},
 ): Timeline | undefined {
-  const all = inOrder(shots);
-  if (!all.length) return;
+  const taken = inOrder(shots.filter(({ kind }) => kind !== about99));
+  if (!taken.length) return;
+  const { maxed, maybe } = findMaxed(taken, answers);
+  const all = maxed.length ? inOrder([...taken, ...maxed]) : taken;
 
   // RuneLite does not say which pet it was, but the collection log may.
   const logged = all.filter(({ kind }) => kind === "collection");
@@ -368,7 +505,23 @@ export function buildTimeline(
     levels.set(title, number);
   }
 
-  const dates = [...groupBy(all, dateOf).keys()];
+  const got99 = new Set(
+    all.filter((shot) => skillLevel(shot) === 99).map(({ title }) => title),
+  );
+  const looked = shots.filter(
+    ({ kind, title }) => kind === about99 && !got99.has(title),
+  );
+  const months = groupBy(
+    [...all, ...looked].sort((a, b) => time(a) - time(b)),
+    ({ taken }) => taken.slice(0, 7),
+  );
+
+  // Those that were looked up are not of a day, but do keep a month from being in
+  // a gap that has nothing else.
+  const alone = [...months.values()]
+    .filter((inMonth) => inMonth.every((shot) => looked.includes(shot)))
+    .flat();
+  const dates = [...groupBy([...all, ...alone], dateOf).keys()].sort();
   const gaps = dates.slice(1).flatMap((date, i): Gap[] => {
     const days = daysBetween(dates[i], date) - 1;
     return days < gapDays
@@ -386,9 +539,11 @@ export function buildTimeline(
   const known = new Map<string, number>();
   const knownByDay = new Map<string, number>();
   let before: string | undefined;
-  for (const [month, inMonth] of groupBy(all, ({ taken }) =>
-    taken.slice(0, 7),
-  )) {
+  for (const [month, everything] of months) {
+    const inMonth = everything.filter((shot) => !looked.includes(shot));
+    const capes = everything.filter(
+      (shot) => skillLevel(shot) === 99 || looked.includes(shot),
+    );
     // From the last day with any in the month before it.
     const gap = gaps.find(({ from, to }) => {
       const next = addDays(to, 1);
@@ -410,10 +565,16 @@ export function buildTimeline(
     parts.push({
       month: {
         month,
-        gains: gainsOf(inMonth, known),
+        gains: gainsOf(inMonth, known).filter(
+          ({ skill, to }) =>
+            to === 99 || !capes.some(({ title }) => title === skill),
+        ),
         pictured: pictured.map(highlight),
         highlights: picked.slice(2).map(highlight),
-        capes: inMonth.filter((shot) => skillLevel(shot) === 99).map(highlight),
+        capes: [
+          ...inMonth.filter(({ kind }) => kind === "maxed"),
+          ...capes,
+        ].map(highlight),
         quests: bestOf(3, (shot) => isQuest(shot) && !pictured.includes(shot)),
         items: bestOf(8, isItem),
         days: [...groupBy(inMonth, dateOf)].map(([date, inDay]) => ({
@@ -439,8 +600,12 @@ export function buildTimeline(
 
   return {
     parts,
-    shots: all,
-    daysPlayed: dates.length,
+    shots: [...all, ...looked],
+    daysPlayed: groupBy(
+      all.filter((shot) => !isLookedUp(shot)),
+      dateOf,
+    ).size,
+    maybeMaxed: maybe,
     mixedUp,
   };
 }

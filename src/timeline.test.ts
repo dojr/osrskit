@@ -5,8 +5,10 @@ import {
   buildTimeline,
   charactersOf,
   coins,
+  findSame,
   guessMerged,
   itemTier,
+  looked99,
   moveSource,
   sourcesOf,
   type Highlight,
@@ -379,4 +381,157 @@ test("counts what is in the folder and the account once", () => {
   // The picture from the account, as the folder cannot be read.
   assert.ok(highlights.every(({ shot }) => shot.read));
   assert.deepEqual(days.at(-1)!.gains, []);
+});
+
+test("finds which in the folder are in the account", () => {
+  const [level, death, second, own, chat] = [
+    "Levels/Attack(50) 2026-01-02_12-00-00",
+    "Deaths/Death 2026-01-02_13-00-00",
+    "Deaths/Death 2026-01-02_13-00-20",
+    "Levels/Attack(51) 2026-01-03_12-00-00",
+    "Hello 2026-01-04_12-00-00",
+  ].map((name) => shots(name, "Levels/Cooking(2) 2020-01-01"));
+  const folder = [level, death, second, own, chat].map(([first]) => first);
+  const saved = (
+    shot: (typeof folder)[number],
+    hash: string,
+    taken = shot.taken,
+    value = shot.value,
+  ) => ({ ...shot, id: hash, folder: "al", hash, taken, value });
+  const same = findSame(folder, [
+    saved(level[0], "same file"),
+    // Dink's is a little later, and only of one of the two deaths.
+    saved(death[0], "from Dink", "2026-01-02T13:00:05", 1000),
+    // Another of the same name is not the same.
+    saved(chat[0], "other", "2026-01-04T12:00:05"),
+  ]);
+  assert.deepEqual(
+    folder.map((shot) => same.get(shot)?.hash),
+    ["same file", "from Dink", undefined, undefined, undefined],
+  );
+});
+
+const everySkill = (
+  "Attack Strength Defence Ranged Prayer Magic Runecraft Hitpoints Crafting " +
+  "Mining Smithing Fishing Cooking Firemaking Woodcutting Agility Herblore " +
+  "Thieving Fletching Slayer Farming Construction Hunter Sailing"
+).split(" ");
+const all99 = (year: number, skills: string[]) =>
+  skills.map((skill, i) => `Levels/${skill}(99) ${year}-01-${10 + (i % 20)}`);
+const maxedOf = (timeline: ReturnType<typeof buildTimeline>) =>
+  timeline!.shots
+    .filter(({ kind }) => kind === "maxed")
+    .map(({ taken, number }) => [taken.slice(0, 10), number]);
+
+test("says when the last 99 of all was", () => {
+  const most = everySkill.filter((skill) => skill !== "Prayer");
+  const timeline = buildTimeline(
+    shots(...all99(2026, most), "Levels/Prayer(99) 2026-02-03"),
+  )!;
+  assert.deepEqual(maxedOf(timeline), [["2026-02-03", 2376]]);
+  assert.equal(timeline.maybeMaxed, undefined);
+  const { pictured, capes } = months(timeline).at(-1)!;
+  assert.equal(pictured[0].title, "Maxed");
+  assert.equal(pictured[0].item, "Max cape");
+  assert.deepEqual(
+    capes.map(({ title }) => title),
+    ["Maxed", "99 Prayer"],
+  );
+  // A shared one is built from these again.
+  assert.deepEqual(maxedOf(buildTimeline(timeline.shots)), maxedOf(timeline));
+});
+
+test("needed no Sailing before it came out", () => {
+  const before = all99(2025, everySkill.slice(0, -1));
+  assert.deepEqual(maxedOf(buildTimeline(shots(...before))), [
+    ["2025-01-29", 2277],
+  ]);
+  const after = all99(2026, everySkill.slice(0, -1));
+  assert.deepEqual(maxedOf(buildTimeline(shots(...after))), []);
+});
+
+test("asks about the last 99 when others have no screenshot", () => {
+  const most = all99(2026, everySkill.slice(3, -1));
+  const names = [...most, "Levels/Sailing(99) 2026-02-03"];
+  const taken = "2026-02-03T12:00:00";
+  const timeline = buildTimeline(shots(...names))!;
+  assert.deepEqual(maxedOf(timeline), []);
+  assert.deepEqual(timeline.maybeMaxed, { skill: "Sailing", taken });
+
+  const confirmed = buildTimeline(shots(...names), undefined, {
+    [taken]: true,
+  });
+  assert.deepEqual(maxedOf(confirmed), [["2026-02-03", 2376]]);
+  assert.equal(confirmed!.maybeMaxed, undefined);
+
+  // The same one again says nothing, and another skill that went on does.
+  const again = shots(...names, "Levels/Sailing(99) 2026-02-05");
+  assert.equal(buildTimeline(again)!.maybeMaxed?.taken, taken);
+  const later = shots(...names, "Levels/Attack(98) 2026-02-05");
+  assert.equal(buildTimeline(later)!.maybeMaxed?.wasNot, true);
+  // Too few to be close.
+  assert.equal(buildTimeline(shots(...most.slice(5)))!.maybeMaxed, undefined);
+});
+
+test("puts maxing at the time that was looked up", () => {
+  const most = all99(2026, everySkill.slice(3, -1));
+  const names = [...most, "Levels/Sailing(99) 2026-02-03"];
+  const maxedWith = (...when: string[]) =>
+    buildTimeline(shots(...names), undefined, { "2026-02-03T12:00:00": when })!;
+  // It has the picture of the 99 that it was with.
+  const [same] = maxedWith("2026-02-03T12:00:03").shots.filter(
+    ({ kind }) => kind === "maxed",
+  );
+  assert.equal(same.taken, "2026-02-03T12:00:00");
+  assert.ok(same.read);
+  // The last one has no screenshot here, and neither did the first time.
+  const twice = maxedWith("2026-03-05T18:00:00", "2025-09-21T15:08:47");
+  assert.deepEqual(maxedOf(twice), [
+    ["2025-09-21", 2277],
+    ["2026-03-05", 2376],
+  ]);
+  const last = months(twice).at(-1)!;
+  assert.deepEqual(
+    last.pictured.map(({ shot }) => shot.read),
+    [undefined],
+  );
+  assert.deepEqual(
+    last.capes.map(({ title }) => title),
+    ["Maxed"],
+  );
+});
+
+test("has 99s without a screenshot around when they were", () => {
+  const taken = shots(
+    "Levels/Magic(99) 2026-02-02",
+    "Levels/Cooking(97) 2026-02-05",
+    "Levels/Cooking(98) 2026-02-07",
+    "Levels/Mining(60) 2026-06-20",
+  );
+  const looked = [
+    looked99("Cooking", "2026-02-07T10:20:00", "2026-02-28T17:54:00"),
+    looked99("Fishing", "2026-04-01T10:00:00", "2026-04-07T09:00:00"),
+    // There is a screenshot of this one.
+    looked99("Magic", "2026-02-01T10:00:00", "2026-02-06T09:00:00"),
+  ];
+  const timeline = buildTimeline([...taken, ...looked])!;
+  const [february, april, june] = months(timeline);
+  const capesOf = ({ capes }: Month) =>
+    capes.map(({ title, item, since }) => [title, item, since]);
+  assert.deepEqual(capesOf(february), [
+    ["99 Magic", "Magic cape", undefined],
+    ["99 Cooking", "Cooking cape", "2026-02-07"],
+  ]);
+  assert.deepEqual(february.gains, [{ skill: "Magic", to: 99 }]);
+  assert.equal(february.days.length, 3);
+  // Nothing else was in that month.
+  assert.deepEqual(capesOf(april), [
+    ["99 Fishing", "Fishing cape", "2026-04-01"],
+  ]);
+  assert.deepEqual([april.month, april.days], ["2026-04", []]);
+  assert.equal(june.month, "2026-06");
+  assert.equal(timeline.daysPlayed, 4);
+  // They are in a shared one too.
+  const again = buildTimeline(timeline.shots)!;
+  assert.deepEqual(months(again).map(capesOf), months(timeline).map(capesOf));
 });

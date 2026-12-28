@@ -63,7 +63,7 @@ function drawOn(canvas: HTMLCanvasElement, bitmap: ImageBitmap) {
 const drawing: Promise<unknown>[] = [];
 let turn = 0;
 
-/** A picture, drawn once it is about to be seen. */
+/** A picture, drawn while it is near what can be seen. */
 export function LocalPicture({
   shot,
   shape,
@@ -75,17 +75,18 @@ export function LocalPicture({
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const canvas = ref.current!;
-    let gone = false;
+    let near = false;
     const observer = new IntersectionObserver(
-      ([{ isIntersecting }]) => {
-        if (!isIntersecting) return;
-        observer.disconnect();
+      (entries) => {
+        near = entries.at(-1)!.isIntersecting;
+        // There can be thousands, which would take gigabytes of memory.
+        if (!near) return void (canvas.width = canvas.height = 1);
         const line = turn++ % 3;
         drawing[line] = (drawing[line] ?? Promise.resolve())
           .then(async () => {
-            if (gone) return;
+            if (!near) return;
             const bitmap = await readPicture(shot, 480, shape);
-            drawOn(canvas, bitmap);
+            if (near) drawOn(canvas, bitmap);
             bitmap.close();
           })
           // It stays dark. Adding it says what is wrong.
@@ -93,14 +94,48 @@ export function LocalPicture({
       },
       {
         root: canvas.closest("[data-slot=scroll-area-viewport]"),
-        rootMargin: "300px 0px",
+        rootMargin: "600px 0px",
       },
     );
     observer.observe(canvas);
     return () => {
-      gone = true;
+      near = false;
       observer.disconnect();
     };
   }, [shot, shape]);
   return <canvas ref={ref} width={4} height={3} />;
+}
+
+export type OpenPicture = { src: string; width: number; height: number };
+/** The last few that were opened, to go back and forth between them. */
+const opened = new Map<TimelineShot, Promise<OpenPicture>>();
+/** Reads one in the folder in full. */
+export function openPicture(shot: TimelineShot) {
+  const found =
+    opened.get(shot) ??
+    (async () => {
+      if (!shot.read) throw Error("Not here");
+      const image = new Image();
+      image.src = URL.createObjectURL(await shot.read());
+      try {
+        await image.decode();
+      } catch (error) {
+        URL.revokeObjectURL(image.src);
+        throw error;
+      }
+      const { src, naturalWidth: width, naturalHeight: height } = image;
+      return { src, width, height };
+    })();
+  // The one that was asked for last is at the end.
+  opened.delete(shot);
+  opened.set(shot, found);
+  found.catch(() => opened.delete(shot));
+  for (const [old, picture] of [...opened].slice(0, -6)) {
+    opened.delete(old);
+    picture.then(
+      ({ src }) => URL.revokeObjectURL(src),
+      () => {},
+    );
+  }
+  return found;
 }

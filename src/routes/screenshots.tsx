@@ -18,17 +18,22 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { loginUrl, showAccount, useAccount, type Account } from "../account";
+import { ChooseShots } from "../choose-shots";
 import { ConfirmButton } from "../confirm-button";
 import { onPhone, showPlayer, useLinkedFile } from "../linked-file";
+import { LocalPicture, openPicture, type OpenPicture } from "../local-picture";
 import { alphabetical } from "../log-sort";
 import { findPlayer } from "../players";
 import {
   byMonth,
   inTab,
   isDeath,
+  isPicture,
   matchesSearch,
   monthOf,
   screenshotTabs,
+  toScreenshots,
+  withFolder,
   type Screenshot,
   type ScreenshotTab,
 } from "../screenshot-list";
@@ -36,10 +41,9 @@ import {
   deleteScreenshot,
   loadScreenshots,
   pictureUrl,
+  savedShot,
   thumbnailUrl,
-  useScreenshotCharacters,
-  useScreenshots,
-  type ScreenshotCharacter,
+  useScreenshotRows,
 } from "../screenshots";
 import {
   OptionSelect,
@@ -50,6 +54,15 @@ import {
   tabClass,
 } from "../shell";
 import { fmt } from "../storage";
+import { findSame, type Merged, type TimelineCharacter } from "../timeline";
+import {
+  FolderNotice,
+  latestName,
+  Sources,
+  useCharacters,
+  usePicked,
+} from "../timeline-sources";
+import { openShots, useTimeline } from "../timeline-state";
 import { UploadDialog } from "../upload-dialog";
 import "../screenshots.css";
 
@@ -58,7 +71,7 @@ type ScreenshotsSearch = {
   tab?: ScreenshotTab;
   /** Such as "2026-12". */
   month?: string;
-  /** The picture that is open, by its hash. */
+  /** The ID of the picture that is open. */
   view?: string;
 };
 const text = (value: unknown) =>
@@ -113,24 +126,28 @@ const Tiles = memo(function Tiles({
   open,
 }: {
   pictures: Screenshot[];
-  open: (hash: string) => void;
+  open: (id: string) => void;
 }) {
   return (
     <div className="shots">
       {pictures.map((picture) => (
         <button
-          key={picture.hash}
-          id={"shot-" + picture.hash}
+          key={picture.id}
+          id={"shot-" + picture.id}
           className="shot"
           title={joined(picture, "title")}
-          onClick={() => open(picture.hash)}
+          onClick={() => open(picture.id)}
         >
-          <img
-            src={thumbnailUrl(picture.hash)}
-            alt=""
-            loading="lazy"
-            decoding="async"
-          />
+          {picture.hash === undefined ? (
+            <LocalPicture shot={picture.shot} />
+          ) : (
+            <img
+              src={thumbnailUrl(picture.hash)}
+              alt=""
+              loading="lazy"
+              decoding="async"
+            />
+          )}
           <b>{joined(picture, "title")}</b>
           <span>{joined(picture, "detail")}</span>
           <time dateTime={picture.taken}>{shortLabel(picture.taken)}</time>
@@ -140,6 +157,31 @@ const Tiles = memo(function Tiles({
   );
 });
 
+/** Has a picture there right away, once it is opened. */
+function readAhead(picture: Screenshot) {
+  if (picture.hash !== undefined) new Image().src = pictureUrl(picture.hash);
+  // The viewer says so if it cannot be read.
+  else openPicture(picture.shot).catch(() => {});
+}
+
+/** Reads a picture from the folder, or finds that it cannot. */
+function useOpenPicture(picture?: Screenshot) {
+  const shot = picture?.hash === undefined ? picture?.shot : undefined;
+  const [last, setLast] = useState<{ id: string; found?: OpenPicture }>();
+  useEffect(() => {
+    if (!shot) return;
+    let current = true;
+    openPicture(shot).then(
+      (found) => current && setLast({ id: shot.id, found }),
+      () => current && setLast({ id: shot.id }),
+    );
+    return () => {
+      current = false;
+    };
+  }, [shot]);
+  return shot && last?.id === shot.id ? last : undefined;
+}
+
 /** A picture as large as fits, with everything it was taken for. */
 function Viewer({
   picture,
@@ -147,12 +189,17 @@ function Viewer({
   next,
   show,
   remove,
+  notice,
+  loggedIn,
 }: {
   picture?: Screenshot;
   previous?: Screenshot;
   next?: Screenshot;
-  show: (hash?: string) => void;
+  show: (id?: string) => void;
   remove: (picture: Screenshot) => Promise<void>;
+  /** Shown for one in the folder while that cannot be read. */
+  notice: ReactNode;
+  loggedIn: boolean;
 }) {
   // Stays while the window closes.
   const [last, setLast] = useState(picture);
@@ -162,11 +209,16 @@ function Viewer({
   const [failed, setFailed] = useState<Screenshot>();
   // So that the ones beside it are there right away.
   useEffect(() => {
-    for (const beside of [next, previous])
-      if (beside) new Image().src = pictureUrl(beside.hash);
+    for (const beside of [next, previous]) if (beside) readAhead(beside);
   }, [next, previous]);
   const shown = picture ?? last;
+  const local = useOpenPicture(shown);
+  const { pictures } = useTimeline();
   if (!shown) return null;
+  const { src, width, height } =
+    shown.hash === undefined
+      ? (local?.found ?? {})
+      : { ...shown, src: pictureUrl(shown.hash) };
   const step = (to: Screenshot | undefined, label: string, icon: ReactNode) => (
     <Button
       size="sm"
@@ -175,7 +227,7 @@ function Viewer({
       disabled={!to}
       // Keeps the focus on it at either end, so that the arrow keys still work.
       focusableWhenDisabled
-      onClick={() => to && show(to.hash)}
+      onClick={() => to && show(to.id)}
     >
       {icon}
     </Button>
@@ -185,7 +237,7 @@ function Viewer({
       <DialogContent
         title={joined(shown, "title")}
         className="viewer"
-        finalFocus={() => document.getElementById("shot-" + shown.hash)}
+        finalFocus={() => document.getElementById("shot-" + shown.id)}
         onKeyDown={(event) => {
           const to =
             event.key === "ArrowLeft"
@@ -193,23 +245,35 @@ function Viewer({
               : event.key === "ArrowRight"
                 ? next
                 : undefined;
-          if (to) show(to.hash);
+          if (to) show(to.id);
         }}
       >
         <div className="viewer-stage">
-          <img
-            key={shown.hash}
-            src={pictureUrl(shown.hash)}
-            alt={"Screenshot of " + joined(shown, "title")}
-            width={shown.width}
-            height={shown.height}
-            style={{
-              // In place until all of it is here.
-              backgroundImage: `url(${thumbnailUrl(shown.hash)})`,
-              aspectRatio: `${shown.width} / ${shown.height}`,
-              width: `min(100cqw, ${shown.width}px, 100cqh * ${shown.width / shown.height})`,
-            }}
-          />
+          {src && width && height ? (
+            <img
+              key={shown.id}
+              src={src}
+              alt={"Screenshot of " + joined(shown, "title")}
+              width={width}
+              height={height}
+              style={{
+                // In place until all of it is here.
+                backgroundImage:
+                  shown.hash && `url(${thumbnailUrl(shown.hash)})`,
+                aspectRatio: `${width} / ${height}`,
+                width: `min(100cqw, ${width}px, 100cqh * ${width / height})`,
+              }}
+            />
+          ) : pictures === "ask" || pictures === "no" ? (
+            notice
+          ) : (
+            local &&
+            pictures === "yes" && (
+              <p role="alert">
+                Couldn't open this picture. It may have been moved or deleted.
+              </p>
+            )
+          )}
         </div>
         <div className="viewer-bar">
           <div className="viewer-steps">
@@ -219,6 +283,9 @@ function Viewer({
           <div className="viewer-about">
             {joined(shown, "detail") && <b>{joined(shown, "detail")}</b>}
             <time dateTime={shown.taken}>{fullLabel(shown.taken)}</time>
+            {loggedIn && shown.hash === undefined && (
+              <span className="muted">Only in your folder</span>
+            )}
             {failed === shown && (
               <span className="open-problem" role="alert">
                 Couldn't delete it. Try again.
@@ -226,27 +293,31 @@ function Viewer({
             )}
           </div>
           <div className="viewer-actions">
-            <a
-              className={buttonVariants({ size: "sm", variant: "tile" })}
-              href={pictureUrl(shown.hash)}
-              target="_blank"
-            >
-              Full size
-            </a>
-            <ConfirmButton
-              key={shown.hash}
-              confirm="Sure?"
-              label="this screenshot from your account"
-              disabled={busy}
-              onConfirm={async () => {
-                setBusy(true);
-                setFailed(undefined);
-                await remove(shown).catch(() => setFailed(shown));
-                setBusy(false);
-              }}
-            >
-              Delete
-            </ConfirmButton>
+            {src && (
+              <a
+                className={buttonVariants({ size: "sm", variant: "tile" })}
+                href={src}
+                target="_blank"
+              >
+                Full size
+              </a>
+            )}
+            {shown.hash !== undefined && (
+              <ConfirmButton
+                key={shown.id}
+                confirm="Sure?"
+                label="this screenshot from your account"
+                disabled={busy}
+                onConfirm={async () => {
+                  setBusy(true);
+                  setFailed(undefined);
+                  await remove(shown).catch(() => setFailed(shown));
+                  setBusy(false);
+                }}
+              >
+                Delete
+              </ConfirmButton>
+            )}
           </div>
         </div>
       </DialogContent>
@@ -265,14 +336,18 @@ function Timeline({
   open: openPicture,
   show,
   remove,
+  notice,
+  loggedIn,
 }: {
   pictures: Screenshot[];
   foldDeaths: boolean;
   view?: string;
-  open: (hash: string) => void;
+  open: (id: string) => void;
   /** Goes on to another from the one that is open, or closes it. */
-  show: (hash?: string) => void;
+  show: (id?: string) => void;
   remove: (picture: Screenshot) => Promise<void>;
+  notice: ReactNode;
+  loggedIn: boolean;
 }) {
   const [unfolded, setUnfolded] = useState<string[]>([]);
   const [limit, setLimit] = useState(tilesShown);
@@ -334,8 +409,9 @@ function Timeline({
       ),
     [months, unfolded],
   );
-  const at = visible.findIndex(({ hash }) => hash === view);
-  const opened = visible[at] ?? pictures.find(({ hash }) => hash === view);
+  const at = visible.findIndex((picture) => isPicture(picture, view));
+  const opened =
+    visible[at] ?? pictures.find((picture) => isPicture(picture, view));
   const previous = at > 0 ? visible[at - 1] : undefined;
   const next = at >= 0 ? visible[at + 1] : undefined;
 
@@ -377,8 +453,10 @@ function Timeline({
         show={show}
         remove={async (picture) => {
           await remove(picture);
-          show((next ?? previous)?.hash);
+          show((next ?? previous)?.id);
         }}
+        notice={notice}
+        loggedIn={loggedIn}
       />
     </>
   );
@@ -404,79 +482,153 @@ const Failed = ({ retry }: { retry: () => void }) => (
   </Message>
 );
 
+/** What the page is, for whoever has nothing to show on it. */
+function Welcome({
+  account,
+  unreached,
+}: {
+  account?: Account | null;
+  unreached: boolean;
+}) {
+  const others = account ? (
+    <>
+      There are no screenshots in your account. You can add some from the folder
+      once it is open, and the Dink plugin can add new ones as you play.
+    </>
+  ) : unreached ? (
+    <>Couldn't reach your account. Reload the page to try again.</>
+  ) : (
+    <>Log in to see the screenshots in your account.</>
+  );
+  const action = account ? (
+    <Button variant="tile" onClick={() => showAccount(true)}>
+      Set up Dink
+    </Button>
+  ) : (
+    !unreached && (
+      // An ordinary link, as it leaves the site.
+      <a href={loginUrl()} className={buttonVariants({ variant: "tile" })}>
+        Log in with Discord
+      </a>
+    )
+  );
+  return (
+    <Message>
+      {onPhone() ? (
+        <p>
+          Open this page on the computer you play on, as that is where RuneLite
+          keeps your screenshots.
+        </p>
+      ) : (
+        <ChooseShots found={openShots}>
+          <p>
+            Choose RuneLite's screenshots folder to browse everything in it.
+            Nothing is uploaded, as your browser shows them from your own
+            computer.
+          </p>
+        </ChooseShots>
+      )}
+      <hr />
+      <p>{others}</p>
+      {action}
+    </Message>
+  );
+}
+
 function ScreenshotsPage() {
+  const search = Route.useSearch();
   const navigate = Route.useNavigate();
-  const { account, failed } = useAccount();
-  const {
-    characters,
-    failed: missing,
-    reload,
-  } = useScreenshotCharacters(!!account);
+  const { account, failed: unreached } = useAccount();
+  const { characters, merged, failed, reload } = useCharacters();
+  const character = usePicked(characters, search.character);
   if (account === undefined)
     return (
       <Shell title="Screenshots" closable className="page-waiting">
         {null}
       </Shell>
     );
-  if (!account)
-    return (
-      <Message>
-        {failed ? (
-          <p>Couldn't reach your account. Reload the page to try again.</p>
-        ) : (
-          <>
-            <p>Log in to see the screenshots in your account.</p>
-            {/* An ordinary link, as it leaves the site. */}
-            <a href={loginUrl()} className={buttonVariants()}>
-              Log in with Discord
-            </a>
-          </>
-        )}
-      </Message>
-    );
-  /** Shows whoever some were added to. */
-  const added = (character: string) => {
-    reload();
-    void navigate({ search: { character } });
-  };
-  if (missing) return <Failed retry={reload} />;
   if (!characters) return <Waiting />;
-  if (!characters.length)
-    return (
-      <Message>
-        <p>There are no screenshots in your account.</p>
-        <p>
-          You can add those that RuneLite has taken, and the Dink plugin can add
-          new ones as you play.
-        </p>
-        <div className="share-actions">
-          <UploadDialog account={account} added={added}>
-            Add screenshots
-          </UploadDialog>
-          <Button variant="tile" onClick={() => showAccount(true)}>
-            Set up Dink
-          </Button>
-        </div>
-      </Message>
+  if (!character)
+    return failed ? (
+      <Failed retry={reload} />
+    ) : (
+      <Welcome account={account} unreached={unreached} />
     );
   return (
     <Gallery
       account={account}
+      problem={
+        unreached && !account ? (
+          <span>
+            Couldn't reach your account. Reload the page to try again.
+          </span>
+        ) : (
+          failed && (
+            <>
+              <span>Couldn't load the screenshots in your account.</span>
+              <Button size="sm" onClick={reload}>
+                Try again
+              </Button>
+            </>
+          )
+        )
+      }
+      character={character}
       characters={characters}
+      merged={merged}
       reload={reload}
-      added={added}
+      added={(character) => {
+        reload();
+        void navigate({ search: { character } });
+      }}
     />
   );
 }
 
+/** Everything of a character, the latest first, as far as it is loaded. */
+function usePictures({ sources }: TimelineCharacter) {
+  const { shots } = useTimeline();
+  const accounts = useMemo(
+    () => sources.flatMap(({ account }) => account ?? []),
+    [sources],
+  );
+  const { rows, status } = useScreenshotRows(accounts);
+  const theirs = useMemo(() => {
+    const names = new Set(sources.map(({ name }) => name));
+    return shots.filter(({ folder }) => names.has(folder));
+  }, [shots, sources]);
+  const pictures = useMemo(() => {
+    const saved = toScreenshots(rows.flatMap(({ rows }) => rows));
+    const same = findSame(
+      theirs,
+      rows.flatMap(({ character, rows }) =>
+        rows.map((row) => savedShot(character, row)),
+      ),
+    );
+    return withFolder(saved, theirs, (shot) => same.get(shot)?.hash);
+  }, [rows, theirs]);
+  return {
+    pictures,
+    status,
+    retry: () => accounts.forEach((id) => void loadScreenshots(id)),
+  };
+}
+
 function Gallery({
   account,
+  problem,
+  character,
   characters,
+  merged,
   reload,
   added,
 }: {
-  account: Account;
-  characters: ScreenshotCharacter[];
+  account: Account | null;
+  /** Why those in the account are missing. */
+  problem: ReactNode;
+  character: TimelineCharacter;
+  characters: TimelineCharacter[];
+  merged: Merged;
   /** Looks up again who has screenshots. */
   reload: () => void;
   /** Called when some were added, with whose they are. */
@@ -484,18 +636,13 @@ function Gallery({
 }) {
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
-  const { players, player } = useLinkedFile();
+  const { players } = useLinkedFile();
   const [query, setQuery] = useState("");
-  // Whoever is picked on the other pages, unless this one was asked for someone.
-  const shownName = players.find(({ id }) => id === player)?.name;
-  const character =
-    (search.character && findPlayer(characters, search.character)) ||
-    (shownName && findPlayer(characters, shownName)) ||
-    characters[0];
-  const { pictures: all, status } = useScreenshots(character.id);
+  const [choosing, setChoosing] = useState(false);
+  const name = latestName(character);
+  const { pictures: all, status, retry } = usePictures(character);
   // What was asked for may still be on its way.
   const loading = status === "loading";
-  const retry = () => void loadScreenshots(character.id);
 
   const tabs = useMemo(
     () =>
@@ -546,10 +693,25 @@ function Gallery({
       replace: true,
     });
   const remove = async ({ hash }: Screenshot) => {
+    if (!hash) return;
     await deleteScreenshot(hash);
     // They are not listed anymore.
-    if (all.length === 1 && status === "complete") reload();
+    if (status === "complete" && all.filter(({ hash }) => hash).length === 1)
+      reload();
   };
+  const { pictures: readable } = useTimeline();
+  const onlyInFolder = useMemo(() => all.some(({ hash }) => !hash), [all]);
+  const notice = (className: string) => (
+    <FolderNotice
+      className={className}
+      character={character}
+      missing={onlyInFolder ? "the pictures in it" : "your latest screenshots"}
+      choose={() => {
+        show();
+        setChoosing(true);
+      }}
+    />
+  );
 
   // Carried between views.
   const kept: ScreenshotsSearch = {
@@ -573,30 +735,57 @@ function Gallery({
 
   return (
     <Shell
-      title={"Screenshots - " + character.name}
+      title={"Screenshots - " + name}
       closable
       bar={
-        characters.length > 1 && (
-          <OptionSelect
-            className="character-select"
-            label="Character"
-            options={characters
-              .map(({ name }) => ({ value: name, label: name }))
-              .sort((a, b) => alphabetical.compare(a.label, b.label))}
-            value={character.name}
-            onChange={(name) => {
-              setQuery("");
-              // The other pages follow, if they are open there.
-              const open = findPlayer(players, name);
-              if (open) void showPlayer(open.id);
-              void navigate({ search: { tab, character: name } });
-            }}
-          />
-        )
+        <>
+          {characters.length > 1 && (
+            <OptionSelect
+              className="character-select"
+              label="Character"
+              options={characters
+                .map((character) => ({
+                  value: character.id,
+                  label: latestName(character),
+                }))
+                .sort((a, b) => alphabetical.compare(a.label, b.label))}
+              value={character.id}
+              onChange={(id) => {
+                const name = latestName(
+                  characters.find((character) => character.id === id)!,
+                );
+                setQuery("");
+                // The other pages follow, if they are open there.
+                const open = findPlayer(players, name);
+                if (open) void showPlayer(open.id);
+                void navigate({ search: { tab, character: name } });
+              }}
+            />
+          )}
+          {(!onPhone() ||
+            characters.length > 1 ||
+            character.sources.length > 1) && (
+            <Sources
+              character={character}
+              characters={characters}
+              merged={merged}
+              open={choosing}
+              setOpen={setChoosing}
+              keep={(character) =>
+                void navigate({
+                  search: (current) => ({ ...current, character }),
+                  replace: true,
+                })
+              }
+            />
+          )}
+        </>
       }
       footer={
         <>
-          <span>Only you can see these</span>
+          <span>
+            {account ? "Only you can see these" : "These stay on your computer"}
+          </span>
           <span>
             Times are from the clock of the computer they were taken on
           </span>
@@ -693,11 +882,11 @@ function Gallery({
                     value={query}
                     onChange={setQuery}
                   />
-                  {!onPhone() && (
+                  {account && !onPhone() && (
                     <UploadDialog
                       size="sm"
                       account={account}
-                      shown={character.name}
+                      shown={name}
                       added={added}
                     >
                       Add screenshots
@@ -706,6 +895,13 @@ function Gallery({
                 </div>
               }
             />
+            {problem && (
+              <div className="shots-notice" role="alert">
+                {problem}
+              </div>
+            )}
+            {/* Choosing it every time is too much to ask for only new ones. */}
+            {(onlyInFolder || readable === "ask") && notice("shots-notice")}
             {status === "failed" && (
               <div className="shots-notice" role="alert">
                 <span>Couldn't load the older ones.</span>
@@ -724,6 +920,8 @@ function Gallery({
                 open={open}
                 show={show}
                 remove={remove}
+                loggedIn={!!account}
+                notice={notice("viewer-missing")}
               />
             ) : (
               <div className="empty">

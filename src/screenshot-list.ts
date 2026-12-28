@@ -1,3 +1,5 @@
+import type { TimelineShot } from "./timeline.ts";
+
 /** What a picture was taken for, as the server lists it. */
 export type ScreenshotRow = [
   taken: string,
@@ -17,16 +19,29 @@ export type ScreenshotCursor = [
   title: string,
   hash: string,
 ];
-export type Screenshot = {
-  /** Of the picture, which is also what it is called. */
-  hash: string;
-  width: number;
-  height: number;
+type Pictured = {
+  /** What it is called on the page and in its address. */
+  id: string;
   /** On the player's own clock, such as "2026-12-02T11:46:28". */
   taken: string;
   /** Everything it was taken for, such as two levels at once. */
   events: { kind: string; title: string; detail: string }[];
 };
+/** One in the account. */
+export type SavedScreenshot = Pictured & {
+  /** Of the picture, which is also its ID. */
+  hash: string;
+  width: number;
+  height: number;
+  /** The IDs of those in the folder that it stands for. */
+  same?: string[];
+};
+/** One that is only in the folder. */
+export type FolderScreenshot = Pictured & {
+  hash?: undefined;
+  shot: TimelineShot;
+};
+export type Screenshot = SavedScreenshot | FolderScreenshot;
 
 export const screenshotTabs = {
   levels: { label: "Levels", kinds: ["level"] },
@@ -113,16 +128,68 @@ export const describeEvent = ({
 
 /** Puts together what the same picture was taken for. Keeps the order. */
 export function toScreenshots(rows: ScreenshotRow[]) {
-  const pictures = new Map<string, Screenshot>();
+  const pictures = new Map<string, SavedScreenshot>();
   for (const row of rows) {
     const [taken, kind, title, hash, number, value, width, height, tier] = row;
     const event = { kind, ...describe(kind, title, number, value, tier) };
     const picture = pictures.get(hash);
     if (picture) picture.events.push(event);
-    else pictures.set(hash, { hash, width, height, taken, events: [event] });
+    else
+      pictures.set(hash, {
+        ...{ id: hash, hash, width, height, taken },
+        events: [event],
+      });
   }
   return [...pictures.values()];
 }
+
+/**
+ * A short number for one in the folder, the same on every visit. It goes in the
+ * page's address, which the server can see, so it does not say any names.
+ */
+function folderId({ id, folder, kind }: TimelineShot) {
+  // The same however far up the chosen folder is.
+  const text = [folder, kind, id.slice(id.lastIndexOf("/") + 1)].join("/");
+  let [a, b] = [0xdeadbeef, 0x41c6ce57];
+  for (let i = 0; i < text.length; i++) {
+    a = Math.imul(a ^ text.charCodeAt(i), 2654435761);
+    b = Math.imul(b ^ text.charCodeAt(i), 1597334677);
+  }
+  return [a, b].map((part) => (part >>> 0).toString(36)).join("-");
+}
+
+/** Puts those in the folder between the account's. What is in both is there once. */
+export function withFolder(
+  saved: SavedScreenshot[],
+  shots: TimelineShot[],
+  /** Finds the hash of the account's, for one that is in both. */
+  savedAs: (shot: TimelineShot) => string | undefined,
+): Screenshot[] {
+  if (!shots.length) return saved;
+  const same = new Map<string, string[]>();
+  const others: FolderScreenshot[] = [];
+  for (const shot of shots) {
+    const id = folderId(shot);
+    const hash = savedAs(shot);
+    if (hash) same.set(hash, [...(same.get(hash) ?? []), id]);
+    else
+      others.push({
+        ...{ id, taken: shot.taken, shot },
+        events: [{ kind: shot.kind, ...describeEvent(shot) }],
+      });
+  }
+  return [
+    ...saved.map((picture) => {
+      const ids = same.get(picture.hash);
+      return ids ? { ...picture, same: ids } : picture;
+    }),
+    ...others,
+  ].sort((a, b) => (a.taken === b.taken ? 0 : a.taken < b.taken ? 1 : -1));
+}
+/** Whether it is the one with this ID, or stands for it. */
+export const isPicture = (picture: Screenshot, id?: string) =>
+  picture.id === id ||
+  (picture.hash !== undefined && !!id && !!picture.same?.includes(id));
 
 /** Whether every word is in what it was taken for. */
 export function matchesSearch({ events }: Screenshot, search: string) {

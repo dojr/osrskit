@@ -8,6 +8,8 @@ import {
   findTimeline,
   finishCheck,
   listCopies,
+  lookUp99s,
+  lookUpMaxed,
   publish,
   readOwnPage,
   startCheck,
@@ -42,6 +44,8 @@ export type NewCheck =
   | { result: "started"; check: NameCheck }
   | { result: "unknown" | "unranked" | "too-many" };
 export type CheckAnswer = Gained | { result: "unknown" | "late" };
+/** When someone maxed, or else the skills that are at 99 by now. */
+export type MaxedLookup = { when: string[] } | { at99: string[] } | null;
 /** A picture as others may see it. */
 export type Copy = {
   id: string;
@@ -95,6 +99,12 @@ const start = createServerFn({ method: "POST" })
 const finish = createServerFn({ method: "POST" })
   .validator(named)
   .handler(({ data }) => finishCheck(data.name));
+const maxed = createServerFn({ method: "GET" })
+  .validator(named)
+  .handler(({ data }) => lookUpMaxed(data.name));
+const nines = createServerFn({ method: "GET" })
+  .validator(named)
+  .handler(({ data }) => lookUp99s(data.name));
 const copies = createServerFn({ method: "GET" }).handler(() => listCopies());
 const add = createServerFn({ method: "POST" })
   .validator((data: FormData) => {
@@ -134,6 +144,10 @@ export const readPage = (name: string) => own({ data: { name } });
 export const publishPage = (data: Shared & { name: string }) => put({ data });
 export const takeDownPage = (name: string) => take({ data: { name } });
 export const beginCheck = (name: string) => start({ data: { name } });
+export const readWhenMaxed = async (name: string) =>
+  isPlayerName(name) ? maxed({ data: { name } }) : null;
+export const read99s = async (name: string) =>
+  isPlayerName(name) ? nines({ data: { name } }) : [];
 export const endCheck = (name: string) => finish({ data: { name } });
 
 /** Creates a link, which this browser can then delete again. */
