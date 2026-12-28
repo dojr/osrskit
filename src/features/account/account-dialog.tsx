@@ -283,7 +283,8 @@ function LoggedIn({ account }: { account: Account }) {
 }
 
 const LoggedOut = () => {
-  const { loginFailed, dbLimited } = useAccount();
+  const { failed, loginFailed, dbLimited } = useAccount();
+  const unavailable = dbLimited || failed;
   return (
     <>
       <DialogDescription>
@@ -294,6 +295,11 @@ const LoggedOut = () => {
         <p className="open-problem" role="alert">
           {dbLimitNotice}
         </p>
+      ) : failed ? (
+        <p className="open-problem" role="alert">
+          Couldn't reach the account server right now. Reload the page to try
+          again.
+        </p>
       ) : (
         loginFailed && (
           <p className="open-problem" role="alert">
@@ -301,10 +307,14 @@ const LoggedOut = () => {
           </p>
         )
       )}
-      {/* An ordinary link, as it leaves the site. */}
-      <a href={loginUrl()} className={buttonVariants()}>
-        Log in with Discord
-      </a>
+      {unavailable ? (
+        <Button disabled>Log in with Discord</Button>
+      ) : (
+        /* An ordinary link, as it leaves the site. */
+        <a href={loginUrl()} className={buttonVariants()}>
+          Log in with Discord
+        </a>
+      )}
       <p className="share-note">
         Discord only tells us your user ID and name. Nothing is saved until you
         choose a character.

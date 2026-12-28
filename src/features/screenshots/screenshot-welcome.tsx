@@ -77,7 +77,8 @@ export function ScreenshotsWelcome({
       Set up Dink
     </Button>
   ) : (
-    !unreached && (
+    !unreached &&
+    !dbLimited && (
       // An ordinary link, as it leaves the site.
       <a href={loginUrl()} className={buttonVariants({ variant: "tile" })}>
         Log in with Discord
