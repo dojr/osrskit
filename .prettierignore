@@ -3,4 +3,6 @@ src/components/ui/
 src/lib/
 src/styles/osrs.css
 src/item-facts.json
+src/wiki-calculator.js
+src/wiki-gear.json
 src/stash-sets.json

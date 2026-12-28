@@ -280,6 +280,8 @@ What they go by is in these files.
 - `src/storage-rules.ts` has what an Ultimate Ironman can do with each storage, from the OSRS Wiki.
 - `src/grinds.ts` has a note for each grind: how to get there, what drops, what it needs, and short advice that the model reads. It is written from the wiki and corrected by players. Keep it right for any account.
 - `src/supplies.ts` picks potions for the styles that are used and works out how long prayer lasts. The player can change what it picks.
+- `src/damage.ts` works out what an attack does. It uses part of the [OSRS Wiki's DPS calculator](https://github.com/weirdgloop/osrs-dps-calc), which `npm run wiki-calculator` copies to `src/wiki-calculator.js` and `src/wiki-gear.json`. Do not change those two by hand. The copy only has the monsters that `src/grinds.ts` has a note for, so run it again after adding one.
+- `src/tormented-demons.ts` plays out fights with a Tormented Demon to estimate kills an hour with any gear.
 - `src/costume-sets.json` and `src/costume-singles.json` have the sets and the single items that the costume room takes.
 - `src/item-facts.json` has what can be traded, stacked and worn, for every item. `npm run item-facts` updates it after a game update, with [item definitions from the game's files](https://chisel.weirdgloop.org/moid/) and the wiki's equipment slots. The levels to wear something are the ones in the game's files, which leave some out.
 - `src/stash-sets.json` has every item that each STASH unit takes, from Dude, Where's My Stuff?.

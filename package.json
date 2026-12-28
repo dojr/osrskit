@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "deploy": "npm run build && cf deploy --prebuilt",
     "item-facts": "node scripts/update-item-facts.ts",
+    "wiki-calculator": "node scripts/update-wiki-calculator.ts",
     "test": "node --test \"src/*.test.ts\""
   },
   "type": "module",
@@ -30,7 +31,9 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
     "cf": "^1.4.0",
+    "d3-array": "^3.2.5",
     "prettier": "^3.10.3",
+    "rolldown": "^1.5.1",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.1.2",
     "vite": "^8.4.4"

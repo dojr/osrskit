@@ -28,6 +28,9 @@ test("only names things that exist, with numbers that can be right", () => {
       assert.ok(level >= 1 && level <= 99);
     const { always, partly } = grind.prayerShare;
     assert.ok(partly >= 0 && partly <= always && always <= 1);
+    const { amount, extended } = grind.task ?? {};
+    if (amount && extended)
+      assert.ok(amount[0] <= amount[1] && amount[1] <= extended[1]);
     for (const source of grind.sources)
       assert.match(source, /^https:\/\/oldschool\.runescape\.wiki\/w\//);
   }
