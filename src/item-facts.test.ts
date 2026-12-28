@@ -40,3 +40,17 @@ test("does not make up items", () => {
   assert.equal(items.get(-1), undefined);
   assert.equal(items.find("Sword of a thousand tests"), undefined);
 });
+
+test("finds the real item by its name, and not a minigame's copy", () => {
+  for (const [name, real] of [
+    ["Barrows gloves", 7462],
+    ["Dragon defender", 12954],
+    ["Infernal cape", 21295],
+    ["Rune pouch", 12791],
+    ["Fighter torso", 10551],
+  ] as const) {
+    assert.equal(items.find(name)!.id, real, name);
+    assert.equal(items.find(name)!.tradeable, false, name);
+  }
+  assert.equal(items.find("Coins")!.id, 995);
+});

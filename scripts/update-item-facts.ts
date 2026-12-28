@@ -33,6 +33,12 @@ const needParams = [
   [612, 617],
 ];
 
+/**
+ * Copies that Last Man Standing and Castle Wars hand out. The files say they
+ * can be traded, but they never leave the minigame.
+ */
+const minigameCopy = /^br_|_rune_replacement$/;
+
 async function get(url: string) {
   const response = await fetch(url, { headers });
   if (!response.ok) throw Error(`${response.status} from ${url}`);
@@ -85,7 +91,9 @@ for (const { id, name, tradeable, stackable, notedId, configName, params } of [
     continue;
   }
   if (!name || name.toLowerCase() === "null") continue;
-  const flags = (tradeable ? "t" : "") + (stackable === 1 ? "s" : "");
+  const flags =
+    (tradeable && !minigameCopy.test(configName) ? "t" : "") +
+    (stackable === 1 ? "s" : "");
   const slot = slots.get(id);
   const needs = needParams.flatMap(([skill, level]) => {
     const at = params?.[level];
