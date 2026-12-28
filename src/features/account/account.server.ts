@@ -21,6 +21,7 @@ import {
 } from "../../db";
 import type { Account, Webhook } from "./account";
 import { returnUrl } from "./account-sync";
+import { dbErrorDetail, isDbLimitError } from "../../shared/db-limit";
 import { parseExport } from "../storage/export-file";
 import { nameKey } from "../storage/players";
 import type { SharedExport } from "../sharing/shares";
@@ -97,10 +98,30 @@ async function limit(key: string) {
 /** Sends the visitor to Discord, which only tells the site who they are. */
 export async function startLogin() {
   const url = getRequestUrl();
+  const to = returnUrl(url.searchParams.get("to"), url.origin);
+  if (!env.DISCORD_CLIENT_ID || !env.DISCORD_CLIENT_SECRET) {
+    console.error("Login unavailable: Discord OAuth secrets are not configured");
+    return redirect(to + "#login-failed");
+  }
+  try {
+    // Check D1 before sending the visitor off to Discord so we don't round-trip
+    // through OAuth only to fail when saving the session.
+    await db().select({ ok: sql<number>`1` }).from(users).limit(1);
+  } catch (error) {
+    if (isDbLimitError(error)) {
+      console.warn(
+        "Login blocked: database limit reached:",
+        dbErrorDetail(error),
+      );
+      return redirect(to + "#db-limit");
+    }
+    console.error("Login unavailable: database check failed", error);
+    return redirect(to + "#login-failed");
+  }
   const login: Login = {
     state: newSecret(),
     verifier: newSecret(),
-    to: returnUrl(url.searchParams.get("to"), url.origin),
+    to,
   };
   writeCookie("login", JSON.stringify(login), loginSeconds);
   return redirect(
@@ -198,6 +219,13 @@ export async function finishLogin() {
     writeCookie("session", token, sessionSeconds);
     return redirect(to + "#logged-in");
   } catch (error) {
+    if (isDbLimitError(error)) {
+      console.warn(
+        "Login failed: database limit reached:",
+        dbErrorDetail(error),
+      );
+      return redirect(to + "#db-limit");
+    }
     console.error("Login failed", error);
     return redirect(to + "#login-failed");
   }

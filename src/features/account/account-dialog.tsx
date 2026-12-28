@@ -26,6 +26,7 @@ import {
 } from "./account";
 import { useAction } from "./account-action";
 import { ConfirmButton } from "../../shared/confirm-button";
+import { dbLimitNotice } from "../../shared/db-limit";
 import { DinkSection } from "./dink-section";
 import { formatTimestamp } from "../storage/export-file";
 import { nameShown } from "../storage/file-status";
@@ -216,7 +217,7 @@ function CharacterRow({
 }
 
 function LoggedIn({ account }: { account: Account }) {
-  const { failed } = useAccount();
+  const { failed, dbLimited } = useAccount();
   const rows = useRows(account);
   const leaving = useAction(logOut, "Couldn't log out. Try again.");
   const deleting = useAction(
@@ -229,10 +230,16 @@ function LoggedIn({ account }: { account: Account }) {
         Logged in as <b>{account.name}</b>. Characters you save open on every
         device you log in on. Your account keeps the newest export of each.
       </DialogDescription>
-      {failed && (
+      {dbLimited ? (
         <p className="open-problem" role="alert">
-          Couldn't reach your account. Trying again in a few minutes.
+          {dbLimitNotice}
         </p>
+      ) : (
+        failed && (
+          <p className="open-problem" role="alert">
+            Couldn't reach your account. Trying again in a few minutes.
+          </p>
+        )
       )}
       <section>
         <h3 className="osrs-text-bold">Your characters</h3>
@@ -276,22 +283,38 @@ function LoggedIn({ account }: { account: Account }) {
 }
 
 const LoggedOut = () => {
-  const { loginFailed } = useAccount();
+  const { failed, loginFailed, dbLimited } = useAccount();
+  const unavailable = dbLimited || failed;
   return (
     <>
       <DialogDescription>
         Save your characters to an account to open them on your phone or another
         computer.
       </DialogDescription>
-      {loginFailed && (
+      {dbLimited ? (
         <p className="open-problem" role="alert">
-          Couldn't log in with Discord. Try again.
+          {dbLimitNotice}
         </p>
+      ) : failed ? (
+        <p className="open-problem" role="alert">
+          Couldn't reach the account server right now. Reload the page to try
+          again.
+        </p>
+      ) : (
+        loginFailed && (
+          <p className="open-problem" role="alert">
+            Couldn't log in with Discord. Try again.
+          </p>
+        )
       )}
-      {/* An ordinary link, as it leaves the site. */}
-      <a href={loginUrl()} className={buttonVariants()}>
-        Log in with Discord
-      </a>
+      {unavailable ? (
+        <Button disabled>Log in with Discord</Button>
+      ) : (
+        /* An ordinary link, as it leaves the site. */
+        <a href={loginUrl()} className={buttonVariants()}>
+          Log in with Discord
+        </a>
+      )}
       <p className="share-note">
         Discord only tells us your user ID and name. Nothing is saved until you
         choose a character.

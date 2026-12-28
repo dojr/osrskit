@@ -13,6 +13,7 @@ import { showAccount, useAccount } from "../account/account";
 import { useAction } from "../account/account-action";
 import { ConfirmButton } from "../../shared/confirm-button";
 import { CopyButton } from "../../shared/copy-path";
+import { dbLimitNotice, useDbLimited } from "../../shared/db-limit";
 import { isPlayerName } from "../character/hiscores";
 const LazyChoosePictures = lazy(() =>
   import("../screenshots/choose-pictures").then((m) => ({
@@ -289,6 +290,7 @@ function Prove({
 /** The page of a character that stays, for whoever proves they are theirs. */
 function OwnPageSection({ name, sharing }: { name: string; sharing: Sharing }) {
   const { account } = useAccount();
+  const dbLimited = useDbLimited();
   const valid = isPlayerName(name);
   const queryClient = useQueryClient();
   const pageKey = ["timeline", "own-page", name] as const;
@@ -299,7 +301,7 @@ function OwnPageSection({ name, sharing }: { name: string; sharing: Sharing }) {
   } = useQuery({
     queryKey: pageKey,
     queryFn: () => readPage(name),
-    enabled: !!account && valid,
+    enabled: !!account && valid && !dbLimited,
   });
   const setPage = (next: OwnPage) => queryClient.setQueryData(pageKey, next);
   const publishing = useAction(
@@ -333,6 +335,10 @@ function OwnPageSection({ name, sharing }: { name: string; sharing: Sharing }) {
           </p>
           {!account ? (
             <Button onClick={() => showAccount(true)}>Log in</Button>
+          ) : dbLimited ? (
+            <p className="open-problem" role="alert">
+              {dbLimitNotice}
+            </p>
           ) : failed ? (
             <div className="share-failed" role="alert">
               <p className="open-problem">Couldn't look up your page.</p>

@@ -2,6 +2,14 @@ import { queryOptions, useQueries, useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import {
+  dbLimitError,
+  isDbLimited,
+  isDbLimitError,
+  recordDbResponse,
+  shouldRetryDbQuery,
+  useDbLimited,
+} from "../../shared/db-limit";
 import { getQueryClient } from "../../shared/query-client";
 import { screenshotCursorSchema, sha256Schema } from "../../shared/schemas";
 import type { ScreenshotCursor, ScreenshotRow } from "./screenshot-list";
@@ -63,6 +71,9 @@ const retryMs = [500, 2000, 5000];
 const retryDelay = (attempt: number) =>
   retryMs[attempt] ?? retryMs[retryMs.length - 1];
 
+const shouldRetryScreenshotQuery = (failureCount: number, error: unknown) =>
+  shouldRetryDbQuery(failureCount, error, retryMs.length);
+
 const screenshotsPrefix = ["screenshots"] as const;
 const screenshotCharactersKey = ["screenshots", "characters"] as const;
 const screenshotRowsPrefix = ["screenshots", "rows"] as const;
@@ -74,24 +85,31 @@ const screenshotPageKey = (character: string, after?: ScreenshotCursor) =>
 const screenshotCharactersOptions = () =>
   queryOptions({
     queryKey: screenshotCharactersKey,
-    queryFn: () => fetchCharacters(),
+    queryFn: () => {
+      if (isDbLimited()) throw dbLimitError();
+      return fetchCharacters();
+    },
     staleTime: Infinity,
-    retry: retryMs.length,
+    retry: shouldRetryScreenshotQuery,
     retryDelay,
   });
 
 /** Everyone in the account who has screenshots, once someone is logged in. */
 export function useScreenshotCharacters(loggedIn: boolean) {
+  const dbLimited = useDbLimited();
   const query = useQuery({
     ...screenshotCharactersOptions(),
-    enabled: loggedIn,
+    enabled: loggedIn && !dbLimited,
   });
   const { refetch } = query;
+  const limited = loggedIn && (dbLimited || isDbLimitError(query.error));
   return {
     characters: query.data,
-    failed: query.isError,
+    failed: query.isError || limited,
+    dbLimited: limited,
     /** Asks again, such as when they changed. */
     reload() {
+      if (isDbLimited()) return;
       void refetch();
     },
   };
@@ -110,6 +128,7 @@ const screenshotRowsOptions = (character: string) =>
   queryOptions({
     queryKey: screenshotRowsKey(character),
     queryFn: async (): Promise<ScreenshotList> => {
+      if (isDbLimited()) throw dbLimitError();
       const queryClient = getQueryClient();
       const key = screenshotRowsKey(character);
       const last = queryClient.getQueryData<ScreenshotList>(key);
@@ -117,10 +136,11 @@ const screenshotRowsOptions = (character: string) =>
       let after = resuming ? last.after : undefined;
       let first = !resuming;
       while (true) {
+        if (isDbLimited()) throw dbLimitError();
         const { list, pageSize } = await queryClient.fetchQuery({
           queryKey: screenshotPageKey(character, after),
           queryFn: () => fetchPage({ data: { character, after } }),
-          retry: retryMs.length,
+          retry: shouldRetryScreenshotQuery,
           retryDelay,
           staleTime: 0,
           gcTime: 0,
@@ -151,6 +171,7 @@ const screenshotRowsOptions = (character: string) =>
 
 /** Loads all of a character's screenshots, or those that are still missing. */
 export async function loadScreenshots(character: string) {
+  if (isDbLimited()) return;
   const queryClient = getQueryClient();
   const key = screenshotRowsKey(character);
   const state = queryClient.getQueryState<ScreenshotList>(key);
@@ -203,13 +224,17 @@ export function forgetScreenshots() {
 
 /** What several characters' screenshots were taken for, as far as is loaded. */
 export function useScreenshotRows(characters: string[]) {
+  const dbLimited = useDbLimited();
   const joined = characters.join();
   const ids = useMemo(
     () => (joined ? joined.split(",").filter(Boolean) : []),
     [joined],
   );
   const results = useQueries({
-    queries: ids.map((id) => screenshotRowsOptions(id)),
+    queries: ids.map((id) => ({
+      ...screenshotRowsOptions(id),
+      enabled: !dbLimited,
+    })),
   });
   return useMemo(() => {
     const statuses = results.map<ScreenshotStatus>((q) =>
@@ -219,7 +244,9 @@ export function useScreenshotRows(characters: string[]) {
           ? "failed"
           : q.data?.complete
             ? "complete"
-            : "loading",
+            : dbLimited
+              ? "failed"
+              : "loading",
     );
     return {
       rows: ids.map((id, i) => ({
@@ -231,8 +258,11 @@ export function useScreenshotRows(characters: string[]) {
         : statuses.includes("failed")
           ? ("failed" as const)
           : ("complete" as const),
+      dbLimited:
+        (ids.length > 0 && dbLimited) ||
+        results.some((q) => isDbLimitError(q.error)),
     };
-  }, [ids, results]);
+  }, [ids, results, dbLimited]);
 }
 
 /** Deletes a picture from the account. */
@@ -253,7 +283,9 @@ export const pictureUrl = (hash: string) => `/screenshot/${hash}.webp`;
 export const thumbnailUrl = (hash: string) => `/screenshot/${hash}-thumb.webp`;
 /** Gets one from the account to draw. */
 export async function savedPicture(hash: string, small = false) {
+  if (isDbLimited()) throw dbLimitError();
   const response = await fetch(small ? thumbnailUrl(hash) : pictureUrl(hash));
+  if (recordDbResponse(response)) throw dbLimitError();
   if (!response.ok) throw Error("Not there");
   return response.blob();
 }

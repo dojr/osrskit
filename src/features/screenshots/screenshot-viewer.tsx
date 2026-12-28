@@ -4,6 +4,13 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { ConfirmButton } from "../../shared/confirm-button";
 import {
+  dbLimitNotice,
+  isDbLimited,
+  isDbLimitError,
+  useDbLimited,
+} from "../../shared/db-limit";
+import { probeImageError } from "../../shared/query-client";
+import {
   formatUtcLongDateTime,
   formatUtcLongMonthYear,
   formatUtcMediumDate,
@@ -34,7 +41,9 @@ export const joined = ({ events }: Screenshot, part: "title" | "detail") =>
 
 /** Has a picture there right away, once it is opened. */
 function readAhead(picture: Screenshot) {
-  if (picture.hash !== undefined) new Image().src = pictureUrl(picture.hash);
+  if (picture.hash !== undefined) {
+    if (!isDbLimited()) new Image().src = pictureUrl(picture.hash);
+  }
   // The viewer says so if it cannot be read.
   else openPicture(picture.shot).catch(() => {});
 }
@@ -76,12 +85,18 @@ export function ScreenshotViewer({
   notice: ReactNode;
   loggedIn: boolean;
 }) {
+  const dbLimited = useDbLimited();
   // Stays while the window closes.
   const [last, setLast] = useState(picture);
   if (picture && picture !== last) setLast(picture);
   const [busy, setBusy] = useState(false);
   /** The one that could not be deleted. */
-  const [failed, setFailed] = useState<Screenshot>();
+  const [failed, setFailed] = useState<{
+    picture: Screenshot;
+    dbLimited: boolean;
+  }>();
+  /** The cloud picture whose `<img>` failed to load. */
+  const [imageFailed, setImageFailed] = useState<string>();
   // So that the ones beside it are there right away.
   useEffect(() => {
     for (const beside of [next, previous]) if (beside) readAhead(beside);
@@ -94,6 +109,8 @@ export function ScreenshotViewer({
     shown.hash === undefined
       ? (local?.found ?? {})
       : { ...shown, src: pictureUrl(shown.hash) };
+  const cloudUnavailable =
+    shown.hash !== undefined && (dbLimited || imageFailed === shown.id);
   const step = (to: Screenshot | undefined, label: string, icon: ReactNode) => (
     <Button
       size="sm"
@@ -124,17 +141,35 @@ export function ScreenshotViewer({
         }}
       >
         <div className="viewer-stage">
-          {src && width && height ? (
+          {shown.hash !== undefined && dbLimited ? (
+            <p className="open-problem" role="alert">
+              {dbLimitNotice}
+            </p>
+          ) : shown.hash !== undefined && imageFailed === shown.id ? (
+            <p className="open-problem" role="alert">
+              Couldn't load this screenshot.
+            </p>
+          ) : src && width && height ? (
             <img
               key={shown.id}
               src={src}
               alt={"Screenshot of " + joined(shown, "title")}
               width={width}
               height={height}
+              onError={
+                shown.hash !== undefined
+                  ? (event) => {
+                      setImageFailed(shown.id);
+                      void probeImageError(event.currentTarget.src);
+                    }
+                  : undefined
+              }
               style={{
                 // In place until all of it is here.
                 backgroundImage:
-                  shown.hash && `url(${thumbnailUrl(shown.hash)})`,
+                  shown.hash && !dbLimited
+                    ? `url(${thumbnailUrl(shown.hash)})`
+                    : undefined,
                 aspectRatio: `${width} / ${height}`,
                 width: `min(100cqw, ${width}px, 100cqh * ${width / height})`,
               }}
@@ -161,14 +196,16 @@ export function ScreenshotViewer({
             {loggedIn && shown.hash === undefined && (
               <span className="muted">Only in your folder</span>
             )}
-            {failed === shown && (
+            {failed?.picture === shown && (
               <span className="open-problem" role="alert">
-                Couldn't delete it. Try again.
+                {failed.dbLimited
+                  ? dbLimitNotice
+                  : "Couldn't delete it. Try again."}
               </span>
             )}
           </div>
           <div className="viewer-actions">
-            {src && (
+            {src && !cloudUnavailable && (
               <a
                 className={buttonVariants({ size: "sm", variant: "tile" })}
                 href={src}
@@ -182,11 +219,16 @@ export function ScreenshotViewer({
                 key={shown.id}
                 confirm="Sure?"
                 label="this screenshot from your account"
-                disabled={busy}
+                disabled={busy || dbLimited}
                 onConfirm={async () => {
                   setBusy(true);
                   setFailed(undefined);
-                  await remove(shown).catch(() => setFailed(shown));
+                  await remove(shown).catch((error) =>
+                    setFailed({
+                      picture: shown,
+                      dbLimited: isDbLimitError(error) || isDbLimited(),
+                    }),
+                  );
                   setBusy(false);
                 }}
               >

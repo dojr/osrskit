@@ -8,6 +8,7 @@ import sharp from "sharp";
 const site = process.env.OSRSKIT_URL ?? "https://osrskit.diarrhea.dev";
 const key = readFileSync(process.env.KEY_FILE ?? "key", "utf8").trim();
 const seconds = 60;
+const dbLimitSeconds = 15 * 60;
 
 // Anyone with a link for Dink can send a file, so only these two are ever opened.
 sharp.block({ operation: ["VipsForeignLoad"] });
@@ -26,10 +27,17 @@ async function ask(method, path, body) {
     headers: { Authorization: "Bearer " + key },
     signal: AbortSignal.timeout(60_000),
   });
-  if (!response.ok && response.status !== 404)
-    throw Error(
+  if (!response.ok && response.status !== 404) {
+    const error = Error(
       `The site answered ${response.status} to ${method} ${path.split("/")[1]}`,
     );
+    if (
+      response.status === 503 &&
+      response.headers.get("X-OSRSKit-DB-Limit") === "1"
+    )
+      error.dbLimited = true;
+    throw error;
+  }
   return response;
 }
 
@@ -84,14 +92,20 @@ console.log(`Converting for ${site}`);
 let failing = false;
 for (;;) {
   let more = false;
+  let waitSeconds = seconds;
   try {
     more = await work();
     if (failing) console.log("The site answers again");
     failing = false;
   } catch (error) {
+    if (error?.dbLimited) waitSeconds = dbLimitSeconds;
     // Once, as it can be away for hours.
-    if (!failing) console.error("Trying again every minute:", error);
+    if (!failing)
+      console.error(
+        `Trying again every ${waitSeconds === dbLimitSeconds ? "15 minutes" : "minute"}:`,
+        error,
+      );
     failing = true;
   }
-  if (!more) await sleep(seconds * 1000);
+  if (!more) await sleep(waitSeconds * 1000);
 }
