@@ -1,0 +1,211 @@
+/* Few enough tabs to fit on one line, even on phones. */
+@media (max-width: 760px) {
+  .tab-line .osrs-tab {
+    padding-inline: calc(2 * var(--osrs-px));
+  }
+}
+
+/* ---------- Profile lookup & bar ---------- */
+.profile-bar-lookup {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(4 * var(--osrs-px));
+}
+.profile-bar-form {
+  display: flex;
+  align-items: center;
+  gap: calc(4 * var(--osrs-px));
+}
+.profile-bar-form label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.profile-lookup {
+  gap: calc(8 * var(--osrs-px));
+}
+.profile-lookup .name-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: calc(5 * var(--osrs-px));
+}
+.profile-picks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: calc(4 * var(--osrs-px));
+}
+.profile-footer a {
+  color: var(--osrs-orange);
+}
+.profile-footer a:hover {
+  color: var(--osrs-white);
+}
+
+/* ---------- Overview ---------- */
+.character-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: calc(6 * var(--osrs-px));
+  padding: calc(6 * var(--osrs-px));
+}
+.character-tile {
+  display: flex;
+  flex-direction: column;
+  gap: calc(4 * var(--osrs-px));
+  padding: calc(6 * var(--osrs-px)) calc(8 * var(--osrs-px))
+    calc(8 * var(--osrs-px));
+  background: rgb(0 0 0 / 0.14);
+  box-shadow:
+    inset 0 0 0 var(--osrs-px) var(--osrs-border-inner),
+    0 0 0 var(--osrs-px) var(--osrs-border-outer);
+  color: #c9c0ad;
+  outline: none;
+}
+.character-tile:is(:hover, :focus-visible) {
+  background: rgb(255 255 255 / 0.08);
+}
+.character-tile:focus-visible {
+  box-shadow: inset 0 0 0 var(--osrs-px) var(--osrs-yellow);
+}
+.character-tile h2 {
+  color: var(--osrs-orange);
+}
+.character-tile b {
+  color: var(--osrs-yellow);
+}
+/* Bars line up at the bottom, whatever is above them. */
+.character-tile .character-bar {
+  margin-top: auto;
+}
+
+/* ---------- Skills ---------- */
+/* Three to a row, as in the game's skills tab. */
+.skill-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: calc(4 * var(--osrs-px));
+  padding: calc(6 * var(--osrs-px));
+}
+.skill-grid li {
+  display: grid;
+  grid-template-columns: calc(25 * var(--osrs-px)) 1fr auto;
+  align-items: center;
+  column-gap: calc(6 * var(--osrs-px));
+  row-gap: calc(4 * var(--osrs-px));
+  min-width: 0;
+  padding: calc(4 * var(--osrs-px)) calc(6 * var(--osrs-px))
+    calc(6 * var(--osrs-px));
+  background: rgb(0 0 0 / 0.14);
+}
+.skill-grid b {
+  color: var(--osrs-yellow);
+}
+.skill-grid .skill-done b {
+  color: var(--osrs-green);
+}
+.skill-name {
+  color: var(--osrs-orange);
+}
+.skill-xp {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  justify-content: space-between;
+  column-gap: calc(8 * var(--osrs-px));
+  color: #c9c0ad;
+}
+.skill-grid .character-bar {
+  grid-column: 1 / -1;
+}
+
+/* ---------- Quests ---------- */
+.quest-list {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(min(100%, calc(200 * var(--osrs-px))), 1fr)
+  );
+  gap: calc(3 * var(--osrs-px)) calc(8 * var(--osrs-px));
+  padding: calc(6 * var(--osrs-px));
+}
+/* The colours of the game's quest list. */
+.quest-not_started {
+  color: #ff3b2f;
+}
+.quest-in_progress {
+  color: var(--osrs-yellow);
+}
+.quest-finished {
+  color: var(--osrs-green);
+}
+
+/* ---------- Diaries ---------- */
+.character-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.character-table :is(th, td) {
+  padding: calc(3 * var(--osrs-px)) calc(6 * var(--osrs-px));
+  font-weight: inherit;
+  text-align: right;
+}
+.character-table :is(th, td):first-child {
+  text-align: left;
+}
+.character-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  color: var(--osrs-white);
+  background: linear-gradient(rgb(0 0 0 / 0.25) 0 0), var(--osrs-stone);
+}
+.character-table tbody tr:nth-child(odd) {
+  background: rgb(255 255 255 / 0.06);
+}
+.character-table tbody th {
+  color: var(--osrs-orange);
+}
+.character-table td {
+  color: var(--osrs-yellow);
+}
+.character-table small {
+  display: block;
+  font-size: inherit;
+  color: #c9c0ad;
+}
+.character-table .diary-done th {
+  color: var(--osrs-green);
+}
+.diary-table :is(th, td):not(:first-child) {
+  width: 18%;
+  text-align: center;
+}
+.diary-table td {
+  height: calc(24 * var(--osrs-px));
+}
+.diary-table td svg {
+  margin: auto;
+}
+.diary-partial {
+  color: #c9c0ad;
+}
+
+@media (max-width: 760px) {
+  .character-tiles {
+    grid-template-columns: 1fr;
+  }
+  .skill-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .diary-table :is(th, td):not(:first-child) {
+    padding-inline: calc(2 * var(--osrs-px));
+    width: 16%;
+  }
+}

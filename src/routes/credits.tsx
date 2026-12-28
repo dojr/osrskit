@@ -80,6 +80,17 @@ const credits: { title: string; body: ReactNode }[] = [
     ),
   },
   {
+    title: "RuneProfile",
+    body: (
+      <p>
+        Character levels, quests, achievement diaries, combat achievements and
+        maxing dates come from the public{" "}
+        {away("https://runeprofile.com", "RuneProfile")} API, for players who
+        use its RuneLite plugin.
+      </p>
+    ),
+  },
+  {
     title: "Loot Logger by TheStonedTurtle",
     body: (
       <p>
