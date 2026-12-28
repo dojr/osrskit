@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { createIsomorphicFn, createServerFn } from "@tanstack/react-start";
 import { getRequestUrl } from "@tanstack/react-start/server";
+import { z } from "zod";
 import { readSnapshot, type Snapshot } from "../storage/data";
 import { shareableExport } from "../storage/export-file";
 import type { Place } from "../storage/favourites";
 import { getLookups, known } from "../../shared/prices";
-import { summarize, type Preview } from "./share-preview";
+import { nonEmptyStringSchema, sharedExportSchema } from "../../shared/schemas";
+import { summarize } from "./share-preview";
 import {
   createShare,
   deleteShare,
@@ -22,42 +24,37 @@ export type NewShare = { id: string; secret: string; expires: number };
 export const lifetimes = [30, 60, 3 * 60, 6 * 60, 12 * 60, 24 * 60];
 
 // What the server is sent can be anything, whatever its type says.
-function strings<K extends string>(data: Record<K, string>, ...keys: K[]) {
-  if (!keys.every((key) => typeof data?.[key] === "string" && data[key]))
-    throw Error("Invalid request");
-  return data;
-}
+const previewSchema = z.object({
+  title: nonEmptyStringSchema,
+  description: nonEmptyStringSchema,
+  items: z.array(
+    z.object({
+      icon: z.int().positive(),
+      quantity: z.number().finite(),
+    }),
+  ),
+});
+const shareIdSchema = z.object({ id: nonEmptyStringSchema });
+const shareSecretSchema = z.object({
+  id: nonEmptyStringSchema,
+  secret: nonEmptyStringSchema,
+});
 const upload = createServerFn({ method: "POST" })
-  .validator((data: SharedExport & { minutes: number; preview: Preview }) => {
-    if (typeof data?.text !== "string" || !(data.modified > 0))
-      throw Error("Invalid request");
-    strings(data.preview, "title", "description");
-    const { items } = data.preview;
-    if (
-      !Array.isArray(items) ||
-      !items.every(
-        (item) =>
-          Number.isSafeInteger(item?.icon) &&
-          item.icon > 0 &&
-          Number.isFinite(item.quantity),
-      )
-    )
-      throw Error("Invalid request");
-    return data;
-  })
+  .validator(
+    sharedExportSchema.extend({
+      minutes: z.number(),
+      preview: previewSchema,
+    }),
+  )
   .handler(({ data }) => createShare(data));
 const download = createServerFn({ method: "GET" })
-  .validator((data: { id: string }) => strings(data, "id"))
+  .validator(shareIdSchema)
   .handler(({ data }) => readShare(data.id));
 const remove = createServerFn({ method: "POST" })
-  .validator((data: { id: string; secret: string }) =>
-    strings(data, "id", "secret"),
-  )
+  .validator(shareSecretSchema)
   .handler(({ data }) => deleteShare(data));
 const removeTimeline = createServerFn({ method: "POST" })
-  .validator((data: { id: string; secret: string }) =>
-    strings(data, "id", "secret"),
-  )
+  .validator(shareSecretSchema)
   .handler(({ data }) => deleteLink(data));
 
 // ---------- Links created in this browser ----------

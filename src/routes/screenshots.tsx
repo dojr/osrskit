@@ -1,4 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { z } from "zod";
+import { optionalNonEmptyParam } from "../shared/schemas";
 import {
   ChevronDown,
   ChevronLeft,
@@ -66,31 +68,25 @@ import { openShots, useTimeline } from "../features/timeline/timeline-state";
 import { UploadDialog } from "../features/screenshots/upload-dialog";
 import "../features/screenshots/screenshots.css";
 
-type ScreenshotsSearch = {
-  character?: string;
-  tab?: ScreenshotTab;
+const screenshotTabKeys = Object.keys(screenshotTabs) as [
+  ScreenshotTab,
+  ...ScreenshotTab[],
+];
+const screenshotsSearchSchema = z.object({
+  character: optionalNonEmptyParam,
+  tab: z.enum(screenshotTabKeys).optional().catch(undefined),
   /** Such as "2026-12". */
-  month?: string;
+  month: z
+    .string()
+    .regex(/^\d{4}-(0[1-9]|1[0-2])$/)
+    .optional()
+    .catch(undefined),
   /** The ID of the picture that is open. */
-  view?: string;
-};
-const text = (value: unknown) =>
-  typeof value === "string" && value ? value : undefined;
+  view: optionalNonEmptyParam,
+});
+type ScreenshotsSearch = z.infer<typeof screenshotsSearchSchema>;
 export const Route = createFileRoute("/screenshots")({
-  validateSearch: (search: Record<string, unknown>): ScreenshotsSearch => ({
-    character: text(search.character),
-    tab:
-      typeof search.tab === "string" &&
-      Object.hasOwn(screenshotTabs, search.tab)
-        ? (search.tab as ScreenshotTab)
-        : undefined,
-    month:
-      typeof search.month === "string" &&
-      /^\d{4}-(0[1-9]|1[0-2])$/.test(search.month)
-        ? search.month
-        : undefined,
-    view: text(search.view),
-  }),
+  validateSearch: screenshotsSearchSchema,
   head: () => ({ meta: [{ title: "Screenshots | OSRSKit" }] }),
   component: ScreenshotsPage,
 });

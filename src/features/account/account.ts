@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
 import {
   endSession,
   readAccount,
@@ -10,7 +11,6 @@ import {
   saveExport,
 } from "./account.server";
 import { nextSync, type SavedExport } from "./account-sync";
-import { isZone } from "./dink";
 import { addWebhook, removeWebhook } from "./dink.server";
 import {
   closeOnline,
@@ -18,7 +18,11 @@ import {
   openPlayers,
   subscribe as subscribeFiles,
 } from "../storage/linked-file";
-import type { SharedExport } from "../sharing/shares";
+import {
+  ianaTimeZoneSchema,
+  playerNameSchema,
+  sharedExportSchema,
+} from "../../shared/schemas";
 
 /** Who is logged in, by their name at Discord, and what they saved. */
 export type Account = {
@@ -50,51 +54,24 @@ export type SavedCharacter = SavedExport & {
 const fetchAccount = createServerFn({ method: "GET" }).handler(() =>
   readAccount(),
 );
-const isExport = (data?: SharedExport) =>
-  typeof data?.text === "string" &&
-  Number.isSafeInteger(data.modified) &&
-  data.modified > 0;
+const characterSchema = z.object({ character: z.string() });
 const upload = createServerFn({ method: "POST" })
-  .validator((data: SharedExport & { add: boolean }) => {
-    if (!isExport(data) || typeof data.add !== "boolean")
-      throw Error("Invalid request");
-    return data;
-  })
+  .validator(sharedExportSchema.extend({ add: z.boolean() }))
   .handler(({ data }) => saveExport(data));
 const uploadRenamed = createServerFn({ method: "POST" })
-  .validator((data: SharedExport & { from: string }) => {
-    if (!isExport(data) || typeof data.from !== "string")
-      throw Error("Invalid request");
-    return data;
-  })
+  .validator(sharedExportSchema.extend({ from: z.string() }))
   .handler(({ data }) => rename(data));
-function character(data: { character: string }) {
-  if (typeof data?.character !== "string") throw Error("Invalid request");
-  return data;
-}
 const download = createServerFn({ method: "GET" })
-  .validator(character)
+  .validator(characterSchema)
   .handler(({ data }) => readExport(data.character));
 const remove = createServerFn({ method: "POST" })
-  .validator(character)
+  .validator(characterSchema)
   .handler(({ data }) => removeExport(data.character));
 const connect = createServerFn({ method: "POST" })
-  .validator((data: { name: string; zone: string }) => {
-    if (
-      typeof data?.name !== "string" ||
-      !/^[a-z\d](?:[a-z\d _-]{0,10}[a-z\d])?$/i.test(data.name) ||
-      typeof data.zone !== "string" ||
-      !isZone(data.zone)
-    )
-      throw Error("Invalid request");
-    return data;
-  })
+  .validator(z.object({ name: playerNameSchema, zone: ianaTimeZoneSchema }))
   .handler(({ data }) => addWebhook(data));
 const disconnect = createServerFn({ method: "POST" })
-  .validator((data: { id: string }) => {
-    if (typeof data?.id !== "string") throw Error("Invalid request");
-    return data;
-  })
+  .validator(z.object({ id: z.string() }))
   .handler(({ data }) => removeWebhook(data.id));
 const leave = createServerFn({ method: "POST" }).handler(() => endSession());
 const erase = createServerFn({ method: "POST" }).handler(() => removeAccount());

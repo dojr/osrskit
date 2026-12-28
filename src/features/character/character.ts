@@ -1,3 +1,5 @@
+import { z } from "zod";
+
 /** A character's RuneProfile data: levels, quests, diaries, combat achievements and collection log. */
 export type Profile = {
   username: string;
@@ -94,54 +96,104 @@ export function splitCharacterMode(name: string): {
 
 // ---------- Reading RuneProfile responses ----------
 
-const fields = (value: unknown): Record<string, unknown> =>
-  value && typeof value === "object" && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : {};
-const rows = (value: unknown) =>
-  Array.isArray(value) ? value.map(fields) : [];
-const text = (value: unknown) =>
-  typeof value === "string" && value.trim() ? value.trim() : undefined;
-const count = (value: unknown) =>
-  Number.isSafeInteger(value) && (value as number) >= 0
-    ? (value as number)
-    : undefined;
-const oneOf = <T extends string>(value: unknown, known: Record<T, unknown>) =>
-  typeof value === "string" && Object.hasOwn(known, value)
-    ? (value as T)
-    : undefined;
+const nonEmptyText = z.string().trim().min(1);
+const nonNegativeInt = z.int().min(0);
+const positiveInt = z.int().positive();
+const accountTypeSchema = z.enum(
+  Object.keys(accountTypes) as [AccountType, ...AccountType[]],
+);
+const questStateSchema = z.enum(
+  Object.keys(questStates) as [QuestState, ...QuestState[]],
+);
+const questTypeSchema = z.enum(["free", "members", "mini"]);
+
+const rawSkillSchema = z.object({
+  name: nonEmptyText,
+  level: positiveInt,
+  xp: nonNegativeInt,
+});
+const rawQuestSchema = z.object({
+  name: nonEmptyText,
+  state: questStateSchema,
+  points: nonNegativeInt.catch(0),
+  type: questTypeSchema.optional().catch(undefined),
+});
+const rawDiaryTierSchema = z.object({
+  tier: nonEmptyText
+    .transform((s) => s.toLowerCase())
+    .pipe(z.enum(diaryTiers)),
+  completed: nonNegativeInt,
+  total: nonNegativeInt,
+});
+const rawDiarySchema = z.object({
+  area: nonEmptyText,
+  tiers: z.array(z.unknown()).catch([]),
+});
+const rawCombatTierSchema = z.object({
+  name: nonEmptyText,
+  completed: nonNegativeInt,
+  total: nonNegativeInt,
+});
+const rawLogItemSchema = z.object({
+  id: positiveInt,
+  name: nonEmptyText,
+  quantity: nonNegativeInt,
+});
+const rawLogCounterSchema = z.object({
+  label: nonEmptyText,
+  value: nonNegativeInt,
+});
+const rawLogPageSchema = z.object({
+  name: nonEmptyText,
+  items: z.array(z.unknown()).catch([]),
+  counters: z.array(z.unknown()).catch([]),
+});
+const rawLogTabSchema = z.object({
+  name: nonEmptyText,
+  pages: z.array(z.unknown()).catch([]),
+});
+const rawCollectionLogSchema = z.object({
+  obtained: nonNegativeInt.optional().catch(undefined),
+  total: nonNegativeInt.optional().catch(undefined),
+  tabs: z.array(z.unknown()).catch([]),
+});
+const rawProfileSchema = z.object({
+  username: nonEmptyText,
+  updatedAt: z.unknown().optional(),
+  accountType: z.object({ key: accountTypeSchema }).optional().catch(undefined),
+  clan: nonEmptyText.optional().catch(undefined),
+  groupName: nonEmptyText.optional().catch(undefined),
+  skills: z.array(z.unknown()).catch([]),
+  quests: z.array(z.unknown()).catch([]),
+  achievementDiaries: z.array(z.unknown()).catch([]),
+  combatAchievements: z.array(z.unknown()).catch([]),
+  combatAchievementPoints: nonNegativeInt.optional().catch(undefined),
+  combatAchievementTierReached: nonEmptyText.optional().catch(undefined),
+  collectionLog: z.unknown().optional(),
+});
+
+function parseList<T>(schema: z.ZodType<T>, items: unknown[]): T[] {
+  const result: T[] = [];
+  for (const item of items) {
+    const parsed = schema.safeParse(item);
+    if (parsed.success) result.push(parsed.data);
+  }
+  return result;
+}
 
 /** Turns RuneProfile's UTC timestamp (such as "2026-11-29 14:07:44.876202") into ISO UTC. */
 export function readRuneProfileTime(value: unknown) {
-  const raw = text(value);
-  if (!raw) return undefined;
+  const parsed = nonEmptyText.safeParse(value);
+  if (!parsed.success) return undefined;
+  const raw = parsed.data;
   const match = /^(\d{4}-\d\d-\d\d)[ T](\d\d:\d\d:\d\d)/.exec(raw);
   if (!match) return Number.isNaN(Date.parse(raw)) ? undefined : raw;
   const iso = `${match[1]}T${match[2]}Z`;
   return Number.isNaN(Date.parse(iso)) ? undefined : iso;
 }
 
-function readSkills(value: unknown): Skill[] {
-  return rows(value).flatMap((skill) => {
-    const name = text(skill.name);
-    const level = count(skill.level);
-    const xp = count(skill.xp);
-    return name && level && xp !== undefined ? [{ name, level, xp }] : [];
-  });
-}
-
-function readQuests(value: unknown): Profile["quests"] {
-  const list = rows(value).flatMap((quest): Quest[] => {
-    const name = text(quest.name);
-    const state = oneOf(quest.state, questStates);
-    if (!name || !state) return [];
-    const points = count(quest.points) ?? 0;
-    const type =
-      quest.type === "free" || quest.type === "members" || quest.type === "mini"
-        ? quest.type
-        : undefined;
-    return [{ name, state, points, type }];
-  });
+function readQuests(items: unknown[]): Profile["quests"] {
+  const list = parseList(rawQuestSchema, items);
   let points = 0;
   let totalPoints = 0;
   for (const quest of list) {
@@ -151,119 +203,84 @@ function readQuests(value: unknown): Profile["quests"] {
   return { points, totalPoints, list };
 }
 
-function readDiaries(value: unknown): Diary[] {
-  return rows(value).flatMap((diary): Diary[] => {
-    const name = text(diary.area);
-    if (!name) return [];
+function readDiaries(items: unknown[]): Diary[] {
+  return parseList(rawDiarySchema, items).flatMap((diary): Diary[] => {
     const progress: Record<DiaryTier, DiaryTierProgress> = {
       easy: { completed: 0, total: 0 },
       medium: { completed: 0, total: 0 },
       hard: { completed: 0, total: 0 },
       elite: { completed: 0, total: 0 },
     };
-    let found = false;
-    for (const tier of rows(diary.tiers)) {
-      const key = text(tier.tier)?.toLowerCase();
-      if (!key || !Object.hasOwn(progress, key)) continue;
-      const completed = count(tier.completed);
-      const total = count(tier.total);
-      if (completed === undefined || total === undefined) continue;
-      progress[key as DiaryTier] = { completed, total };
-      found = true;
-    }
-    return found ? [{ name, ...progress }] : [];
+    const tiers = parseList(rawDiaryTierSchema, diary.tiers);
+    if (!tiers.length) return [];
+    for (const { tier, completed, total } of tiers)
+      progress[tier] = { completed, total };
+    return [{ name: diary.area, ...progress }];
   });
 }
 
 function readCombatAchievements(
-  tiersValue: unknown,
-  pointsValue: unknown,
-  tierReachedValue: unknown,
+  tiersValue: unknown[],
+  points?: number,
+  tierReached?: string,
 ): CombatAchievements | undefined {
-  const tiers = rows(tiersValue).flatMap((tier): CombatAchievementTier[] => {
-    const name = text(tier.name);
-    const completed = count(tier.completed);
-    const total = count(tier.total);
-    return name && completed !== undefined && total !== undefined
-      ? [{ name, completed, total }]
-      : [];
-  });
+  const tiers = parseList(rawCombatTierSchema, tiersValue);
   if (!tiers.length) return undefined;
-  return {
-    tiers,
-    points: count(pointsValue),
-    tierReached: text(tierReachedValue),
-  };
-}
-
-function readLogItem(value: Record<string, unknown>): LogItem[] {
-  const id = count(value.id);
-  const name = text(value.name);
-  const quantity = count(value.quantity);
-  return id && name && quantity !== undefined ? [{ id, name, quantity }] : [];
+  return { tiers, points, tierReached };
 }
 
 function readCollectionLog(
   value: unknown,
   updatedAt?: string,
 ): CollectionLog | undefined {
-  const log = fields(value);
-  const obtained = count(log.obtained);
-  const total = count(log.total);
-  const rawTabs = rows(log.tabs);
+  const parsed = rawCollectionLogSchema.safeParse(value);
+  if (!parsed.success) return undefined;
+  const { obtained, total, tabs: rawTabs } = parsed.data;
+  const parsedTabs = parseList(rawLogTabSchema, rawTabs).map((tab) => ({
+    name: tab.name,
+    pages: parseList(rawLogPageSchema, tab.pages).map((page) => ({
+      name: page.name,
+      items: parseList(rawLogItemSchema, page.items),
+      counts: parseList(rawLogCounterSchema, page.counters).map(
+        ({ label, value }) => ({ name: label, count: value }),
+      ),
+    })),
+  }));
   const synced =
     (obtained ?? 0) > 0 ||
-    rawTabs.some((tab) =>
-      rows(tab.pages).some(
+    parsedTabs.some((tab) =>
+      tab.pages.some(
         (page) =>
-          rows(page.items).some((item) => (count(item.quantity) ?? 0) > 0) ||
-          rows(page.counters).some(
-            (counter) => count(counter.value) !== undefined,
-          ),
+          page.items.some((item) => item.quantity > 0) ||
+          page.counts.length > 0,
       ),
     );
-  const tabs = rawTabs.flatMap((tab) => {
-    const name = text(tab.name);
-    const entries = rows(tab.pages).flatMap((page): LogEntry[] => {
-      const pageName = text(page.name);
-      if (!pageName) return [];
-      const items = rows(page.items).flatMap(readLogItem);
-      const counts = rows(page.counters).flatMap((counter) => {
-        const label = text(counter.label);
-        const total = count(counter.value);
-        return label && total !== undefined
-          ? [{ name: label, count: total }]
-          : [];
-      });
-      return [
-        {
-          name: pageName,
-          observed: synced && items.length > 0,
-          updatedAt,
-          counts,
-          items,
-        },
-      ];
-    });
-    return name && entries.length ? [{ name, entries }] : [];
+  const tabs = parsedTabs.flatMap((tab) => {
+    const entries: LogEntry[] = tab.pages.map((page) => ({
+      name: page.name,
+      observed: synced && page.items.length > 0,
+      updatedAt,
+      counts: page.counts,
+      items: page.items,
+    }));
+    return entries.length ? [{ name: tab.name, entries }] : [];
   });
   return tabs.length ? { updatedAt, obtained, total, tabs } : undefined;
 }
 
 /** Reads what RuneProfile's `/v1/accounts/{name}/full` endpoint answers. */
 export function readRuneProfile(answer: unknown): Profile {
-  const data = fields(answer);
-  const username = text(data.username);
-  if (!username) throw Error("RuneProfile answered something else");
+  const parsed = rawProfileSchema.safeParse(answer);
+  if (!parsed.success) throw Error("RuneProfile answered something else");
+  const data = parsed.data;
   const updatedAt = readRuneProfileTime(data.updatedAt);
-  const account = oneOf(fields(data.accountType).key, accountTypes);
   return {
-    username,
+    username: data.username,
     updatedAt,
-    account,
-    clan: text(data.clan),
-    groupName: text(data.groupName),
-    skills: readSkills(data.skills),
+    account: data.accountType?.key,
+    clan: data.clan,
+    groupName: data.groupName,
+    skills: parseList(rawSkillSchema, data.skills),
     quests: readQuests(data.quests),
     diaries: readDiaries(data.achievementDiaries),
     combatAchievements: readCombatAchievements(

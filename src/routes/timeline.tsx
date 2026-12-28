@@ -1,5 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { z } from "zod";
+import { optionalNonEmptyParam } from "../shared/schemas";
 import { Button } from "@/components/ui/button";
 import { showAccount, useAccount } from "../features/account/account";
 import { ChooseShots } from "../features/screenshots/choose-shots";
@@ -33,14 +35,11 @@ import { read99s, readWhenMaxed } from "../features/timeline/timelines";
 import "../features/screenshots/screenshots.css";
 import "../features/timeline/timeline.css";
 
-type TimelineSearch = { character?: string };
+const timelineSearchSchema = z.object({
+  character: optionalNonEmptyParam,
+});
 export const Route = createFileRoute("/timeline")({
-  validateSearch: (search: Record<string, unknown>): TimelineSearch => ({
-    character:
-      typeof search.character === "string" && search.character
-        ? search.character
-        : undefined,
-  }),
+  validateSearch: timelineSearchSchema,
   head: () => ({ meta: [{ title: "Timeline | OSRSKit" }] }),
   component: TimelinePage,
 });

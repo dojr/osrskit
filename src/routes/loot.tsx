@@ -1,5 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeftRight, ChevronDown } from "lucide-react";
+import { z } from "zod";
+import { optionalAlchParam, optionalNonEmptyParam } from "../shared/schemas";
 import {
   memo,
   useCallback,
@@ -71,30 +73,20 @@ import { fmt, ItemGrid } from "../features/storage/storage";
 import "../features/storage/storage-log.css";
 import "../features/loot/loot.css";
 
-type LootSearch = {
-  character?: string;
-  tab?: LootTab;
+const lootTabKeys = Object.keys(lootTabs) as [LootTab, ...LootTab[]];
+const lootSearchSchema = z.object({
+  character: optionalNonEmptyParam,
+  tab: z.enum(lootTabKeys).optional().catch(undefined),
   /** A source's ID, or `allItems`. */
-  source?: string;
-  sort?: string;
+  source: optionalNonEmptyParam,
+  sort: optionalNonEmptyParam,
   /** How a source's items are sorted, apart from the list of sources. */
-  items?: string;
-  value?: "alch";
-};
-const text = (value: unknown) =>
-  typeof value === "string" && value ? value : undefined;
+  items: optionalNonEmptyParam,
+  value: optionalAlchParam,
+});
+type LootSearch = z.infer<typeof lootSearchSchema>;
 export const Route = createFileRoute("/loot")({
-  validateSearch: (search: Record<string, unknown>): LootSearch => ({
-    character: text(search.character),
-    tab:
-      typeof search.tab === "string" && Object.hasOwn(lootTabs, search.tab)
-        ? (search.tab as LootTab)
-        : undefined,
-    source: text(search.source),
-    sort: text(search.sort),
-    items: text(search.items),
-    value: search.value === "alch" ? "alch" : undefined,
-  }),
+  validateSearch: lootSearchSchema,
   head: () => ({ meta: [{ title: "Loot | OSRSKit" }] }),
   // Before the page is shown when coming from another one. When the site is
   // opened here, the server cannot know, so the page reads it itself.

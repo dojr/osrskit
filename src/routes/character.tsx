@@ -1,5 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState, type ReactNode } from "react";
+import { z } from "zod";
+import { optionalNonEmptyParam } from "../shared/schemas";
 import { RoundCheckBoxCheckedGreenOption as Done } from "@/components/ui/option-sprites";
 import { Progress } from "@/components/ui/progress";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -52,19 +54,14 @@ const tabs = {
 };
 type Tab = keyof typeof tabs;
 
+const tabKeys = Object.keys(tabs) as [Tab, ...Tab[]];
+const characterSearchSchema = z.object({
+  character: optionalNonEmptyParam,
+  tab: z.enum(tabKeys).optional().catch(undefined),
+});
+
 export const Route = createFileRoute("/character")({
-  validateSearch: (
-    search: Record<string, unknown>,
-  ): { character?: string; tab?: Tab } => ({
-    character:
-      typeof search.character === "string" && search.character
-        ? search.character
-        : undefined,
-    tab:
-      typeof search.tab === "string" && Object.hasOwn(tabs, search.tab)
-        ? (search.tab as Tab)
-        : undefined,
-  }),
+  validateSearch: characterSearchSchema,
   head: () => ({ meta: [{ title: "Character | OSRSKit" }] }),
   component: CharacterPage,
 });
