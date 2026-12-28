@@ -5,15 +5,24 @@ import type { TimelineShot } from "./timeline";
 type Part = { x: number; y: number; width: number; height: number };
 /**
  * The middle of the game, without most of its panels and chat, which are along
- * the right and the bottom.
+ * the right and the bottom. A copy has no window around it and no chat, so that
+ * takes more care.
  */
-export function gameView(width: number, height: number, shape: number): Part {
-  const across = Math.min(width * 0.74, height * 0.78 * shape);
+export function gameView(
+  width: number,
+  height: number,
+  shape: number,
+  copy = false,
+): Part {
+  const across = Math.min(
+    width * (copy ? 0.8 : 0.74),
+    height * (copy ? 0.64 : 0.78) * shape,
+  );
   const down = across / shape;
   const within = (at: number, most: number) => Math.max(0, Math.min(at, most));
   return {
     x: within(width * 0.42 - across / 2, width - across),
-    y: within(height * 0.46 - down / 2, height - down),
+    y: within(height * (copy ? 0.34 : 0.46) - down / 2, height - down),
     width: across,
     height: down,
   };
@@ -29,7 +38,7 @@ async function readPicture(shot: TimelineShot, width: number, shape?: number) {
   const file = await shot.read(width <= 480);
   if (!shape) return createImageBitmap(file, options);
   const whole = await createImageBitmap(file);
-  const part = gameView(whole.width, whole.height, shape);
+  const part = gameView(whole.width, whole.height, shape, shot.copy);
   try {
     return await createImageBitmap(
       whole,

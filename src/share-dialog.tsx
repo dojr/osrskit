@@ -24,11 +24,11 @@ import {
 import { OptionSelect } from "./shell";
 import { duration, timeLeft, useNow } from "./time";
 
-function ShareRow({ share, now }: { share: OwnShare; now: number }) {
+export function ShareRow({ share, now }: { share: OwnShare; now: number }) {
   const [deleting, setDeleting] = useState(false);
   const [failed, setFailed] = useState(false);
   const url = shareUrl(share);
-  const what = share.place ?? "Everything";
+  const what = share.timeline ? "Timeline" : (share.place ?? "Everything");
   return (
     <li>
       <div className="share-link">

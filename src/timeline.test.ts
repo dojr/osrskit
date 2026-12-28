@@ -7,7 +7,6 @@ import {
   coins,
   guessMerged,
   itemTier,
-  levelOn,
   moveSource,
   sourcesOf,
   type Highlight,
@@ -45,13 +44,6 @@ test("goes on from the last level that is known", () => {
     { skill: "Sailing", to: 60 },
     { skill: "Fletching", to: 91 },
   ]);
-  const fletching = timeline.skills.find(({ name }) => name === "Fletching")!;
-  assert.equal(levelOn(fletching, 0), 82);
-  assert.equal(levelOn(fletching, 4), 82);
-  assert.equal(levelOn(fletching, 5), 83);
-  const sailing = timeline.skills.find(({ name }) => name === "Sailing")!;
-  assert.equal(levelOn(sailing, 0), undefined);
-  assert.equal(timeline.skills.length, 2);
 });
 
 test("counts a death once that was taken under both names", () => {
@@ -63,8 +55,6 @@ test("counts a death once that was taken under both names", () => {
       "Deaths/Death Zezima 2026-03-03_18-20-00",
     ),
   )!;
-  assert.equal(timeline.deathTotal, 2);
-  assert.equal(timeline.deaths.get(0), 2);
   assert.equal(months(timeline)[0].deaths, 2);
 });
 
@@ -73,7 +63,7 @@ test("counts the same file in two places once", () => {
     ...shots("Quests/Quest(Biohazard) 2026-03-03"),
     ...shots("Bo/Quests/Quest(Biohazard) 2026-03-03"),
   ];
-  assert.equal(buildTimeline(twice)!.total, 1);
+  assert.equal(buildTimeline(twice)!.shots.length, 1);
 });
 
 test("says where there are none for two weeks", () => {
@@ -100,7 +90,6 @@ test("says where there are none for two weeks", () => {
   assert.deepEqual(months(timeline)[2].gaps, [
     { from: "2026-01-03", to: "2026-01-19", days: 17 },
   ]);
-  assert.equal(timeline.gaps.length, 3);
 });
 
 test("picks what says most about a month, and each item once", () => {
@@ -341,7 +330,7 @@ test("keeps new items apart that are called the same", () => {
     "Collection Log/Collection log (Chompy bird hat) 2026-01-01_12-00-00",
     "Collection Log/Collection log (Chompy bird hat) 2026-01-01_12-00-08",
   );
-  assert.equal(buildTimeline(hats)!.total, 2);
+  assert.equal(buildTimeline(hats)!.shots.length, 2);
   // Dink's come in after each.
   const sent = hats.map((shot, i) => ({
     ...shot,
@@ -349,7 +338,7 @@ test("keeps new items apart that are called the same", () => {
     taken: ["2026-01-01T12:00:03", "2026-01-01T12:00:11"][i],
     value: 0,
   }));
-  assert.equal(buildTimeline([...hats, ...sent])!.total, 2);
+  assert.equal(buildTimeline([...hats, ...sent])!.shots.length, 2);
 });
 
 test("counts what is in the folder and the account once", () => {
@@ -377,18 +366,11 @@ test("counts what is in the folder and the account once", () => {
     // Cannot go any higher, which is not another level.
     event("level", "Magic", "2026-01-05T12:00:00", { number: 127 }),
   ])!;
-  assert.equal(timeline.deathTotal, 3);
-  assert.equal(timeline.total, 7);
-  assert.deepEqual(timeline.skills, [
-    {
-      name: "Magic",
-      steps: [
-        [0, 98],
-        [1, 99],
-      ],
-    },
-  ]);
-  const [{ pictured, highlights: others, days }] = months(timeline);
+  assert.equal(timeline.shots.length, 7);
+  const [{ pictured, highlights: others, gains, deaths, days }] =
+    months(timeline);
+  assert.equal(deaths, 3);
+  assert.deepEqual(gains, [{ skill: "Magic", to: 99 }]);
   const highlights = [...pictured, ...others];
   assert.deepEqual(
     highlights.map(({ title }) => title),

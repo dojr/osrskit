@@ -15,6 +15,10 @@ import { describeEvent } from "./screenshot-list.ts";
 export type TimelineShot = Omit<Shot, "read"> & {
   /** Of combat tasks and diaries, where that is known. */
   tier?: string | null;
+  /** The picture's, if it is in the account. */
+  hash?: string;
+  /** Whether the picture is a copy that someone shared. */
+  copy?: boolean;
   /**
    * Gets the picture, or one that is just large enough for a thumbnail. Missing
    * while its folder cannot be read.
@@ -32,8 +36,6 @@ export type Highlight = {
   /** In coins, for items that are worth any. */
   value?: number;
 };
-/** A skill and when it was first seen at each level, by day of the timeline. */
-export type Skill = { name: string; steps: [day: number, level: number][] };
 export type LevelGain = { skill: string; to: number };
 export type Day = {
   /** Such as "2026-12-02". */
@@ -64,18 +66,11 @@ export type Month = {
 /** Days without screenshots, both included. */
 export type Gap = { from: string; to: string; days: number };
 export type Timeline = {
-  start: string;
-  /** From the start to the last day, which is this one. */
-  end: number;
   /** Both in order, with a gap between the months it reaches across. */
   parts: ({ month: Month } | { gap: Gap })[];
-  skills: Skill[];
-  /** By day of the timeline, for those that have any. */
-  deaths: Map<number, number>;
-  total: number;
-  deathTotal: number;
+  /** All that it is made of, in order and each once. */
+  shots: TimelineShot[];
   daysPlayed: number;
-  gaps: Gap[];
   /** A level that went down, as when two characters were put together. */
   mixedUp?: { skill: string; from: number; to: number; date: string };
 };
@@ -83,9 +78,9 @@ export type Timeline = {
 const dayMs = 86_400_000;
 const time = ({ taken }: ShotEvent) => Date.parse(taken + "Z");
 const dateOf = ({ taken }: ShotEvent) => taken.slice(0, 10);
-export const addDays = (date: string, days: number) =>
+const addDays = (date: string, days: number) =>
   new Date(Date.parse(date) + days * dayMs).toISOString().slice(0, 10);
-export const daysBetween = (from: string, to: string) =>
+const daysBetween = (from: string, to: string) =>
   Math.round((Date.parse(to) - Date.parse(from)) / dayMs);
 
 /** Shorter ones are ordinary breaks. */
@@ -117,6 +112,7 @@ const joined = (a: TimelineShot, b: TimelineShot): TimelineShot => ({
   // Only Dink says which pet it was.
   title: a.kind === "pet" && a.title === "Pet" ? b.title : a.title,
   tier: a.tier ?? b.tier,
+  hash: a.hash ?? b.hash,
   read: a.read ?? b.read,
 });
 
@@ -346,9 +342,6 @@ export function buildTimeline(
 ): Timeline | undefined {
   const all = inOrder(shots);
   if (!all.length) return;
-  const start = dateOf(all[0]);
-  const end = daysBetween(start, dateOf(all[all.length - 1]));
-  const dayOf = (shot: TimelineShot) => daysBetween(start, dateOf(shot));
 
   // RuneLite does not say which pet it was, but the collection log may.
   const logged = all.filter(({ kind }) => kind === "collection");
@@ -363,21 +356,16 @@ export function buildTimeline(
         : undefined,
     );
 
-  const skills = new Map<string, Skill>();
+  const levels = new Map<string, number>();
   let mixedUp: Timeline["mixedUp"];
-  const deaths = new Map<number, number>();
   for (const shot of all) {
-    const day = dayOf(shot);
-    if (shot.kind === "death") deaths.set(day, (deaths.get(day) ?? 0) + 1);
     const { title } = shot;
     const number = skillLevel(shot);
     if (number === undefined) continue;
-    const skill = skills.get(title) ?? { name: title, steps: [] };
-    skills.set(title, skill);
-    const last = skill.steps.at(-1)?.[1];
+    const last = levels.get(title);
     if (last !== undefined && number < last)
       mixedUp ??= { skill: title, from: last, to: number, date: dateOf(shot) };
-    if (number !== last) skill.steps.push([day, number]);
+    levels.set(title, number);
   }
 
   const dates = [...groupBy(all, dateOf).keys()];
@@ -450,27 +438,11 @@ export function buildTimeline(
   }
 
   return {
-    start,
-    end,
     parts,
-    skills: [...skills.values()],
-    deaths,
-    total: all.length,
-    deathTotal: all.filter(({ kind }) => kind === "death").length,
+    shots: all,
     daysPlayed: dates.length,
-    gaps,
     mixedUp,
   };
-}
-
-/** What a skill's level was on a day, as far as is known. */
-export function levelOn({ steps }: Skill, day: number) {
-  let level: number | undefined;
-  for (const [from, to] of steps) {
-    if (from > day) break;
-    level = to;
-  }
-  return level;
 }
 
 /** A name with screenshots, which is a folder, a character in the account or both. */

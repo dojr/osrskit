@@ -25,7 +25,7 @@ import {
 const maxScans = 200;
 
 /** Asks the model about a picture. Nothing if it could not answer. */
-async function scan(pictures: Uint8Array[]) {
+export async function scan(pictures: Uint8Array[], questions = scanQuestions) {
   try {
     // It is not in Cloudflare's types yet.
     const run = env.AI.run.bind(env.AI) as unknown as (
@@ -39,7 +39,7 @@ async function scan(pictures: Uint8Array[]) {
           content_type: "image/webp",
           base64: Buffer.from(bytes).toString("base64"),
         })),
-        ...scanQuestions,
+        ...questions,
       }),
     );
     if (!scores) console.error("The scan gave no scores");
@@ -51,7 +51,7 @@ async function scan(pictures: Uint8Array[]) {
 }
 
 /** Counts a scan for today. Whether there was one left. */
-async function takeScan(user: string) {
+export async function takeScan(user: string) {
   const day = new Date().toISOString().slice(0, 10);
   const { meta } = await env.ACCOUNTS.prepare(
     `UPDATE users SET scans = iif(scan_day = ?2, scans, 0) + 1, scan_day = ?2
@@ -65,7 +65,7 @@ async function takeScan(user: string) {
 const bytesOf = async (file: Blob) => new Uint8Array(await file.arrayBuffer());
 
 /** What is kept, from what the browser made or else from the file itself. */
-async function readPictures(files: UploadFiles) {
+export async function readPictures(files: UploadFiles) {
   if ("original" in files) {
     const { original } = files;
     if (

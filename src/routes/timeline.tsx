@@ -1,5 +1,5 @@
 import { Checkbox } from "@base-ui/react/checkbox";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -13,7 +13,7 @@ import { ChooseShots } from "../choose-shots";
 import { ConfirmButton } from "../confirm-button";
 import { onPhone, useLinkedFile } from "../linked-file";
 import { nameKey } from "../players";
-import { getLookups, loadIds } from "../prices";
+import { getLookups } from "../prices";
 import { folderCharacter, type PriceOf } from "../runelite-screenshots";
 import {
   loadScreenshots,
@@ -21,22 +21,19 @@ import {
   useScreenshotCharacters,
   useScreenshotRows,
 } from "../screenshots";
-import { OptionSelect, Shell, tabClass } from "../shell";
+import { OptionSelect, Shell } from "../shell";
 import { fmt } from "../storage";
 import {
   buildTimeline,
   charactersOf,
-  coins,
   guessMerged,
   sourcesOf,
-  type Highlight,
   type Merged,
   type TimelineCharacter,
   type TimelineShot,
 } from "../timeline";
-import { IconIds } from "../timeline-item";
-import { TreasureMap } from "../timeline-map";
-import { SkillChart } from "../timeline-skills";
+import { Journey } from "../timeline-journey";
+import { ShareTimeline } from "../timeline-share";
 import {
   askAgain,
   forgetFolder,
@@ -48,27 +45,16 @@ import {
 import "../screenshots.css";
 import "../timeline.css";
 
-type TimelineSearch = { character?: string; view?: "skills" };
+type TimelineSearch = { character?: string };
 export const Route = createFileRoute("/timeline")({
   validateSearch: (search: Record<string, unknown>): TimelineSearch => ({
     character:
       typeof search.character === "string" && search.character
         ? search.character
         : undefined,
-    view: search.view === "skills" ? "skills" : undefined,
   }),
   head: () => ({ meta: [{ title: "Timeline | OSRSKit" }] }),
   component: TimelinePage,
-});
-
-const fullTime = new Intl.DateTimeFormat("en-US", {
-  dateStyle: "long",
-  timeStyle: "short",
-  timeZone: "UTC",
-});
-const mediumDate = new Intl.DateTimeFormat("en-US", {
-  dateStyle: "medium",
-  timeZone: "UTC",
 });
 
 const Page = ({ bar, children }: { bar?: ReactNode; children: ReactNode }) => (
@@ -212,67 +198,6 @@ function Sources({
   );
 }
 
-/** A whole picture, as large as it fits. */
-function Viewer({
-  highlight,
-  close,
-}: {
-  highlight?: Highlight;
-  close: () => void;
-}) {
-  // Stays while the window closes.
-  const [last, setLast] = useState(highlight);
-  if (highlight && highlight !== last) setLast(highlight);
-  const [picture, setPicture] = useState<{ url?: string; failed?: boolean }>(
-    {},
-  );
-  useEffect(() => {
-    if (!highlight) return;
-    let url: string | undefined;
-    let current = true;
-    highlight.shot.read?.().then(
-      (file) => {
-        if (current) setPicture({ url: (url = URL.createObjectURL(file)) });
-      },
-      () => current && setPicture({ failed: true }),
-    );
-    return () => {
-      current = false;
-      setPicture({});
-      if (url) URL.revokeObjectURL(url);
-    };
-  }, [highlight]);
-  if (!last) return null;
-  return (
-    <Dialog open={!!highlight} onOpenChange={(open) => !open && close()}>
-      <DialogContent title={last.title} className="viewer">
-        <div className="viewer-stage timeline-whole">
-          {picture.url && (
-            <img src={picture.url} alt={"Screenshot of " + last.title} />
-          )}
-          {picture.failed && (
-            <p className="open-problem" role="alert">
-              That picture isn't there anymore.
-            </p>
-          )}
-        </div>
-        <div className="viewer-about timeline-about">
-          {last.value ? (
-            <b>
-              {last.detail} ({coins(last.value)})
-            </b>
-          ) : (
-            last.detail && <b>{last.detail}</b>
-          )}
-          <time dateTime={last.shot.taken}>
-            {fullTime.format(new Date(last.shot.taken + "Z"))}
-          </time>
-        </div>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
 const latestName = ({ sources }: TimelineCharacter) =>
   folderCharacter(sources[0].name);
 
@@ -336,6 +261,7 @@ function useShots(character?: TimelineCharacter) {
           id: [hash, kind, title].join("/"),
           folder: character,
           ...{ taken, kind, title, number, value, tier },
+          hash,
           read: (small?: boolean) => savedPicture(hash, small),
         })),
       ),
@@ -368,16 +294,6 @@ function TimelinePage() {
     };
   }, []);
 
-  // Their icons can come in later.
-  const [iconId, setIconId] = useState<Awaited<ReturnType<typeof loadIds>>>();
-  useEffect(() => {
-    let current = true;
-    void loadIds().then((find) => current && setIconId(() => find));
-    return () => {
-      current = false;
-    };
-  }, []);
-
   const [choosing, setChoosing] = useState(false);
   const named = (name?: string) =>
     name &&
@@ -394,6 +310,10 @@ function TimelinePage() {
     named(players.find(({ id }) => id === player)?.name) ||
     characters?.toSorted((a, b) => count(b) - count(a))[0];
   const { shots, ...rows } = useShots(character);
+  const timeline = useMemo(
+    () => (shots && price ? buildTimeline(shots, price) : undefined),
+    [shots, price],
+  );
 
   const failed =
     !account && unreached ? (
@@ -471,39 +391,31 @@ function TimelinePage() {
               setOpen={setChoosing}
             />
           )}
+          {timeline && price && (
+            <ShareTimeline
+              key={character.id}
+              name={name}
+              timeline={timeline}
+              price={price}
+            />
+          )}
         </>
       }
     >
       <div className="timeline-head">
-        <div>
-          <h1>{name}</h1>
-          <p className="timeline-names">
-            {before.length > 0
-              ? "Before that " + before.join(", ")
-              : several && (
-                  <>
-                    Changed your name?{" "}
-                    <button onClick={() => setChoosing(true)}>
-                      Add the old one
-                    </button>
-                  </>
-                )}
-          </p>
-        </div>
-        <nav className="osrs-tabs-list" aria-label="Views">
-          {([undefined, "skills"] as const).map((view) => (
-            <Link
-              key={view ?? "journey"}
-              className={tabClass}
-              to="/timeline"
-              search={{ ...search, view }}
-              aria-current={search.view === view ? "page" : undefined}
-              data-active={search.view === view || undefined}
-            >
-              {view ? "Skills" : "Journey"}
-            </Link>
-          ))}
-        </nav>
+        <h1>{name}</h1>
+        <p className="timeline-names">
+          {before.length > 0
+            ? "Before that " + before.join(", ")
+            : several && (
+                <>
+                  Changed your name?{" "}
+                  <button onClick={() => setChoosing(true)}>
+                    Add the old one
+                  </button>
+                </>
+              )}
+        </p>
       </div>
       {failed}
       {count(character) > 0 && (pictures === "ask" || pictures === "no") && (
@@ -529,61 +441,16 @@ function TimelinePage() {
         </div>
       )}
       {price && shots ? (
-        shots.length > 0 && (
-          <IconIds value={iconId}>
-            <Views
-              // Starts over for someone else.
-              key={character.id}
-              shots={shots}
-              price={price}
-              view={search.view}
-            />
-          </IconIds>
+        timeline && (
+          <Journey
+            // Starts over for someone else.
+            key={character.id}
+            timeline={timeline}
+          />
         )
       ) : (
         <div className="empty">Loading…</div>
       )}
     </Page>
-  );
-}
-
-function Views({
-  shots,
-  price,
-  view,
-}: {
-  shots: TimelineShot[];
-  price: PriceOf;
-  view?: "skills";
-}) {
-  const timeline = useMemo(() => buildTimeline(shots, price)!, [shots, price]);
-  const { mixedUp } = timeline;
-  const [viewed, setViewed] = useState<Highlight>();
-  return (
-    <>
-      {mixedUp && (
-        <div className="alert timeline-notice" role="status">
-          <span>
-            {mixedUp.skill} goes from {mixedUp.from} down to {mixedUp.to} on{" "}
-            {mediumDate.format(new Date(mixedUp.date))}. These may be of two
-            characters. Check what is ticked under Sources.
-          </span>
-        </div>
-      )}
-      {view === "skills" ? (
-        timeline.skills.length ? (
-          <SkillChart timeline={timeline} />
-        ) : (
-          <div className="empty">There are no screenshots of levels.</div>
-        )
-      ) : (
-        <TreasureMap timeline={timeline} view={setViewed} />
-      )}
-      <p className="timeline-basis">
-        From {fmt(timeline.total)} screenshots, over {fmt(timeline.daysPlayed)}{" "}
-        days. Anything without one is missing.
-      </p>
-      <Viewer highlight={viewed} close={() => setViewed(undefined)} />
-    </>
   );
 }

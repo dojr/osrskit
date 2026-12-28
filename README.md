@@ -160,7 +160,7 @@ Before anything is stored, Cloudflare's [Clef-flash](https://developers.cloudfla
 | `reject` | The game at most 0.25, or photo or nudity at least 0.7                                                  | Not stored, and the browser says so |
 | `review` | Anything else, and whenever the model could not answer                                                  | Stored                              |
 
-All of them are only shown to whoever uploaded them, so `pass` and `review` make no difference yet. They are there for showing pictures to others, which should only ever be done with `pass`, or after someone has looked at it. The verdict and scores are in the `screenshots` table. Pictures from Dink have not been checked and have no verdict.
+Whoever uploaded them sees all of them. Others never do. A [timeline that was shared](#sharing-a-timeline) shows copies of some, which are checked on their own. The verdict and scores are in the `screenshots` table. Pictures from Dink have no verdict, as only their owner sees them.
 
 The limits are from a test on 428 pictures, set on one half and tried on the other. There, all 98 screenshots passed, and one of 108 others did, from Realm of the Mad God. All of the screenshots were from one player's computers, so other layouts may be sent to review more often. It cannot tell whose screenshot it is or whether it was edited, and offensive chat, real nudity and gore were not tested.
 
@@ -229,9 +229,9 @@ Loot Tracker starts again from zero when it is reset, or for a source without lo
 
 [Timeline](http://localhost:5174/timeline) shows a character's progress from their screenshots. It goes by what each was taken for, and has two sources. Whoever is logged in gets the ones in their account, as on [Screenshots](#screenshots). Anyone can choose RuneLite's folder, which works without logging in and uploads nothing.
 
-**Journey** is a map with a stop for each month. The mark on a stop lists what happened in it by day. **Skills** shows when each skill reached what level and the deaths of each week.
+It is a map with a stop for each month. The mark on a stop lists what happened in it by day.
 
-The folder is the same as for [Uploads](#uploads) and its names are read the same way. All the timeline knows is what there is a screenshot of. A level without one is missing, and a skill is unknown until its first. Two weeks or more without any are shown as a gap.
+The folder is the same as for [Uploads](#uploads) and its names are read the same way. All the timeline knows is what there is a screenshot of. A level without one is missing. Two weeks or more without any are shown as a gap.
 
 Items have their icon and their value beside them, and are bold from 1M. The value is in the colors that RuneLite's Ground Items plugin starts with: above 20K, 100K, 1M and 10M. They are darker on the map to be readable. Drops have what RuneLite wrote, which is what they were worth at the time, and everything else has today's guide price. Untradeable items have neither. The stops say what level skills ended the month at, with the skillcape beside those that got to 99. They only have the icons of a month's best items. Pets and fire capes come first, then the most valuable, and rare untradeables count as about 3M. Which those are is in `src/timeline.ts`. Pointing at one, or at a photo, says what it is, its value and when it was, and clicking it shows its picture.
 
@@ -241,7 +241,30 @@ What is in both sources counts once, and so does what both RuneLite and [Dink](#
 
 The names in the folder, and which belong together, are kept in the browser's IndexedDB until **Remove folder**. Chromium also keeps access to the folder, so the page finds new screenshots by itself, after asking again if the browser wants that. In other browsers the timeline stays, but the folder has to be chosen again to see its pictures. Nothing from the account is kept there, apart from the names of what was ticked by hand.
 
-`src/timeline.ts` works everything out, `src/timeline-state.ts` holds and keeps the folder, `src/screenshots.ts` loads the account's, and `src/routes/timeline.tsx` is the page. The map and the skills are in `src/timeline-map.tsx` and `src/timeline-skills.tsx`. Run `npm test` to test how it is read and counted.
+`src/timeline.ts` works everything out, `src/timeline-state.ts` holds and keeps the folder, `src/screenshots.ts` loads the account's, and `src/routes/timeline.tsx` is the page. The map is in `src/timeline-map.tsx`, inside `src/timeline-journey.tsx`. Run `npm test` to test how it is read and counted.
+
+### Sharing a timeline
+
+**Share** on the page has two ways to let others see the map as it is at that moment. Later screenshots do not change it.
+
+- **A link for now** works for up to 24 hours, such as `/timeline/link/<id>`, and needs no account. The page says that it is not verified, as anyone can write any name in their files.
+- **A page that stays** is at the character's name, such as `/timeline/Zezima`. It needs an account and a proof that the character is theirs. It changes when they press **Update page** and is gone when they press **Take down**.
+
+What was shared is what each screenshot was taken for, with what the items were worth then. The browser builds the map from that again. Folder names and old names are left out.
+
+Pictures are only shown if **Show my pictures** is ticked, and then only those on the map that are in the account. Others get copies, never the screenshots themselves. The browser makes them and covers the chat, with private messages above it, and leaves out the title bar and RuneLite's side panel, as those show names. Press a picture in the dialog to change that, to drag boxes over anything else or to leave it out. **Use for all** does the same to every picture, apart from the boxes. The browser keeps these choices in its local storage.
+
+`src/picture-parts.ts` finds the chat by the row of buttons below it, at any size. It found it in 1,214 of 1,216 screenshots from one player. For the others it covers where the chat should be, so look through the pictures before sharing. Names can also be elsewhere, such as above players.
+
+The server [checks](#uploads) each copy like an upload, which counts towards the 200 a day, and only keeps those that pass. The question about pasted pictures is worded differently for them in `src/scan.ts`, as the covers were mistaken for one in 8 of 119 screenshots. With that wording all 119 passed, all 45 with a photo or program pasted in were still caught, and 2 of 168 pictures of other things passed, both of other games. Copies are used again until something about them changes. They are at `<user ID>/shared/` in the bucket and in the `shared_pictures` table, and are deleted with their screenshot. Those over 30 days old that no timeline shows are deleted when their owner opens the dialog.
+
+To prove that a character is theirs, someone has to gain XP in two skills that the site picks, at most 2,000 in each and none in any other, and log out. The server compares the game's [hiscores](https://secure.runescape.com/m=hiscore_oldschool/overall) from before and after. Only someone who can play the character can do that, and nothing that a browser or plugin sends is trusted. There are 30 minutes for it, and one account can start ten checks a day, so that waiting for another player to happen to do the same gets nobody far. Characters have to be ranked in two of the skills in `src/hiscores.ts`, and those of special worlds cannot be proved.
+
+Names can change hands in the game. Whoever proved one last has it, and the page of whoever had it before is deleted.
+
+Timelines are in the `ACCOUNTS` database and links in there are deleted once they expired, when the next one is made. An account can have 20 links at once, and everyone without one 100 together. To take a page down for someone, delete its row in `timelines`, or in `verified_names` to also have them prove it again.
+
+`src/timelines.server.ts` stores and checks, `src/shared-timeline.ts` is what a shared timeline is written as, `src/timeline-share.tsx` is the dialog, `src/choose-pictures.tsx` the pictures in it, `src/picture-copy.ts` makes the copies and `src/shared-timeline-page.tsx` the page that others see.
 
 ## FAQ
 

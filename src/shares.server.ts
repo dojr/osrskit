@@ -22,7 +22,7 @@ type Details = {
 type StoredPreview = Omit<Preview, "items"> & { items: string[] };
 
 /** 96 random bits, so that links cannot be guessed. */
-const newId = () =>
+export const newId = () =>
   btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(12))))
     .replaceAll("+", "-")
     .replaceAll("/", "_");

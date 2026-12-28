@@ -12,6 +12,7 @@ import {
   readPreview,
   readShare,
 } from "./shares.server";
+import { deleteLink } from "./timelines.server";
 
 /** The text of a storage.json last changed then. */
 export type SharedExport = { text: string; modified: number };
@@ -53,6 +54,11 @@ const remove = createServerFn({ method: "POST" })
     strings(data, "id", "secret"),
   )
   .handler(({ data }) => deleteShare(data));
+const removeTimeline = createServerFn({ method: "POST" })
+  .validator((data: { id: string; secret: string }) =>
+    strings(data, "id", "secret"),
+  )
+  .handler(({ data }) => deleteLink(data));
 
 // ---------- Links created in this browser ----------
 
@@ -61,6 +67,8 @@ export type OwnShare = NewShare & {
   character?: string;
   /** The only location in it, unless it is the whole export. */
   place?: string;
+  /** Set for links to a timeline. */
+  timeline?: true;
 };
 
 const storageKey = "osrskit:shares";
@@ -93,14 +101,28 @@ function subscribe(listener: () => void) {
   };
 }
 
-/** The links created in this browser that still work, newest first. */
-export function useOwnShares(now: number) {
+/**
+ * The links created in this browser that still work, newest first. Either those
+ * to timelines or those to exports.
+ */
+export function useOwnShares(now: number, timelines = false) {
   const text = useSyncExternalStore(subscribe, read, () => "[]");
   return useMemo(
-    () => parse(text).filter(({ expires }) => expires > now),
-    [text, now],
+    () =>
+      parse(text).filter(
+        ({ expires, timeline }) => expires > now && !!timeline === timelines,
+      ),
+    [text, now, timelines],
   );
 }
+
+/** Remembers a new link, so that it can be deleted here. */
+export const keepShare = (share: OwnShare) =>
+  write([
+    share,
+    // Expired ones are only needed until here.
+    ...parse(read()).filter(({ expires }) => expires > Date.now()),
+  ]);
 
 /** Uploads a copy of the export, or of one location in it. */
 export async function shareExport(
@@ -127,25 +149,17 @@ export async function shareExport(
       ),
     },
   });
-  write([
-    {
-      ...share,
-      character,
-      place: place?.name,
-    },
-    // Expired ones are only needed until here.
-    ...parse(read()).filter(({ expires }) => expires > Date.now()),
-  ]);
+  keepShare({ ...share, character, place: place?.name });
 }
 
 /** Deletes the shared copy, so that its link stops working. */
-export async function unshare({ id, secret }: OwnShare) {
-  await remove({ data: { id, secret } });
+export async function unshare({ id, secret, timeline }: OwnShare) {
+  await (timeline ? removeTimeline : remove)({ data: { id, secret } });
   write(parse(read()).filter((share) => share.id !== id));
 }
 
-export const shareUrl = ({ id }: OwnShare) =>
-  location.origin + "/storage-log?share=" + id;
+export const shareUrl = ({ id, timeline }: OwnShare) =>
+  location.origin + (timeline ? "/timeline/link/" : "/storage-log?share=") + id;
 
 // ---------- What chats show with a link ----------
 

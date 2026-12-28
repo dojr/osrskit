@@ -8,18 +8,12 @@
   gap: calc(8 * var(--osrs-px));
 }
 .timeline-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: calc(4 * var(--osrs-px)) calc(12 * var(--osrs-px));
   padding-top: calc(4 * var(--osrs-px));
 }
 .page-open :is(h1, h2, h3) {
   font-family: var(--osrs-font-bold);
 }
-.timeline-head h1,
-.skill-chart h2 {
+.timeline-head h1 {
   font-size: calc(32 * var(--osrs-px));
   line-height: calc(32 * var(--osrs-px));
 }
@@ -33,9 +27,6 @@
 }
 .timeline-names button:is(:hover, :focus-visible) {
   color: var(--osrs-white);
-}
-.timeline-head .osrs-tab {
-  padding-inline: calc(12 * var(--osrs-px));
 }
 .timeline-notice {
   justify-content: center;
@@ -424,104 +415,8 @@
   color: var(--ink-red);
 }
 
-/* ---------- Every skill ---------- */
-.skill-chart {
-  padding: calc(12 * var(--osrs-px));
-  color: #c9c0ad;
-  background: #1c1915;
-  border-radius: calc(4 * var(--osrs-px));
-}
-.skill-chart h2 {
-  color: var(--osrs-orange);
-}
-.skill-key {
-  display: flex;
-  flex-wrap: wrap;
-  gap: calc(3 * var(--osrs-px)) calc(12 * var(--osrs-px));
-  margin-block: calc(6 * var(--osrs-px)) calc(10 * var(--osrs-px));
-}
-.skill-key li {
-  display: flex;
-  align-items: center;
-  gap: calc(4 * var(--osrs-px));
-}
-.skill-key i {
-  width: calc(10 * var(--osrs-px));
-  height: calc(10 * var(--osrs-px));
-}
-.skill-key i.skill-deaths {
-  background: #c2503f;
-}
-.skill-key i.skill-gap {
-  background: #75695a;
-}
-.skill-plot {
-  position: relative;
-}
-.skill-plot svg {
-  display: block;
-  width: 100%;
-  /* A finger along it reads it, and up or down still scrolls. */
-  touch-action: pan-y;
-}
-.skill-plot text {
-  font-size: 16px;
-  fill: var(--osrs-white);
-}
-.skill-plot .skill-note {
-  fill: #c9c0ad;
-}
-.skill-plot line {
-  stroke: #544b40;
-}
-.skill-plot line.skill-cross {
-  stroke: var(--osrs-white);
-  opacity: 0.7;
-}
-.skill-plot rect.skill-gap {
-  fill: #1c1915;
-  opacity: 0.62;
-}
-.skill-plot rect.skill-deaths {
-  fill: #c2503f;
-}
-.skill-tip {
-  position: absolute;
-  z-index: 1;
-  display: flex;
-  flex-direction: column;
-  gap: calc(2 * var(--osrs-px));
-  padding: calc(5 * var(--osrs-px)) calc(7 * var(--osrs-px));
-  white-space: nowrap;
-  background: #0d0c0a;
-  box-shadow: 0 0 0 var(--osrs-px) #544b40;
-  pointer-events: none;
-}
-.skill-tip b {
-  color: var(--osrs-white);
-}
-.skill-chart details {
-  margin-top: calc(10 * var(--osrs-px));
-}
-.skill-chart summary {
-  color: var(--osrs-orange);
-  cursor: pointer;
-}
-.skill-chart table {
-  margin-top: calc(6 * var(--osrs-px));
-  text-align: left;
-}
-.skill-chart :is(td, th) {
-  padding: calc(1 * var(--osrs-px)) calc(16 * var(--osrs-px))
-    calc(1 * var(--osrs-px)) 0;
-}
-.skill-chart td {
-  color: var(--osrs-white);
-}
-
 @media (max-width: 760px) {
   .timeline-head h1,
-  .skill-chart h2,
   .timeline-welcome h2 {
     line-height: calc(28 * var(--osrs-px));
   }
@@ -541,4 +436,132 @@
   .map-photo + .map-photo {
     display: none;
   }
+}
+
+/* ---------- Sharing ---------- */
+.share-dialog
+  section
+  > :is(p, ol, .share-actions, .share-failed, .share-options) {
+  margin: calc(4 * var(--osrs-px)) auto 0;
+}
+.share-dialog section > .osrs-button {
+  margin-top: calc(6 * var(--osrs-px));
+}
+.share-dialog .share-actions {
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+}
+.share-dialog p a {
+  color: var(--osrs-white);
+  overflow-wrap: anywhere;
+  text-decoration: underline;
+}
+.share-dialog p a:is(:hover, :focus-visible) {
+  color: var(--osrs-yellow);
+}
+.share-address {
+  color: var(--osrs-white);
+  overflow-wrap: anywhere;
+}
+.share-failed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: calc(4 * var(--osrs-px)) calc(8 * var(--osrs-px));
+}
+.share-steps {
+  padding-left: calc(16 * var(--osrs-px));
+  text-align: left;
+  list-style: decimal;
+}
+.share-steps b {
+  color: var(--osrs-white);
+}
+.share-shots {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: calc(3 * var(--osrs-px));
+  width: 100%;
+  max-height: calc(150 * var(--osrs-px));
+  padding: calc(3 * var(--osrs-px));
+  overflow-y: auto;
+  background: rgb(0 0 0 / 0.2);
+}
+.share-shots button {
+  display: block;
+  width: 100%;
+  outline: none;
+}
+.share-shots canvas {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  background: rgb(0 0 0 / 0.3);
+}
+.share-missing {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 10;
+}
+.share-shots [data-out] canvas,
+.share-canvas[data-out] canvas {
+  opacity: 0.25;
+  filter: grayscale(1);
+}
+.share-shots button:is(:hover, :focus-visible) {
+  box-shadow: 0 0 0 calc(1 * var(--osrs-px)) var(--osrs-yellow);
+}
+.share-editor-window {
+  display: flex;
+  flex-direction: column;
+  width: fit-content;
+  max-width: calc(100% - 1rem);
+  max-height: calc(100dvh - 1rem);
+  text-align: center;
+}
+.share-editor {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(6 * var(--osrs-px));
+  min-height: 0;
+  padding: calc(2 * var(--osrs-px)) calc(4 * var(--osrs-px))
+    calc(4 * var(--osrs-px));
+}
+.share-canvas {
+  position: relative;
+  min-height: 0;
+}
+.share-canvas canvas {
+  display: block;
+  max-width: 100%;
+  /* Leaves room for everything below it. */
+  max-height: calc(100dvh - 1rem - 130 * var(--osrs-px));
+  cursor: crosshair;
+  touch-action: none;
+}
+.share-drag {
+  position: absolute;
+  pointer-events: none;
+  background: rgb(36 29 22 / 0.7);
+  outline: calc(1 * var(--osrs-px)) solid var(--osrs-yellow);
+}
+.share-hide {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: calc(4 * var(--osrs-px)) calc(12 * var(--osrs-px));
+}
+.share-hide label {
+  display: flex;
+  align-items: center;
+  gap: calc(4 * var(--osrs-px));
+  cursor: pointer;
+}
+.share-editor .share-actions {
+  flex-wrap: wrap;
+  justify-content: center;
 }

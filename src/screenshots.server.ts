@@ -1,6 +1,6 @@
 import { env } from "cloudflare:workers";
 import { requireUser, sessionUser, unused } from "./account.server";
-import { originalKey, pictureKeys } from "./pictures.server";
+import { copyKeys, originalKey, pictureKeys } from "./pictures.server";
 import type { ScreenshotCursor } from "./screenshot-list";
 import type { ScreenshotCharacter } from "./screenshots";
 
@@ -59,8 +59,16 @@ export async function listScreenshots(
 /** Deletes a picture, whatever it was taken for. */
 export async function removeScreenshot(hash: string) {
   const { id } = await requireUser();
+  const { results: copies } = await env.ACCOUNTS.prepare(
+    "SELECT id FROM shared_pictures WHERE user_id = ? AND hash = ?",
+  )
+    .bind(id, hash)
+    .all<{ id: string }>();
   // First, as it can be tried again for as long as it is listed.
-  await env.SCREENSHOTS.delete(pictureKeys(id, hash));
+  await env.SCREENSHOTS.delete([
+    ...pictureKeys(id, hash),
+    ...copies.flatMap((copy) => copyKeys(id, copy.id)),
+  ]);
   await env.ACCOUNTS.batch([
     env.ACCOUNTS.prepare(
       "DELETE FROM screenshots WHERE user_id = ? AND hash = ?",

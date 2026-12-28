@@ -24,7 +24,11 @@ import { Route as ConvertIndexRouteImport } from './routes/convert.index'
 import { Route as DinkTokenRouteImport } from './routes/dink.$token'
 import { Route as ScreenshotFileRouteImport } from './routes/screenshot.$file'
 import { Route as ShareImageIdRouteImport } from './routes/share-image.$id'
+import { Route as TimelineDataIdRouteImport } from './routes/timeline-data.$id'
+import { Route as TimelineNameRouteImport } from './routes/timeline_.$name'
 import { Route as ConvertUserHashRouteImport } from './routes/convert.$user.$hash'
+import { Route as TimelinePictureIdFileRouteImport } from './routes/timeline-picture.$id.$file'
+import { Route as TimelineLinkIdRouteImport } from './routes/timeline_.link.$id'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -101,9 +105,29 @@ const ShareImageIdRoute = ShareImageIdRouteImport.update({
   path: '/share-image/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TimelineDataIdRoute = TimelineDataIdRouteImport.update({
+  id: '/timeline-data/$id',
+  path: '/timeline-data/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TimelineNameRoute = TimelineNameRouteImport.update({
+  id: '/timeline_/$name',
+  path: '/timeline/$name',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ConvertUserHashRoute = ConvertUserHashRouteImport.update({
   id: '/convert/$user/$hash',
   path: '/convert/$user/$hash',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TimelinePictureIdFileRoute = TimelinePictureIdFileRouteImport.update({
+  id: '/timeline-picture/$id/$file',
+  path: '/timeline-picture/$id/$file',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TimelineLinkIdRoute = TimelineLinkIdRouteImport.update({
+  id: '/timeline_/link/$id',
+  path: '/timeline/link/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
 
@@ -122,8 +146,12 @@ export interface FileRoutesByFullPath {
   '/dink/$token': typeof DinkTokenRoute
   '/screenshot/$file': typeof ScreenshotFileRoute
   '/share-image/$id': typeof ShareImageIdRoute
+  '/timeline-data/$id': typeof TimelineDataIdRoute
+  '/timeline/$name': typeof TimelineNameRoute
   '/convert/': typeof ConvertIndexRoute
   '/convert/$user/$hash': typeof ConvertUserHashRoute
+  '/timeline-picture/$id/$file': typeof TimelinePictureIdFileRoute
+  '/timeline/link/$id': typeof TimelineLinkIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -140,8 +168,12 @@ export interface FileRoutesByTo {
   '/dink/$token': typeof DinkTokenRoute
   '/screenshot/$file': typeof ScreenshotFileRoute
   '/share-image/$id': typeof ShareImageIdRoute
+  '/timeline-data/$id': typeof TimelineDataIdRoute
+  '/timeline/$name': typeof TimelineNameRoute
   '/convert': typeof ConvertIndexRoute
   '/convert/$user/$hash': typeof ConvertUserHashRoute
+  '/timeline-picture/$id/$file': typeof TimelinePictureIdFileRoute
+  '/timeline/link/$id': typeof TimelineLinkIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -159,8 +191,12 @@ export interface FileRoutesById {
   '/dink/$token': typeof DinkTokenRoute
   '/screenshot/$file': typeof ScreenshotFileRoute
   '/share-image/$id': typeof ShareImageIdRoute
+  '/timeline-data/$id': typeof TimelineDataIdRoute
+  '/timeline_/$name': typeof TimelineNameRoute
   '/convert/': typeof ConvertIndexRoute
   '/convert/$user/$hash': typeof ConvertUserHashRoute
+  '/timeline-picture/$id/$file': typeof TimelinePictureIdFileRoute
+  '/timeline_/link/$id': typeof TimelineLinkIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -179,8 +215,12 @@ export interface FileRouteTypes {
     | '/dink/$token'
     | '/screenshot/$file'
     | '/share-image/$id'
+    | '/timeline-data/$id'
+    | '/timeline/$name'
     | '/convert/'
     | '/convert/$user/$hash'
+    | '/timeline-picture/$id/$file'
+    | '/timeline/link/$id'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -197,8 +237,12 @@ export interface FileRouteTypes {
     | '/dink/$token'
     | '/screenshot/$file'
     | '/share-image/$id'
+    | '/timeline-data/$id'
+    | '/timeline/$name'
     | '/convert'
     | '/convert/$user/$hash'
+    | '/timeline-picture/$id/$file'
+    | '/timeline/link/$id'
   id:
     | '__root__'
     | '/'
@@ -215,8 +259,12 @@ export interface FileRouteTypes {
     | '/dink/$token'
     | '/screenshot/$file'
     | '/share-image/$id'
+    | '/timeline-data/$id'
+    | '/timeline_/$name'
     | '/convert/'
     | '/convert/$user/$hash'
+    | '/timeline-picture/$id/$file'
+    | '/timeline_/link/$id'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -234,8 +282,12 @@ export interface RootRouteChildren {
   DinkTokenRoute: typeof DinkTokenRoute
   ScreenshotFileRoute: typeof ScreenshotFileRoute
   ShareImageIdRoute: typeof ShareImageIdRoute
+  TimelineDataIdRoute: typeof TimelineDataIdRoute
+  TimelineNameRoute: typeof TimelineNameRoute
   ConvertIndexRoute: typeof ConvertIndexRoute
   ConvertUserHashRoute: typeof ConvertUserHashRoute
+  TimelinePictureIdFileRoute: typeof TimelinePictureIdFileRoute
+  TimelineLinkIdRoute: typeof TimelineLinkIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -345,11 +397,39 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ShareImageIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/timeline-data/$id': {
+      id: '/timeline-data/$id'
+      path: '/timeline-data/$id'
+      fullPath: '/timeline-data/$id'
+      preLoaderRoute: typeof TimelineDataIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/timeline_/$name': {
+      id: '/timeline_/$name'
+      path: '/timeline/$name'
+      fullPath: '/timeline/$name'
+      preLoaderRoute: typeof TimelineNameRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/convert/$user/$hash': {
       id: '/convert/$user/$hash'
       path: '/convert/$user/$hash'
       fullPath: '/convert/$user/$hash'
       preLoaderRoute: typeof ConvertUserHashRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/timeline-picture/$id/$file': {
+      id: '/timeline-picture/$id/$file'
+      path: '/timeline-picture/$id/$file'
+      fullPath: '/timeline-picture/$id/$file'
+      preLoaderRoute: typeof TimelinePictureIdFileRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/timeline_/link/$id': {
+      id: '/timeline_/link/$id'
+      path: '/timeline/link/$id'
+      fullPath: '/timeline/link/$id'
+      preLoaderRoute: typeof TimelineLinkIdRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -370,8 +450,12 @@ const rootRouteChildren: RootRouteChildren = {
   DinkTokenRoute: DinkTokenRoute,
   ScreenshotFileRoute: ScreenshotFileRoute,
   ShareImageIdRoute: ShareImageIdRoute,
+  TimelineDataIdRoute: TimelineDataIdRoute,
+  TimelineNameRoute: TimelineNameRoute,
   ConvertIndexRoute: ConvertIndexRoute,
   ConvertUserHashRoute: ConvertUserHashRoute,
+  TimelinePictureIdFileRoute: TimelinePictureIdFileRoute,
+  TimelineLinkIdRoute: TimelineLinkIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
