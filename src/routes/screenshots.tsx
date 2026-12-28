@@ -50,7 +50,7 @@ import {
   usePicked,
 } from "../features/timeline/timeline-sources";
 import { useTimeline } from "../features/timeline/timeline-state";
-import { UploadDialog } from "../features/screenshots/upload-dialog";
+import { UploadDialog } from "../features/screenshots/upload-button";
 import "../features/screenshots/screenshots.css";
 
 const screenshotTabKeys = Object.keys(screenshotTabs) as [

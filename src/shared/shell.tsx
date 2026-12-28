@@ -18,7 +18,7 @@ import {
   ShareNotice,
   ShareStatus,
 } from "../features/storage/file-status";
-import { AccountButton } from "../features/account/account-dialog";
+import { AccountButton } from "../features/account/account-button";
 import { Logo } from "./logo";
 import { PlayersMenu } from "../features/storage/players-menu";
 
