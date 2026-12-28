@@ -1,4 +1,13 @@
 import { env } from "cloudflare:workers";
+import { and, eq, sql } from "drizzle-orm";
+import type { BatchItem } from "drizzle-orm/batch";
+import {
+  characters,
+  db,
+  screenshotEvents,
+  screenshots,
+  users,
+} from "../../db";
 import { requireUser } from "../account/account.server";
 import { nameKey } from "../storage/players";
 import {
@@ -53,12 +62,18 @@ export async function scan(pictures: Uint8Array[], questions = scanQuestions) {
 /** Counts a scan for today. Whether there was one left. */
 export async function takeScan(user: string) {
   const day = new Date().toISOString().slice(0, 10);
-  const { meta } = await env.ACCOUNTS.prepare(
-    `UPDATE users SET scans = iif(scan_day = ?2, scans, 0) + 1, scan_day = ?2
-     WHERE id = ?1 AND (scan_day IS NOT ?2 OR scans < ?3)`,
-  )
-    .bind(user, day, maxScans)
-    .run();
+  const { meta } = await db()
+    .update(users)
+    .set({
+      scans: sql`iif(${users.scanDay} = ${day}, ${users.scans}, 0) + 1`,
+      scanDay: day,
+    })
+    .where(
+      and(
+        eq(users.id, user),
+        sql`(${users.scanDay} IS NOT ${day} OR ${users.scans} < ${maxScans})`,
+      ),
+    );
   return meta.changes > 0;
 }
 
@@ -99,17 +114,20 @@ export async function addUpload(
   // On its own, so that the rest of the site goes on working meanwhile.
   const { id: user } = await requireUser("upload:");
   const { character, hash, kind, taken, title, number, value } = about;
-  const uploaded =
-    "SELECT count(*) FROM screenshots WHERE user_id = ?1 AND uploaded = 1";
-  const known = await env.ACCOUNTS.prepare(
-    `SELECT (${uploaded}) AS uploaded, EXISTS
-       (SELECT 1 FROM screenshots WHERE user_id = ?1 AND hash = ?2) AS saved`,
-  )
-    .bind(user, hash)
-    .first<{ uploaded: number; saved: number }>();
+  const database = db();
+  const uploaded = sql`SELECT count(*) FROM ${screenshots}
+    WHERE ${screenshots.userId} = ${user} AND ${screenshots.uploaded} = 1`;
+  const saved = sql`EXISTS (SELECT 1 FROM ${screenshots}
+    WHERE ${screenshots.userId} = ${user} AND ${screenshots.hash} = ${hash})`;
+  const [known] = await database
+    .select({
+      uploaded: sql<number>`(${uploaded})`,
+      saved: sql<number>`${saved}`,
+    })
+    .from(sql`(SELECT 1)`);
 
   const keys = pictureKeys(user, hash);
-  const statements = [];
+  const statements: BatchItem<"sqlite">[] = [];
   // The same one can be of several things.
   if (!known?.saved) {
     if (known && known.uploaded >= maxUploads) throw Error("No room");
@@ -121,39 +139,42 @@ export async function addUpload(
     await storePictures(keys, pictures);
     statements.push(
       // Checked again, as others may have come in meanwhile.
-      env.ACCOUNTS.prepare(
-        `INSERT INTO screenshots
-           (user_id, hash, width, height, uploaded, verdict, scores)
-         SELECT id, ?2, ?3, ?4, 1, ?5, ?6 FROM users
-         WHERE id = ?1 AND (${uploaded}) < ?7 ON CONFLICT DO NOTHING`,
-      ).bind(
-        user,
-        hash,
-        pictures.width,
-        pictures.height,
-        verdict,
-        scores ? JSON.stringify(scores) : null,
-        maxUploads,
-      ),
+      database
+        .insert(screenshots)
+        .select(
+          sql`SELECT ${users.id}, ${hash}, ${pictures.width}, ${pictures.height},
+              0, 1, ${verdict}, ${scores ? JSON.stringify(scores) : null}, NULL
+            FROM ${users}
+            WHERE ${users.id} = ${user} AND (${uploaded}) < ${maxUploads}`,
+        )
+        .onConflictDoNothing(),
     );
   }
-  const saved =
-    "EXISTS (SELECT 1 FROM screenshots WHERE user_id = ?1 AND hash = ?2)";
-  const results = await env.ACCOUNTS.batch([
+  const [first, ...rest]: BatchItem<"sqlite">[] = [
     ...statements,
-    env.ACCOUNTS.prepare(
-      `INSERT INTO characters (id, user_id, key, name)
-       SELECT ?3, ?1, ?4, ?5 WHERE ${saved} ON CONFLICT DO NOTHING`,
-    ).bind(user, hash, crypto.randomUUID(), nameKey(character), character),
-    env.ACCOUNTS.prepare(
-      `INSERT INTO screenshot_events
-         (character_id, kind, taken, title, user_id, hash, number, value)
-       SELECT id, ?3, ?4, ?5, ?1, ?2, ?6, ?7 FROM characters
-       WHERE user_id = ?1 AND key = ?8 AND ${saved} ON CONFLICT DO NOTHING`,
-    ).bind(user, hash, kind, taken, title, number, value, nameKey(character)),
-    env.ACCOUNTS.prepare(`SELECT ${saved} AS saved`).bind(user, hash),
-  ]);
-  if (!(results.at(-1)!.results as { saved: number }[])[0].saved) {
+    database
+      .insert(characters)
+      .select(
+        sql`SELECT ${crypto.randomUUID()}, ${user}, ${nameKey(character)}, ${character}
+          WHERE ${saved}`,
+      )
+      .onConflictDoNothing(),
+    database
+      .insert(screenshotEvents)
+      .select(
+        sql`SELECT ${characters.id}, ${kind}, ${taken}, ${title},
+            ${user}, ${hash}, ${number}, ${value}, NULL
+          FROM ${characters}
+          WHERE ${characters.userId} = ${user}
+            AND ${characters.key} = ${nameKey(character)}
+            AND ${saved}`,
+      )
+      .onConflictDoNothing(),
+    database.select({ saved: sql<number>`${saved}` }).from(sql`(SELECT 1)`),
+  ];
+  const results = await database.batch([first, ...rest]);
+  const [check] = results.at(-1) as { saved: number }[];
+  if (!check?.saved) {
     // Nothing lists it, so nothing could delete it later.
     await env.SCREENSHOTS.delete(keys);
     throw Error("No room");

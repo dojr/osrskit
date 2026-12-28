@@ -1,4 +1,13 @@
 import { env } from "cloudflare:workers";
+import { and, asc, desc, eq, isNotNull, sql } from "drizzle-orm";
+import {
+  characters,
+  db,
+  pastNames,
+  screenshotEvents,
+  screenshots,
+  sharedPictures,
+} from "../../db";
 import { requireUser, sessionUser, unused } from "../account/account.server";
 import { copyKeys, originalKey, pictureKeys } from "./pictures.server";
 import type { ScreenshotCursor } from "./screenshot-list";
@@ -10,24 +19,38 @@ const pageSize = 2000;
 /** Everyone in the account who has screenshots, the latest first. */
 export async function listCharacters() {
   const { id } = await requireUser();
-  const { results } = await env.ACCOUNTS.prepare(
-    `SELECT id, name, latest,
-       (SELECT json_group_array(name) FROM
-          (SELECT name FROM past_names WHERE character_id = found.id
-           ORDER BY until DESC)) AS past
-     FROM (
-       SELECT id, key, name,
-         (SELECT max(taken) FROM screenshot_events
-          WHERE character_id = characters.id) AS latest
-       FROM characters WHERE user_id = ?) AS found
-     WHERE latest IS NOT NULL ORDER BY latest DESC, key`,
-  )
-    .bind(id)
-    .all<Omit<ScreenshotCharacter, "past"> & { past: string }>();
-  return results.map(({ past, ...character }): ScreenshotCharacter => ({
-    ...character,
-    past: JSON.parse(past),
-  }));
+  const database = db();
+  const found = database
+    .select({
+      id: characters.id,
+      key: characters.key,
+      name: characters.name,
+      latest: sql<string | null>`(SELECT max(${screenshotEvents.taken}) FROM ${screenshotEvents}
+        WHERE ${screenshotEvents.characterId} = ${characters.id})`.as("latest"),
+    })
+    .from(characters)
+    .where(eq(characters.userId, id))
+    .as("found");
+  const results = await database
+    .select({
+      id: found.id,
+      name: found.name,
+      latest: found.latest,
+      past: sql<string>`(SELECT json_group_array(name) FROM
+        (SELECT ${pastNames.name} AS name FROM ${pastNames}
+         WHERE ${pastNames.characterId} = ${found.id}
+         ORDER BY ${pastNames.until} DESC))`,
+    })
+    .from(found)
+    .where(isNotNull(found.latest))
+    .orderBy(desc(found.latest), asc(found.key));
+  return results.map(
+    ({ past, latest, ...character }): ScreenshotCharacter => ({
+      ...character,
+      latest: latest!,
+      past: JSON.parse(past),
+    }),
+  );
 }
 
 /**
@@ -40,43 +63,74 @@ export async function listScreenshots(
   after?: ScreenshotCursor,
 ) {
   const { id } = await requireUser();
-  const list = await env.ACCOUNTS.prepare(
-    `SELECT json_group_array(json_array(
-         taken, kind, title, hash, number, value, width, height, tier)) AS list
-     FROM (
-       SELECT taken, kind, title, hash, number, value, width, height, tier
-       FROM screenshot_events JOIN screenshots USING (user_id, hash)
-       WHERE character_id =
-           (SELECT id FROM characters WHERE id = ? AND user_id = ?)
-         ${after ? "AND (taken, kind, title, hash) < (?, ?, ?, ?)" : ""}
-       ORDER BY taken DESC, kind DESC, title DESC, hash DESC LIMIT ?)`,
-  )
-    .bind(character, id, ...(after ?? []), pageSize)
-    .first<string>("list");
-  return { list: list ?? "[]", pageSize };
+  const database = db();
+  const rows = database
+    .select({
+      taken: screenshotEvents.taken,
+      kind: screenshotEvents.kind,
+      title: screenshotEvents.title,
+      hash: screenshotEvents.hash,
+      number: screenshotEvents.number,
+      value: screenshotEvents.value,
+      width: screenshots.width,
+      height: screenshots.height,
+      tier: screenshotEvents.tier,
+    })
+    .from(screenshotEvents)
+    .innerJoin(
+      screenshots,
+      and(
+        eq(screenshots.userId, screenshotEvents.userId),
+        eq(screenshots.hash, screenshotEvents.hash),
+      ),
+    )
+    .where(
+      and(
+        sql`${screenshotEvents.characterId} = (SELECT ${characters.id} FROM ${characters} WHERE ${characters.id} = ${character} AND ${characters.userId} = ${id})`,
+        after
+          ? sql`(${screenshotEvents.taken}, ${screenshotEvents.kind}, ${screenshotEvents.title}, ${screenshotEvents.hash}) < (${after[0]}, ${after[1]}, ${after[2]}, ${after[3]})`
+          : undefined,
+      ),
+    )
+    .orderBy(
+      desc(screenshotEvents.taken),
+      desc(screenshotEvents.kind),
+      desc(screenshotEvents.title),
+      desc(screenshotEvents.hash),
+    )
+    .limit(pageSize)
+    .as("rows");
+  const [row] = await database
+    .select({
+      list: sql<string | null>`json_group_array(json_array(
+        ${rows.taken}, ${rows.kind}, ${rows.title}, ${rows.hash},
+        ${rows.number}, ${rows.value}, ${rows.width}, ${rows.height}, ${rows.tier}))`,
+    })
+    .from(rows);
+  return { list: row?.list ?? "[]", pageSize };
 }
 
 /** Deletes a picture, whatever it was taken for. */
 export async function removeScreenshot(hash: string) {
   const { id } = await requireUser();
-  const { results: copies } = await env.ACCOUNTS.prepare(
-    "SELECT id FROM shared_pictures WHERE user_id = ? AND hash = ?",
-  )
-    .bind(id, hash)
-    .all<{ id: string }>();
+  const database = db();
+  const copies = await database
+    .select({ id: sharedPictures.id })
+    .from(sharedPictures)
+    .where(
+      and(eq(sharedPictures.userId, id), eq(sharedPictures.hash, hash)),
+    );
   // First, as it can be tried again for as long as it is listed.
   await env.SCREENSHOTS.delete([
     ...pictureKeys(id, hash),
     ...copies.flatMap((copy) => copyKeys(id, copy.id)),
   ]);
-  await env.ACCOUNTS.batch([
-    env.ACCOUNTS.prepare(
-      "DELETE FROM screenshots WHERE user_id = ? AND hash = ?",
-    ).bind(id, hash),
+  await database.batch([
+    database
+      .delete(screenshots)
+      .where(and(eq(screenshots.userId, id), eq(screenshots.hash, hash))),
     // Whoever was only kept for their screenshots goes with the last one.
-    env.ACCOUNTS.prepare(
-      `DELETE FROM characters WHERE user_id = ? AND ${unused}`,
-    ).bind(id),
+    database.delete(characters).where(and(eq(characters.userId, id), unused)),
   ]);
 }
 

@@ -1,4 +1,13 @@
 import { env } from "cloudflare:workers";
+import { and, eq, sql } from "drizzle-orm";
+import type { BatchItem } from "drizzle-orm/batch";
+import {
+  characters,
+  db,
+  screenshotEvents,
+  screenshots,
+  webhooks,
+} from "../../db";
 import { describe, newSecret, requireUser, unused } from "./account.server";
 import { maxSent, maxWebhooks, readDink, timeIn } from "./dink";
 import { nameKey } from "../storage/players";
@@ -23,18 +32,25 @@ export async function addWebhook({
 }) {
   const user = await requireUser();
   const key = nameKey(name);
-  const room = `(SELECT count(*) FROM webhooks
-    JOIN characters ON id = character_id WHERE user_id = ?1) < ?3`;
-  await env.ACCOUNTS.batch([
-    env.ACCOUNTS.prepare(
-      `INSERT INTO characters (id, user_id, key, name)
-       SELECT ?4, ?1, ?2, ?5 WHERE ${room} ON CONFLICT DO NOTHING`,
-    ).bind(user.id, key, maxWebhooks, crypto.randomUUID(), name),
-    env.ACCOUNTS.prepare(
-      `INSERT INTO webhooks (character_id, token, zone)
-       SELECT id, ?4, ?5 FROM characters
-       WHERE user_id = ?1 AND key = ?2 AND ${room} ON CONFLICT DO NOTHING`,
-    ).bind(user.id, key, maxWebhooks, newSecret(), zone),
+  const database = db();
+  const room = sql`(SELECT count(*) FROM ${webhooks}
+    JOIN ${characters} ON ${characters.id} = ${webhooks.characterId}
+    WHERE ${characters.userId} = ${user.id}) < ${maxWebhooks}`;
+  await database.batch([
+    database
+      .insert(characters)
+      .select(
+        sql`SELECT ${crypto.randomUUID()}, ${user.id}, ${key}, ${name} WHERE ${room}`,
+      )
+      .onConflictDoNothing(),
+    database
+      .insert(webhooks)
+      .select(
+        sql`SELECT ${characters.id}, ${newSecret()}, ${zone}, NULL, NULL, NULL
+          FROM ${characters}
+          WHERE ${characters.userId} = ${user.id} AND ${characters.key} = ${key} AND ${room}`,
+      )
+      .onConflictDoNothing(),
   ]);
   const account = await describe(user);
   if (!account.webhooks.some((webhook) => nameKey(webhook.name) === key))
@@ -45,14 +61,18 @@ export async function addWebhook({
 /** Stops a character's link from working. Their screenshots stay. */
 export async function removeWebhook(id: string) {
   const user = await requireUser();
-  await env.ACCOUNTS.batch([
-    env.ACCOUNTS.prepare(
-      `DELETE FROM webhooks WHERE character_id =
-         (SELECT id FROM characters WHERE id = ? AND user_id = ?)`,
-    ).bind(id, user.id),
-    env.ACCOUNTS.prepare(
-      `DELETE FROM characters WHERE id = ? AND user_id = ? AND ${unused}`,
-    ).bind(id, user.id),
+  const database = db();
+  await database.batch([
+    database
+      .delete(webhooks)
+      .where(
+        sql`${webhooks.characterId} = (SELECT ${characters.id} FROM ${characters} WHERE ${characters.id} = ${id} AND ${characters.userId} = ${user.id})`,
+      ),
+    database
+      .delete(characters)
+      .where(
+        and(eq(characters.id, id), eq(characters.userId, user.id), unused),
+      ),
   ]);
   return describe(user);
 }
@@ -76,25 +96,20 @@ async function readBody(request: Request) {
   }
 }
 
-type Webhook = {
-  user: string;
-  key: string;
-  zone: string;
-  account: string | null;
-  received: number | null;
-};
-
-/**
- * Takes what Dink sends to a character's link. It tries again a few times after
- * any error, so what is only left out counts as a success.
- */
 export async function receiveDink(token: string, request: Request) {
-  const webhook = await env.ACCOUNTS.prepare(
-    `SELECT user_id AS user, key, zone, account, received FROM webhooks
-     JOIN characters ON id = character_id WHERE token = ?`,
-  )
-    .bind(token)
-    .first<Webhook>();
+  const database = db();
+  const [webhook] = await database
+    .select({
+      user: characters.userId,
+      key: characters.key,
+      zone: webhooks.zone,
+      account: webhooks.account,
+      received: webhooks.received,
+    })
+    .from(webhooks)
+    .innerJoin(characters, eq(characters.id, webhooks.characterId))
+    .where(eq(webhooks.token, token))
+    .limit(1);
   if (!webhook) return answer(404, "Not found");
   const { user, zone } = webhook;
   const { success } = await env.ACCOUNT_LIMIT.limit({ key: "dink:" + token });
@@ -114,19 +129,20 @@ export async function receiveDink(token: string, request: Request) {
       : nameKey(player) !== webhook.key
   ) {
     if (!webhook.received)
-      await env.ACCOUNTS.prepare(
-        "UPDATE webhooks SET other = ? WHERE token = ?",
-      )
-        .bind(player.slice(0, 12), token)
-        .run();
+      await database
+        .update(webhooks)
+        .set({ other: player.slice(0, 12) })
+        .where(eq(webhooks.token, token));
     return answer(204);
   }
-  await env.ACCOUNTS.prepare(
-    `UPDATE webhooks SET received = ?, account = coalesce(account, ?), other = NULL
-     WHERE token = ?`,
-  )
-    .bind(now, account ?? null, token)
-    .run();
+  await database
+    .update(webhooks)
+    .set({
+      received: now,
+      account: sql`coalesce(${webhooks.account}, ${account ?? null})`,
+      other: null,
+    })
+    .where(eq(webhooks.token, token));
   const file = body.file;
   if (!file || !events.length) return answer(204);
 
@@ -137,16 +153,17 @@ export async function receiveDink(token: string, request: Request) {
   const hash = [...new Uint8Array(digest)]
     .map((byte) => byte.toString(16).padStart(2, "0"))
     .join("");
-  const sent =
-    "SELECT count(*) FROM screenshots WHERE user_id = ?1 AND dink = 1";
-  const known = await env.ACCOUNTS.prepare(
-    `SELECT (${sent}) AS sent, EXISTS
-       (SELECT 1 FROM screenshots WHERE user_id = ?1 AND hash = ?2) AS saved`,
-  )
-    .bind(user, hash)
-    .first<{ sent: number; saved: number }>();
+  const sent = sql`SELECT count(*) FROM ${screenshots}
+    WHERE ${screenshots.userId} = ${user} AND ${screenshots.dink} = 1`;
+  const [known] = await database
+    .select({
+      sent: sql<number>`(${sent})`,
+      saved: sql<number>`EXISTS (SELECT 1 FROM ${screenshots}
+        WHERE ${screenshots.userId} = ${user} AND ${screenshots.hash} = ${hash})`,
+    })
+    .from(sql`(SELECT 1)`);
   const keys = pictureKeys(user, hash);
-  const statements = [];
+  const statements: BatchItem<"sqlite">[] = [];
   if (!known?.saved) {
     if (known && known.sent >= maxSent) return answer(204);
     const pictures = await convertPicture(file).catch((error) => {
@@ -162,37 +179,44 @@ export async function receiveDink(token: string, request: Request) {
     const { width, height } = pictures ?? size;
     statements.push(
       // Checked again, as others may have come in or the link may be gone.
-      env.ACCOUNTS.prepare(
-        `INSERT INTO screenshots (user_id, hash, width, height, dink, waiting)
-         SELECT ?1, ?2, ?3, ?4, 1, ?7 FROM webhooks
-         WHERE token = ?5 AND (${sent}) < ?6 ON CONFLICT DO NOTHING`,
-      ).bind(user, hash, width, height, token, maxSent, pictures ? null : now),
+      database
+        .insert(screenshots)
+        .select(
+          sql`SELECT ${user}, ${hash}, ${width}, ${height}, 1, 0, NULL, NULL, ${pictures ? null : now}
+            FROM ${webhooks}
+            WHERE ${webhooks.token} = ${token} AND (${sent}) < ${maxSent}`,
+        )
+        .onConflictDoNothing(),
     );
   }
   const taken = timeIn(zone, now);
-  const results = await env.ACCOUNTS.batch([
+  const [first, ...rest]: BatchItem<"sqlite">[] = [
     ...statements,
     // Two things at once can be the same picture, and so can a second try.
     ...events.map(({ kind, title, number, value, tier }) =>
-      env.ACCOUNTS.prepare(
-        `INSERT INTO screenshot_events
-           (character_id, kind, taken, title, user_id, hash, number, value, tier)
-         SELECT character_id, ?3, ?4, ?5, ?1, ?2, ?6, ?7, ?8 FROM webhooks
-         WHERE token = ?9
-           AND EXISTS
-             (SELECT 1 FROM screenshots WHERE user_id = ?1 AND hash = ?2)
-           AND NOT EXISTS
-             (SELECT 1 FROM screenshot_events
-              WHERE user_id = ?1 AND hash = ?2
-                AND character_id = webhooks.character_id
-                AND kind = ?3 AND title = ?5)`,
-      ).bind(user, hash, kind, taken, title, number, value, tier, token),
+      database.insert(screenshotEvents).select(
+        sql`SELECT ${webhooks.characterId}, ${kind}, ${taken}, ${title},
+            ${user}, ${hash}, ${number}, ${value}, ${tier}
+          FROM ${webhooks}
+          WHERE ${webhooks.token} = ${token}
+            AND EXISTS (SELECT 1 FROM ${screenshots}
+              WHERE ${screenshots.userId} = ${user} AND ${screenshots.hash} = ${hash})
+            AND NOT EXISTS (SELECT 1 FROM ${screenshotEvents}
+              WHERE ${screenshotEvents.userId} = ${user}
+                AND ${screenshotEvents.hash} = ${hash}
+                AND ${screenshotEvents.characterId} = ${webhooks.characterId}
+                AND ${screenshotEvents.kind} = ${kind}
+                AND ${screenshotEvents.title} = ${title})`,
+      ),
     ),
-    env.ACCOUNTS.prepare(
-      "SELECT 1 FROM screenshots WHERE user_id = ? AND hash = ?",
-    ).bind(user, hash),
-  ]);
+    database
+      .select({ exists: sql<number>`1` })
+      .from(screenshots)
+      .where(and(eq(screenshots.userId, user), eq(screenshots.hash, hash))),
+  ];
+  const results = await database.batch([first, ...rest]);
   // Nothing lists it, so nothing could delete it later.
-  if (!results.at(-1)!.results.length) await env.SCREENSHOTS.delete(keys);
+  const existsRows = results.at(-1) as { exists: number }[];
+  if (!existsRows.length) await env.SCREENSHOTS.delete(keys);
   return answer(204);
 }

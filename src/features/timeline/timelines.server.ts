@@ -1,5 +1,17 @@
 import { env } from "cloudflare:workers";
+import { and, eq, gt, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
 import { getRequestHeader, getRequestUrl } from "@tanstack/react-start/server";
+import {
+  characters,
+  db,
+  nameChecks,
+  screenshots,
+  sharedPictures,
+  timelinePictures,
+  timelines,
+  verifiedNames,
+  type Database,
+} from "../../db";
 import { requireUser, sessionUser } from "../account/account.server";
 import {
   compareXp,
@@ -45,30 +57,37 @@ const unusedFor = 30 * 24 * 60 * 60_000;
 /** The copies that there are already, which need not be made again. */
 export async function listCopies(): Promise<Copy[]> {
   const { id: user } = await requireUser();
-  const { results: unused } = await env.ACCOUNTS.prepare(
-    `SELECT id FROM shared_pictures WHERE user_id = ? AND made < ?
-       AND NOT EXISTS (SELECT 1 FROM timeline_pictures WHERE picture_id = id)
-     LIMIT 200`,
-  )
-    .bind(user, Date.now() - unusedFor)
-    .all<{ id: string }>();
+  const database = db();
+  const unused = await database
+    .select({ id: sharedPictures.id })
+    .from(sharedPictures)
+    .where(
+      and(
+        eq(sharedPictures.userId, user),
+        lt(sharedPictures.made, Date.now() - unusedFor),
+        sql`NOT EXISTS (SELECT 1 FROM ${timelinePictures}
+          WHERE ${timelinePictures.pictureId} = ${sharedPictures.id})`,
+      ),
+    )
+    .limit(200);
   if (unused.length) {
     await env.SCREENSHOTS.delete(
       unused.flatMap(({ id }) => copyKeys(user, id)),
     );
-    await env.ACCOUNTS.prepare(
-      `DELETE FROM shared_pictures
-       WHERE id IN (SELECT value FROM json_each(?))`,
-    )
-      .bind(JSON.stringify(unused.map(({ id }) => id)))
-      .run();
+    await database
+      .delete(sharedPictures)
+      .where(
+        sql`${sharedPictures.id} IN (SELECT value FROM json_each(${JSON.stringify(unused.map(({ id }) => id))}))`,
+      );
   }
-  const { results } = await env.ACCOUNTS.prepare(
-    "SELECT id, hash, edits FROM shared_pictures WHERE user_id = ?",
-  )
-    .bind(user)
-    .all<Copy>();
-  return results;
+  return database
+    .select({
+      id: sharedPictures.id,
+      hash: sharedPictures.hash,
+      edits: sharedPictures.edits,
+    })
+    .from(sharedPictures)
+    .where(eq(sharedPictures.userId, user));
 }
 
 /**
@@ -81,11 +100,12 @@ export async function addCopy(
   files: UploadFiles,
 ) {
   const { id: user } = await requireUser("upload:");
-  const saved = await env.ACCOUNTS.prepare(
-    "SELECT 1 FROM screenshots WHERE user_id = ? AND hash = ?",
-  )
-    .bind(user, hash)
-    .first();
+  const database = db();
+  const [saved] = await database
+    .select({ exists: sql<number>`1` })
+    .from(screenshots)
+    .where(and(eq(screenshots.userId, user), eq(screenshots.hash, hash)))
+    .limit(1);
   if (!saved) throw Error("Invalid request");
   const pictures = await readPictures(files);
   if (!(await takeScan(user))) throw Error("Too many today");
@@ -98,12 +118,13 @@ export async function addCopy(
   if (judge(scores) !== "pass") return null;
   const id = newId();
   await storePictures(copyKeys(user, id), pictures);
-  await env.ACCOUNTS.prepare(
-    `INSERT INTO shared_pictures (id, user_id, hash, edits, made)
-     VALUES (?, ?, ?, ?, ?)`,
-  )
-    .bind(id, user, hash, edits, Date.now())
-    .run();
+  await database.insert(sharedPictures).values({
+    id,
+    userId: user,
+    hash,
+    edits,
+    made: Date.now(),
+  });
   return id;
 }
 
@@ -123,42 +144,34 @@ type Kept = {
   cover?: string;
 };
 /** What adds a timeline and the copies of pictures in it. */
-function keep({ id, user, key, link, name, text, cover }: Kept) {
+function keep(
+  database: Database,
+  { id, user, key, link, name, text, cover }: Kept,
+) {
   // Throws, so that nothing else can be kept here.
   const { shots } = readTimeline(text);
   const taken = shots.filter(([, kind]) => !isLookedUp({ kind }));
   const pictures = new Set(
     shots.flatMap(([, , , , , , picture]) => picture ?? []),
   );
+  const expires = link?.expires ?? null;
   return [
-    env.ACCOUNTS.prepare(
-      `INSERT INTO timelines
-         (id, user_id, key, expires, secret, name, made, shots, days, cover,
-          text)
-       SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11
-       WHERE ?4 IS NULL OR (SELECT count(*) FROM timelines
-         WHERE user_id IS ?2 AND expires IS NOT NULL) < ?12`,
-    ).bind(
-      id,
-      user,
-      key ?? null,
-      link?.expires ?? null,
-      link?.secret ?? null,
-      name ?? null,
-      Date.now(),
-      taken.length,
-      new Set(taken.map(([when]) => when.slice(0, 10))).size,
-      cover && pictures.has(cover) ? cover : null,
-      text,
-      user ? maxLinks : maxAnonymous,
+    database.insert(timelines).select(
+      sql`SELECT ${id}, ${user}, ${key ?? null}, ${expires},
+          ${link?.secret ?? null}, ${name ?? null}, ${Date.now()},
+          ${taken.length}, ${new Set(taken.map(([when]) => when.slice(0, 10))).size},
+          ${cover && pictures.has(cover) ? cover : null}, ${text}
+        WHERE ${expires} IS NULL OR (SELECT count(*) FROM ${timelines}
+          WHERE ${timelines.userId} IS ${user}
+            AND ${timelines.expires} IS NOT NULL) < ${user ? maxLinks : maxAnonymous}`,
     ),
-    env.ACCOUNTS.prepare(
-      `INSERT INTO timeline_pictures (timeline_id, picture_id)
-       SELECT ?1, id FROM shared_pictures
-       WHERE user_id = ?2 AND id IN (SELECT value FROM json_each(?3))
-         AND EXISTS (SELECT 1 FROM timelines WHERE id = ?1)`,
-    ).bind(id, user, JSON.stringify([...pictures])),
-  ];
+    database.insert(timelinePictures).select(
+      sql`SELECT ${id}, ${sharedPictures.id} FROM ${sharedPictures}
+        WHERE ${sharedPictures.userId} = ${user}
+          AND ${sharedPictures.id} IN (SELECT value FROM json_each(${JSON.stringify([...pictures])}))
+          AND EXISTS (SELECT 1 FROM ${timelines} WHERE ${timelines.id} = ${id})`,
+    ),
+  ] as const;
 }
 
 /** Keeps a timeline that anyone with its link can see for so many minutes. */
@@ -179,11 +192,15 @@ export async function createLink({
     secret: crypto.randomUUID(),
     expires: Date.now() + minutes * 60_000,
   };
-  const [, { meta }] = await env.ACCOUNTS.batch([
-    env.ACCOUNTS.prepare("DELETE FROM timelines WHERE expires <= ?").bind(
-      Date.now(),
-    ),
-    ...keep({ ...shared, id: link.id, user: user?.id ?? null, link }),
+  const database = db();
+  const [, { meta }] = await database.batch([
+    database.delete(timelines).where(lte(timelines.expires, Date.now())),
+    ...keep(database, {
+      ...shared,
+      id: link.id,
+      user: user?.id ?? null,
+      link,
+    }),
   ]);
   if (!meta.changes) throw Error("Too many links");
   return link;
@@ -191,11 +208,9 @@ export async function createLink({
 
 /** Deletes a link, if this is who made it. */
 export async function deleteLink({ id, secret }: Omit<NewShare, "expires">) {
-  await env.ACCOUNTS.prepare(
-    "DELETE FROM timelines WHERE id = ? AND secret = ?",
-  )
-    .bind(id, secret)
-    .run();
+  await db()
+    .delete(timelines)
+    .where(and(eq(timelines.id, id), eq(timelines.secret, secret)));
 }
 
 /** Puts a timeline at the address of a name that is proved to be theirs. */
@@ -206,27 +221,33 @@ export async function publish({
 }: Pick<Kept, "text" | "cover"> & { name: string }) {
   const { id: user } = await requireUser();
   const key = nameKey(name);
-  const proved = await env.ACCOUNTS.prepare(
-    "SELECT name FROM verified_names WHERE key = ? AND user_id = ?",
-  )
-    .bind(key, user)
-    .first<{ name: string }>();
+  const database = db();
+  const [proved] = await database
+    .select({ name: verifiedNames.name })
+    .from(verifiedNames)
+    .where(and(eq(verifiedNames.key, key), eq(verifiedNames.userId, user)))
+    .limit(1);
   if (!proved) throw Error("Not verified");
-  await env.ACCOUNTS.batch([
-    env.ACCOUNTS.prepare("DELETE FROM timelines WHERE key = ?").bind(key),
+  await database.batch([
+    database.delete(timelines).where(eq(timelines.key, key)),
     // A new ID, so that no browser has anything left of the one before.
-    ...keep({ id: newId(), user, key, name: proved.name, text, cover }),
+    ...keep(database, {
+      id: newId(),
+      user,
+      key,
+      name: proved.name,
+      text,
+      cover,
+    }),
   ]);
   return readOwnPage(name);
 }
 
 export async function unpublish(name: string) {
   const { id } = await requireUser();
-  await env.ACCOUNTS.prepare(
-    "DELETE FROM timelines WHERE key = ? AND user_id = ?",
-  )
-    .bind(nameKey(name), id)
-    .run();
+  await db()
+    .delete(timelines)
+    .where(and(eq(timelines.key, nameKey(name)), eq(timelines.userId, id)));
   return readOwnPage(name);
 }
 
@@ -234,18 +255,24 @@ export async function unpublish(name: string) {
 export async function readOwnPage(name: string): Promise<OwnPage> {
   const { id } = await requireUser();
   const key = nameKey(name);
-  const [verified, check] = await env.ACCOUNTS.batch([
-    env.ACCOUNTS.prepare(
-      `SELECT made FROM verified_names LEFT JOIN timelines USING (key)
-       WHERE key = ? AND verified_names.user_id = ?`,
-    ).bind(key, id),
-    env.ACCOUNTS.prepare(
-      `SELECT skills, until FROM name_checks
-       WHERE user_id = ? AND key = ? AND until > ?`,
-    ).bind(id, key, Date.now()),
+  const database = db();
+  const [[page], [open]] = await database.batch([
+    database
+      .select({ made: timelines.made })
+      .from(verifiedNames)
+      .leftJoin(timelines, eq(timelines.key, verifiedNames.key))
+      .where(and(eq(verifiedNames.key, key), eq(verifiedNames.userId, id))),
+    database
+      .select({ skills: nameChecks.skills, until: nameChecks.until })
+      .from(nameChecks)
+      .where(
+        and(
+          eq(nameChecks.userId, id),
+          eq(nameChecks.key, key),
+          gt(nameChecks.until, Date.now()),
+        ),
+      ),
   ]);
-  const [page] = verified.results as { made: number | null }[];
-  const [open] = check.results as { skills: string; until: number }[];
   return {
     verified: !!page,
     published: page?.made ?? undefined,
@@ -255,25 +282,37 @@ export async function readOwnPage(name: string): Promise<OwnPage> {
 
 // ---------- Seeing them ----------
 
-const works = "(expires IS NULL OR expires > ?2)";
+const works = (now: number) =>
+  or(isNull(timelines.expires), gt(timelines.expires, now));
 
 /** A timeline by its ID or whose page it is, without what is on it. */
 export async function findTimeline(
   by: { id: string } | { name: string },
 ): Promise<FoundTimeline | null> {
-  const found = await env.ACCOUNTS.prepare(
-    `SELECT id, name, key IS NOT NULL AS verified, made, expires, shots, days,
-       cover, (SELECT json_group_array(picture_id) FROM timeline_pictures
-         WHERE timeline_id = id) AS pictures
-     FROM timelines WHERE ${"id" in by ? "id" : "key"} = ?1 AND ${works}`,
-  )
-    .bind("id" in by ? by.id : nameKey(by.name), Date.now())
-    .first<
-      Omit<FoundTimeline, "pictures" | "verified"> & {
-        pictures: string;
-        verified: number;
-      }
-    >();
+  const [found] = await db()
+    .select({
+      id: timelines.id,
+      name: timelines.name,
+      verified: sql<number>`${timelines.key} IS NOT NULL`,
+      made: timelines.made,
+      expires: timelines.expires,
+      shots: timelines.shots,
+      days: timelines.days,
+      cover: timelines.cover,
+      pictures: sql<string>`(SELECT json_group_array(${timelinePictures.pictureId})
+        FROM ${timelinePictures}
+        WHERE ${timelinePictures.timelineId} = ${timelines.id})`,
+    })
+    .from(timelines)
+    .where(
+      and(
+        "id" in by
+          ? eq(timelines.id, by.id)
+          : eq(timelines.key, nameKey(by.name)),
+        works(Date.now()),
+      ),
+    )
+    .limit(1);
   if (!found) return null;
   const pictures: string[] = JSON.parse(found.pictures);
   return {
@@ -302,14 +341,14 @@ const shared = {
 
 /** What is on a timeline, as `src/shared-timeline.ts` writes it. */
 export async function timelineText(id: string) {
-  const text = await env.ACCOUNTS.prepare(
-    `SELECT text FROM timelines WHERE id = ?1 AND ${works}`,
-  )
-    .bind(id, Date.now())
-    .first<string>("text");
-  return text === null
+  const [row] = await db()
+    .select({ text: timelines.text })
+    .from(timelines)
+    .where(and(eq(timelines.id, id), works(Date.now())))
+    .limit(1);
+  return !row
     ? notFound()
-    : new Response(text, {
+    : new Response(row.text, {
         headers: { ...shared, "Content-Type": "application/json" },
       });
 }
@@ -318,16 +357,25 @@ export async function timelineText(id: string) {
 export async function timelinePicture(id: string, file: string) {
   const [, name, small] = /^([\w-]{16})(-thumb)?\.webp$/.exec(file) ?? [];
   if (!isPictureId(name)) return notFound();
-  const user = await env.ACCOUNTS.prepare(
-    `SELECT shared_pictures.user_id FROM timeline_pictures
-     JOIN timelines ON timelines.id = timeline_id
-     JOIN shared_pictures ON shared_pictures.id = picture_id
-     WHERE timeline_id = ?1 AND ${works} AND picture_id = ?3`,
-  )
-    .bind(id, Date.now(), name)
-    .first<string>("user_id");
+  const [row] = await db()
+    .select({ userId: sharedPictures.userId })
+    .from(timelinePictures)
+    .innerJoin(timelines, eq(timelines.id, timelinePictures.timelineId))
+    .innerJoin(
+      sharedPictures,
+      eq(sharedPictures.id, timelinePictures.pictureId),
+    )
+    .where(
+      and(
+        eq(timelinePictures.timelineId, id),
+        works(Date.now()),
+        eq(timelinePictures.pictureId, name),
+      ),
+    )
+    .limit(1);
   const picture =
-    user && (await env.SCREENSHOTS.get(copyKeys(user, name)[small ? 1 : 0]));
+    row &&
+    (await env.SCREENSHOTS.get(copyKeys(row.userId, name)[small ? 1 : 0]));
   return picture
     ? new Response(picture.body, {
         headers: {
@@ -390,11 +438,11 @@ async function askRuneProfile(name: string) {
 /** Only whoever is in their account can be looked up. */
 async function requireTheirs(name: string) {
   const { id } = await requireUser();
-  const theirs = await env.ACCOUNTS.prepare(
-    "SELECT 1 FROM characters WHERE user_id = ? AND key = ?",
-  )
-    .bind(id, nameKey(name))
-    .first();
+  const [theirs] = await db()
+    .select({ exists: sql<number>`1` })
+    .from(characters)
+    .where(and(eq(characters.userId, id), eq(characters.key, nameKey(name))))
+    .limit(1);
   if (!theirs) throw Error("Not in the account");
 }
 
@@ -423,29 +471,44 @@ export async function lookUp99s(name: string) {
 export async function startCheck(name: string): Promise<NewCheck> {
   const { id } = await requireUser();
   const day = new Date().toISOString().slice(0, 10);
-  const tries = await env.ACCOUNTS.prepare(
-    "SELECT tries FROM name_checks WHERE user_id = ? AND day = ?",
-  )
-    .bind(id, day)
-    .first<number>("tries");
-  if (tries !== null && tries >= maxChecks) return { result: "too-many" };
+  const database = db();
+  const [existing] = await database
+    .select({ tries: nameChecks.tries })
+    .from(nameChecks)
+    .where(and(eq(nameChecks.userId, id), eq(nameChecks.day, day)))
+    .limit(1);
+  if (existing && existing.tries >= maxChecks) return { result: "too-many" };
   const player = await askHiscores(name);
   if (!player) return { result: "unknown" };
   const skills = pickSkills(player.xp);
   if (!skills) return { result: "unranked" };
   const check: NameCheck = { skills, until: Date.now() + checkFor };
-  const { meta } = await env.ACCOUNTS.prepare(
-    `INSERT INTO name_checks (user_id, key, skills, xp, until, day, tries)
-     VALUES (?1, ?2, ?3, ?4, ?5, ?6, 1)
-     ON CONFLICT DO UPDATE SET key = ?2, skills = ?3, xp = ?4, until = ?5,
-       tries = iif(day = ?6, tries, 0) + 1, day = ?6
-     WHERE day <> ?6 OR tries < ?7`,
-  )
-    .bind(
-      ...[id, nameKey(name), JSON.stringify(skills), JSON.stringify(player.xp)],
-      ...[check.until, day, maxChecks],
-    )
-    .run();
+  const key = nameKey(name);
+  const skillsJson = JSON.stringify(skills);
+  const xpJson = JSON.stringify(player.xp);
+  const { meta } = await database
+    .insert(nameChecks)
+    .values({
+      userId: id,
+      key,
+      skills: skillsJson,
+      xp: xpJson,
+      until: check.until,
+      day,
+      tries: 1,
+    })
+    .onConflictDoUpdate({
+      target: nameChecks.userId,
+      set: {
+        key,
+        skills: skillsJson,
+        xp: xpJson,
+        until: check.until,
+        tries: sql`iif(${nameChecks.day} = ${day}, ${nameChecks.tries}, 0) + 1`,
+        day,
+      },
+      setWhere: or(ne(nameChecks.day, day), lt(nameChecks.tries, maxChecks)),
+    });
   return meta.changes ? { result: "started", check } : { result: "too-many" };
 }
 
@@ -453,34 +516,46 @@ export async function startCheck(name: string): Promise<NewCheck> {
 export async function finishCheck(name: string): Promise<CheckAnswer> {
   const { id } = await requireUser();
   const key = nameKey(name);
-  const check = await env.ACCOUNTS.prepare(
-    `SELECT skills, xp FROM name_checks
-     WHERE user_id = ? AND key = ? AND until > ?`,
-  )
-    .bind(id, key, Date.now())
-    .first<{ skills: string; xp: string }>();
+  const database = db();
+  const [check] = await database
+    .select({ skills: nameChecks.skills, xp: nameChecks.xp })
+    .from(nameChecks)
+    .where(
+      and(
+        eq(nameChecks.userId, id),
+        eq(nameChecks.key, key),
+        gt(nameChecks.until, Date.now()),
+      ),
+    )
+    .limit(1);
   if (!check) return { result: "late" };
   const player = await askHiscores(name);
   if (!player) return { result: "unknown" };
   const before: SkillXp = JSON.parse(check.xp);
   const gained = compareXp(JSON.parse(check.skills), before, player.xp);
   // It cannot be made up for anymore, so it takes another check.
-  const over = env.ACCOUNTS.prepare(
-    "UPDATE name_checks SET until = 0 WHERE user_id = ?",
-  ).bind(id);
+  const over = database
+    .update(nameChecks)
+    .set({ until: 0 })
+    .where(eq(nameChecks.userId, id));
   if (gained.result === "proved")
-    await env.ACCOUNTS.batch([
+    await database.batch([
       // Whoever had the name before loses its page with it.
-      env.ACCOUNTS.prepare(
-        "DELETE FROM verified_names WHERE key = ? AND user_id <> ?",
-      ).bind(key, id),
-      env.ACCOUNTS.prepare(
-        `INSERT INTO verified_names (key, name, user_id, verified)
-         VALUES (?, ?, ?, ?) ON CONFLICT DO UPDATE SET
-           name = excluded.name, verified = excluded.verified`,
-      ).bind(key, player.name, id, Date.now()),
+      database
+        .delete(verifiedNames)
+        .where(and(eq(verifiedNames.key, key), ne(verifiedNames.userId, id))),
+      database
+        .insert(verifiedNames)
+        .values({ key, name: player.name, userId: id, verified: Date.now() })
+        .onConflictDoUpdate({
+          target: verifiedNames.key,
+          set: {
+            name: sql`excluded.name`,
+            verified: sql`excluded.verified`,
+          },
+        }),
       over,
     ]);
-  else if (gained.result !== "missing") await over.run();
+  else if (gained.result !== "missing") await over;
   return gained;
 }
