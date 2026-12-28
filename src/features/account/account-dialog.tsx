@@ -74,7 +74,7 @@ type Row = {
 
 /** Everyone who is open here or saved to the account. */
 function useRows({ characters }: Account): Row[] {
-  const { players } = useLinkedFile();
+  const players = useLinkedFile((s) => s.players);
   const names = characters.map(({ character, modified, past }) => ({
     name: character,
     modified,
@@ -123,7 +123,7 @@ function CharacterRow({
   others: string[];
   now: number;
 }) {
-  const { player } = useLinkedFile();
+  const player = useLinkedFile((s) => s.player);
   const { label, id, saved, past, formerly } = row;
   /** Whose new name this is, once that was chosen. */
   const [from, setFrom] = useState<string>();

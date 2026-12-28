@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeftRight, ChevronDown } from "lucide-react";
 import { z } from "zod";
+import { useShallow } from "zustand/react/shallow";
 import { optionalAlchParam, optionalNonEmptyParam } from "../shared/schemas";
 import { formatLocalMediumDate, formatLocalShortTime } from "../shared/time";
 import {
@@ -485,7 +486,9 @@ function LootView({
 function LootPage() {
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
-  const { loot, status } = useLoot();
+  const { loot, status } = useLoot(
+    useShallow((s) => ({ loot: s.loot, status: s.status })),
+  );
   const list = useItemList();
   const [query, setQuery] = useState("");
   useEffect(() => void openLoot(), []);
@@ -507,7 +510,13 @@ function LootPage() {
   }, [loot]);
   // Whoever is picked on the other pages, unless this one was asked for someone.
   // One that they do not have loot of leaves it at the latest.
-  const { players, player, status: opening } = useLinkedFile();
+  const { players, player, opening } = useLinkedFile(
+    useShallow((s) => ({
+      players: s.players,
+      player: s.player,
+      opening: s.status,
+    })),
+  );
   const shownName = players.find(({ id }) => id === player)?.name;
   const named = characters.map((key) => ({
     key,

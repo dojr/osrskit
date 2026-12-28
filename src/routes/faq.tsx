@@ -40,7 +40,7 @@ function thisBrowser() {
 }
 
 function Browsers() {
-  const { status } = useLinkedFile();
+  const status = useLinkedFile((s) => s.status);
   const current = status === "starting" ? undefined : thisBrowser();
   return (
     <table className="faq-browsers">

@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { z } from "zod";
+import { useShallow } from "zustand/react/shallow";
 import { optionalNonEmptyParam } from "../shared/schemas";
 import { Button } from "@/components/ui/button";
 import { showAccount, useAccount } from "../features/account/account";
@@ -96,7 +97,7 @@ function Welcome({ loggedIn }: { loggedIn: boolean }) {
 
 /** Everything of a character, once it is all here. */
 function useShots(character?: TimelineCharacter) {
-  const { shots } = useTimeline();
+  const shots = useTimeline((s) => s.shots);
   const sources = character?.sources;
   const accounts = useMemo(
     () => sources?.flatMap(({ account }) => account ?? []) ?? [],
@@ -168,7 +169,9 @@ function useAskMaxed(
   maybe: Timeline["maybeMaxed"],
   character?: TimelineCharacter,
 ) {
-  const { maxed, asking } = useTimeline();
+  const { maxed, asking } = useTimeline(
+    useShallow((s) => ({ maxed: s.maxed, asking: s.asking })),
+  );
   const { taken, wasNot } =
     maybe && maxed[maybe.taken] === undefined ? maybe : {};
   const name =
@@ -210,7 +213,7 @@ function TimelinePage() {
   const character = usePicked(characters, search.character);
   const { shots: taken, ...rows } = useShots(character);
   const shots = useMissing99s(taken, character);
-  const { maxed } = useTimeline();
+  const maxed = useTimeline((s) => s.maxed);
   const timeline = useMemo(
     () => (shots && price ? buildTimeline(shots, price, maxed) : undefined),
     [shots, price, maxed],

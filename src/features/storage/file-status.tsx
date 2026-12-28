@@ -1,6 +1,7 @@
 import { useRef, type Ref } from "react";
 import { Link } from "@tanstack/react-router";
 import { Info, TriangleAlert } from "lucide-react";
+import { useShallow } from "zustand/react/shallow";
 import {
   Button,
   buttonVariants,
@@ -91,7 +92,9 @@ export function nameShown(name: string) {
 
 /** Asks whose the shown file is, once there are others to tell it from. */
 function WhoseFile() {
-  const { players, player } = useLinkedFile();
+  const { players, player } = useLinkedFile(
+    useShallow((s) => ({ players: s.players, player: s.player })),
+  );
   const shown = players.find(({ id }) => id === player);
   if (!shown || shown.name || players.length < 2) return null;
   return (
@@ -117,7 +120,14 @@ function WhoseFile() {
 
 /** Says what is wrong with the open file, if anything, and how to fix it. */
 export function FileNotice() {
-  const { data, link, problem, canRefresh } = useLinkedFile();
+  const { data, link, problem, canRefresh } = useLinkedFile(
+    useShallow((s) => ({
+      data: s.data,
+      link: s.link,
+      problem: s.problem,
+      canRefresh: s.canRefresh,
+    })),
+  );
   if (!data) return null;
   const again = (
     <>
@@ -228,7 +238,14 @@ const liveHint =
 
 /** Whether the page updates itself, and how old what it shows is. */
 export function FileStatus() {
-  const { data, link, players, player } = useLinkedFile();
+  const { data, link, players, player } = useLinkedFile(
+    useShallow((s) => ({
+      data: s.data,
+      link: s.link,
+      players: s.players,
+      player: s.player,
+    })),
+  );
   if (!data) return null;
   const live = link === "live";
   const online = players.find(({ id }) => id === player)?.online;

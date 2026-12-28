@@ -1,3 +1,4 @@
+import { openDB, type DBSchema, type IDBPDatabase } from "idb";
 import { readBackup, type Backup } from "./loot-backup";
 import {
   logCharacter,
@@ -18,41 +19,42 @@ import type { LootFile } from "./loot-files";
 const sourcesStore = "sources";
 const killsStore = "kills";
 const namesStore = "names";
-const stores = [sourcesStore, killsStore, namesStore];
+const stores = [sourcesStore, killsStore, namesStore] as const;
 
-const done = <T>(request: IDBRequest<T>) =>
-  new Promise<T>((resolve, reject) => {
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
-  });
-const finished = (transaction: IDBTransaction) =>
-  new Promise<void>((resolve, reject) => {
-    transaction.oncomplete = () => resolve();
-    transaction.onabort = () => reject(transaction.error);
-  });
+/** Loot Tracker's totals were saved on their own before resets were noticed. */
+type Saved = Omit<Source, "tracker"> & { tracker?: Totals | Totals[] };
+const readSource = ({ tracker, ...source }: Saved): Source =>
+  tracker ? { ...source, tracker: [tracker].flat() } : source;
 
-let database: Promise<IDBDatabase> | undefined;
+interface LootDB extends DBSchema {
+  sources: {
+    key: string;
+    value: Saved;
+  };
+  kills: {
+    key: string;
+    value: string;
+  };
+  names: {
+    key: string;
+    value: Record<string, string>;
+  };
+}
+
+let database: Promise<IDBPDatabase<LootDB>> | undefined;
 function open() {
-  return (database ??= new Promise<IDBDatabase>((resolve, reject) => {
-    const request = indexedDB.open("osrskit-loot", 1);
-    request.onupgradeneeded = () => {
-      request.result.createObjectStore(sourcesStore, { keyPath: "key" });
-      request.result.createObjectStore(killsStore);
-      request.result.createObjectStore(namesStore);
-    };
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
+  return (database ??= openDB<LootDB>("osrskit-loot", 1, {
+    upgrade(db) {
+      db.createObjectStore(sourcesStore, { keyPath: "key" });
+      db.createObjectStore(killsStore);
+      db.createObjectStore(namesStore);
+    },
   }).catch((error) => {
     // Try again next time.
     database = undefined;
     throw error;
   }));
 }
-
-/** Loot Tracker's totals were saved on their own before resets were noticed. */
-type Saved = Omit<Source, "tracker"> & { tracker?: Totals | Totals[] };
-const readSource = ({ tracker, ...source }: Saved): Source =>
-  tracker ? { ...source, tracker: [tracker].flat() } : source;
 
 export type Loot = {
   sources: Source[];
@@ -62,12 +64,13 @@ export type Loot = {
   items: Record<string, string>;
 };
 export async function loadLoot(): Promise<Loot> {
-  const transaction = (await open()).transaction([sourcesStore, namesStore]);
-  const names = transaction.objectStore(namesStore);
+  const tx = (await open()).transaction([sourcesStore, namesStore], "readonly");
+  const names = tx.objectStore(namesStore);
   const [sources, characters, items] = await Promise.all([
-    done<Saved[]>(transaction.objectStore(sourcesStore).getAll()),
-    done<Loot["characters"] | undefined>(names.get("characters")),
-    done<Loot["items"] | undefined>(names.get("items")),
+    tx.objectStore(sourcesStore).getAll(),
+    names.get("characters"),
+    names.get("items"),
+    tx.done,
   ]);
   return {
     sources: sources.map(readSource),
@@ -78,23 +81,23 @@ export async function loadLoot(): Promise<Loot> {
 
 /** A source's kills, oldest first. Read them with `decodeKill`. */
 export async function loadKills(key: string) {
-  const store = (await open()).transaction(killsStore).objectStore(killsStore);
-  const kills = await done<string | undefined>(store.get(key));
+  const kills = await (await open()).get(killsStore, key);
   return kills?.split("\n") ?? [];
 }
 
 /** Everything that is saved, for every character. */
 export async function backUpLoot(): Promise<Backup> {
-  const transaction = (await open()).transaction(stores);
-  const names = transaction.objectStore(namesStore);
-  const kills = transaction.objectStore(killsStore);
+  const tx = (await open()).transaction(stores, "readonly");
+  const names = tx.objectStore(namesStore);
+  const kills = tx.objectStore(killsStore);
   const [sources, keys, texts, characters, items] = await Promise.all([
-    done<Saved[]>(transaction.objectStore(sourcesStore).getAll()),
+    tx.objectStore(sourcesStore).getAll(),
     // Both in the order of their keys.
-    done(kills.getAllKeys()),
-    done<string[]>(kills.getAll()),
-    done<Backup["characters"] | undefined>(names.get("characters")),
-    done<Backup["items"] | undefined>(names.get("items")),
+    kills.getAllKeys(),
+    kills.getAll(),
+    names.get("characters"),
+    names.get("items"),
+    tx.done,
   ]);
   const killsOf = new Map(keys.map((key, i) => [key, texts[i].split("\n")]));
   return {
@@ -113,17 +116,18 @@ export async function backUpLoot(): Promise<Backup> {
 }
 
 export async function nameCharacter(hash: string, name: string) {
-  const transaction = (await open()).transaction(namesStore, "readwrite");
-  const store = transaction.objectStore(namesStore);
-  const characters = await done(store.get("characters"));
-  store.put({ ...characters, [hash]: name }, "characters");
-  await finished(transaction);
+  const tx = (await open()).transaction(namesStore, "readwrite");
+  const characters = await tx.store.get("characters");
+  await tx.store.put({ ...characters, [hash]: name }, "characters");
+  await tx.done;
 }
 
 export async function clearLoot() {
-  const transaction = (await open()).transaction(stores, "readwrite");
-  for (const store of stores) transaction.objectStore(store).clear();
-  await finished(transaction);
+  const tx = (await open()).transaction(stores, "readwrite");
+  await Promise.all([
+    ...stores.map((store) => tx.objectStore(store).clear()),
+    tx.done,
+  ]);
 }
 
 export type ImportResult = {
@@ -224,17 +228,16 @@ export async function importLoot(
   result.tracked = [...added.values()].filter(({ tracker }) => tracker).length;
 
   // One transaction, so another tab adding files at the same time has to wait.
-  const transaction = (await open()).transaction(stores, "readwrite");
-  const sources = transaction.objectStore(sourcesStore);
-  const kills = transaction.objectStore(killsStore);
-  const names = transaction.objectStore(namesStore);
-  const complete = finished(transaction);
+  const tx = (await open()).transaction(stores, "readwrite");
+  const sources = tx.objectStore(sourcesStore);
+  const kills = tx.objectStore(killsStore);
+  const names = tx.objectStore(namesStore);
   await Promise.all([
     ...[...added].map(async ([key, source]) => {
       const { character, type, name } = source;
       const [saved, before] = await Promise.all([
-        done<Saved | undefined>(sources.get(key)),
-        done<string | undefined>(kills.get(key)),
+        sources.get(key),
+        kills.get(key),
       ]);
       const next: Source = {
         ...(saved && readSource(saved)),
@@ -243,27 +246,33 @@ export async function importLoot(
         type,
         name,
       };
+      const writes: Promise<unknown>[] = [];
       if (source.kills.length) {
         const old = before?.split("\n") ?? [];
         const all = mergeKills(old, source.kills);
         result.kills += all.length - old.length;
         next.log = totalKills(all);
-        kills.put(all.join("\n"), key);
+        writes.push(kills.put(all.join("\n"), key));
       }
       if (source.tracker)
         next.tracker = mergeTracker(next.tracker, source.tracker);
-      sources.put(next);
+      writes.push(sources.put(next));
+      await Promise.all(writes);
     }),
-    done(names.get("characters")).then((saved) =>
-      names.put(
-        { ...backedUp.characters, ...saved, ...characters },
-        "characters",
+    names
+      .get("characters")
+      .then((saved) =>
+        names.put(
+          { ...backedUp.characters, ...saved, ...characters },
+          "characters",
+        ),
       ),
-    ),
-    done(names.get("items")).then((saved) =>
-      names.put({ ...backedUp.items, ...saved, ...items }, "items"),
-    ),
+    names
+      .get("items")
+      .then((saved) =>
+        names.put({ ...backedUp.items, ...saved, ...items }, "items"),
+      ),
+    tx.done,
   ]);
-  await complete;
   return result;
 }

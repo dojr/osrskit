@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useMemo } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { readRuneProfile, splitCharacterMode, type Profile } from "./character";
 import { isPlayerName } from "./hiscores";
 import { showPlayer, useLinkedFile } from "../storage/linked-file";
@@ -130,7 +131,14 @@ export function useRuneProfile(name?: string) {
  * the character currently open in Storage Log.
  */
 export function useProfileCharacter(requested?: string) {
-  const { players, player, status: opening, data } = useLinkedFile();
+  const { players, player, opening, data } = useLinkedFile(
+    useShallow((s) => ({
+      players: s.players,
+      player: s.player,
+      opening: s.status,
+      data: s.data,
+    })),
+  );
   const activePlayer = players.find(({ id }) => id === player);
   const openCharacters = useMemo(() => {
     const seen = new Set<string>();

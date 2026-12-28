@@ -76,7 +76,7 @@ export function ShareRow({ share, now }: { share: OwnShare; now: number }) {
  * ones created before.
  */
 export function ShareButton({ place }: { place?: Place }) {
-  const { data } = useLinkedFile();
+  const data = useLinkedFile((s) => s.data);
   const now = useNow();
   const shares = useOwnShares(now);
   const [named, setNamed] = useState(false);

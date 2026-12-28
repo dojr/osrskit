@@ -1,4 +1,5 @@
-import { useSyncExternalStore } from "react";
+import { openDB, type DBSchema, type IDBPDatabase } from "idb";
+import { create } from "zustand";
 import type { Shot } from "../screenshots/runelite-screenshots";
 import { folderShots } from "../screenshots/shot-folder";
 import {
@@ -45,65 +46,51 @@ const starting: State = {
   asking: false,
   pictures: "no",
 };
-let current = starting;
+export const useTimeline = create<State>()(() => starting);
 let folder: Folder | undefined;
 /** Goes up when others are opened, so that what is still being read is not. */
 let session = 0;
-const listeners = new Set<() => void>();
-function update(changes: Partial<State>) {
-  current = { ...current, ...changes };
-  listeners.forEach((listener) => listener());
+const update = (changes: Partial<State>) => useTimeline.setState(changes);
+
+interface TimelineDB extends DBSchema {
+  kept: {
+    key: string;
+    value: Kept;
+  };
 }
-export const useTimeline = () =>
-  useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
-    },
-    () => current,
-    () => starting,
-  );
 
 const key = "timeline";
-function database<T>(
-  mode: IDBTransactionMode,
-  request: (store: IDBObjectStore) => IDBRequest<T>,
-) {
-  return new Promise<T>((resolve, reject) => {
-    const opening = indexedDB.open("osrskit-timeline", 1);
-    opening.onupgradeneeded = () => opening.result.createObjectStore("kept");
-    opening.onerror = () => reject(opening.error);
-    opening.onsuccess = () => {
-      const db = opening.result;
-      const transaction = db.transaction("kept", mode);
-      const asked = request(transaction.objectStore("kept"));
-      transaction.oncomplete = () => {
-        db.close();
-        resolve(asked.result);
-      };
-      transaction.onabort = () => {
-        db.close();
-        reject(transaction.error);
-      };
-    };
-  });
+let database: Promise<IDBPDatabase<TimelineDB>> | undefined;
+function openDatabase() {
+  return (database ??= openDB<TimelineDB>("osrskit-timeline", 1, {
+    upgrade(db) {
+      db.createObjectStore("kept");
+    },
+  }).catch((error) => {
+    // Try again next time.
+    database = undefined;
+    throw error;
+  }));
 }
 // Without it, the folder only has to be chosen again after a reload.
-const save = () =>
-  database("readwrite", (store) =>
-    store.put(
-      {
-        // Functions cannot be kept.
-        shots: current.shots.map(({ read: _, ...shot }) => shot),
-        merged: current.merged,
-        maxed: current.maxed,
-        folder,
-      } satisfies Kept,
-      key,
-    ),
-  ).catch(() => {});
+const save = () => {
+  const { shots, merged, maxed } = useTimeline.getState();
+  return openDatabase()
+    .then((db) =>
+      db.put(
+        "kept",
+        {
+          // Functions cannot be kept.
+          shots: shots.map(({ read: _, ...shot }) => shot),
+          merged,
+          maxed,
+          folder,
+        },
+        key,
+      ),
+    )
+    .catch(() => {});
+};
 
 /** Looks in the folder again, which may have new ones by now. */
 async function readAgain() {
@@ -127,9 +114,9 @@ export async function startTimeline() {
   if (started) return;
   started = true;
   const id = session;
-  const kept = await database<Kept | undefined>("readonly", (store) =>
-    store.get(key),
-  ).catch(() => undefined);
+  const kept = await openDatabase()
+    .then((db) => db.get("kept", key))
+    .catch(() => undefined);
   if (id !== session) return;
   if (!kept) return update({ ready: true });
   folder = kept.folder;
@@ -183,7 +170,7 @@ export function answerMaxed(
   maxed: MaxedAnswers[string] = false,
 ) {
   update({
-    maxed: taken ? { ...current.maxed, [taken]: maxed } : {},
+    maxed: taken ? { ...useTimeline.getState().maxed, [taken]: maxed } : {},
     asking: !taken,
   });
   void save();
@@ -194,5 +181,7 @@ export function forgetFolder() {
   session++;
   folder = undefined;
   update({ ...starting, ready: true });
-  void database("readwrite", (store) => store.delete(key)).catch(() => {});
+  void openDatabase()
+    .then((db) => db.delete("kept", key))
+    .catch(() => {});
 }

@@ -207,7 +207,7 @@ function Viewer({
   }, [next, previous]);
   const shown = picture ?? last;
   const local = useOpenPicture(shown);
-  const { pictures } = useTimeline();
+  const pictures = useTimeline((s) => s.pictures);
   if (!shown) return null;
   const { src, width, height } =
     shown.hash === undefined
@@ -581,7 +581,7 @@ function ScreenshotsPage() {
 
 /** Everything of a character, the latest first, as far as it is loaded. */
 function usePictures({ sources }: TimelineCharacter) {
-  const { shots } = useTimeline();
+  const shots = useTimeline((s) => s.shots);
   const accounts = useMemo(
     () => sources.flatMap(({ account }) => account ?? []),
     [sources],
@@ -630,7 +630,7 @@ function Gallery({
 }) {
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
-  const { players } = useLinkedFile();
+  const players = useLinkedFile((s) => s.players);
   const [query, setQuery] = useState("");
   const [choosing, setChoosing] = useState(false);
   const name = latestName(character);
@@ -693,7 +693,7 @@ function Gallery({
     if (status === "complete" && all.filter(({ hash }) => hash).length === 1)
       reload();
   };
-  const { pictures: readable } = useTimeline();
+  const readable = useTimeline((s) => s.pictures);
   const onlyInFolder = useMemo(() => all.some(({ hash }) => !hash), [all]);
   const notice = (className: string) => (
     <FolderNotice

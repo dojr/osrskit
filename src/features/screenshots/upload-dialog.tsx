@@ -431,7 +431,6 @@ export function UploadDialog({
   children: ReactNode;
   size?: "sm";
 }) {
-  const folder = useTimeline();
   const [open, setOpen] = useState(false);
   const [shots, setShots] = useState<Shot[]>();
   const [adding, setAdding] = useState<{
@@ -464,6 +463,7 @@ export function UploadDialog({
         setOpen(open);
         if (!open) return refresh();
         // The folder that is open on the page, unless it cannot be read now.
+        const folder = useTimeline.getState();
         setShots(
           folder.pictures === "yes" ? readable(folder.shots) : undefined,
         );
