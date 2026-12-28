@@ -242,31 +242,84 @@
   stroke-width: 7;
   stroke-linecap: round;
 }
+/* The cape is twice as large as others, without its empty sides. */
+.map-mark[data-maxed]:has(> img) {
+  width: calc(46 * var(--osrs-px));
+  height: calc(64 * var(--osrs-px));
+  padding: 0;
+}
+.map-mark > img {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  object-fit: cover;
+  image-rendering: pixelated;
+  /* It is not in the middle of its picture. */
+  translate: calc(4 * var(--osrs-px));
+}
+.map-mark:is(:hover, :focus-visible) > img {
+  filter: brightness(1.25);
+}
+.confetti {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
 .map-mark:is(:hover, :focus-visible) path {
   stroke: #e2321f;
 }
 .map-mark:focus-visible {
   box-shadow: 0 0 0 calc(2 * var(--osrs-px)) var(--ink);
 }
-/* A note in ink, up and to the left of the mark. Part of it, so it works too. */
+/*
+ * A note in ink, above the mark and on the side of the photos. It is part of the
+ * mark, so it can be pressed too.
+ */
 .map-hint {
+  /* From the middle of the mark to its top. */
+  --mark: calc(13 * var(--osrs-px));
   position: absolute;
   right: 50%;
-  bottom: 50%;
+  bottom: calc(50% + var(--mark));
   color: #b01c10;
 }
 .map-hint > span {
   position: absolute;
   right: calc(20 * var(--osrs-px));
-  bottom: calc(60 * var(--osrs-px));
+  bottom: calc(47 * var(--osrs-px));
   display: flex;
   align-items: center;
   gap: calc(5 * var(--osrs-px));
   rotate: -5deg;
 }
-/* Below it, however large the photo is. */
-.map-stop:first-child .map-photos {
+/* The photos are below it, however large they are. */
+.map-stop:has(.map-hint) .map-photos {
   margin-top: calc(76 * var(--osrs-px));
+}
+[data-maxed] > .map-hint {
+  --mark: calc(33 * var(--osrs-px));
+}
+[data-maxed] > .map-hint b {
+  font-size: calc(32 * var(--osrs-px));
+  line-height: 1;
+}
+.map-stop:has([data-maxed]) {
+  min-height: calc(270 * var(--osrs-px));
+}
+.map-stop:has([data-maxed]) .map-photos {
+  margin-top: calc(60 * var(--osrs-px));
+}
+:nth-child(even of .map-stop) .map-hint {
+  right: auto;
+  left: 50%;
+}
+:nth-child(even of .map-stop) .map-hint > span {
+  right: auto;
+  left: calc(20 * var(--osrs-px));
+  rotate: 5deg;
 }
 .map-hint img {
   width: calc(26 * var(--osrs-px));
@@ -281,10 +334,15 @@
 .map-mark .map-hint svg {
   position: absolute;
   right: calc(-4 * var(--osrs-px));
-  bottom: calc(13 * var(--osrs-px));
+  bottom: 0;
   width: calc(24 * var(--osrs-px));
   height: calc(60 * var(--osrs-px));
   animation: point 1.2s steps(3) infinite alternate;
+}
+:nth-child(even of .map-stop) .map-hint svg {
+  right: auto;
+  left: calc(-4 * var(--osrs-px));
+  scale: -1 1;
 }
 .map-mark .map-hint path {
   stroke-width: 3;
@@ -399,13 +457,6 @@
   font-size: inherit;
   color: var(--ink-red);
 }
-/* The largest thing there is to do. */
-.map-capes [data-kind="maxed"] {
-  flex-basis: 100%;
-  font: calc(32 * var(--osrs-px)) / calc(32 * var(--osrs-px))
-    var(--osrs-font-bold);
-  color: var(--ink-red);
-}
 .map-cape:is(:hover, :focus-visible) {
   color: var(--ink-red);
 }
@@ -489,6 +540,15 @@
   }
   .map-hint img {
     width: calc(22 * var(--osrs-px));
+  }
+  /* There is only room for it above the arrow. */
+  [data-maxed] > .map-hint > span {
+    right: calc(4 * var(--osrs-px));
+    bottom: calc(60 * var(--osrs-px));
+  }
+  :nth-child(even of .map-stop) [data-maxed] > .map-hint > span {
+    right: auto;
+    left: calc(4 * var(--osrs-px));
   }
   /* There is only room for the best one. */
   .map-photo + .map-photo {

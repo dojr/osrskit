@@ -5,6 +5,7 @@ import {
   useRef,
   useState,
   type ReactNode,
+  use,
 } from "react";
 import {
   Tooltip,
@@ -12,8 +13,9 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { LocalPicture } from "./local-picture";
-import { fmt } from "./storage";
-import { between, ItemIcon, Named, Pointable } from "./timeline-item";
+import { shootConfetti } from "./confetti";
+import { fmt, Sprite } from "./storage";
+import { between, IconIds, ItemIcon, Named, Pointable } from "./timeline-item";
 import {
   isItem,
   isQuest,
@@ -176,22 +178,26 @@ const Days = ({ month }: { month: Month }) => (
   </dl>
 );
 
-/** Points at the first mark, as nothing else says that it can be pressed. */
-const Hint = () => (
+/** A note that points at a mark, as nothing else says that it can be pressed. */
+const Hint = ({ children }: { children: ReactNode }) => (
   <span className="map-hint" aria-hidden>
-    <span>
-      <img src="/vault.svg" alt="" />
-      <b>
-        Treasure
-        <br />
-        here!
-      </b>
-    </span>
+    <span>{children}</span>
     <svg viewBox="0 0 24 60">
       <path d="M2 6C12 7 17 22 12 52M4 43 12 53 18 42" />
     </svg>
   </span>
 );
+
+const Cross = () => (
+  <svg viewBox="0 0 30 30" aria-hidden>
+    <path d="M5 5 25 25M25 5 5 25" />
+  </svg>
+);
+/** Marks the month that someone maxed in. */
+function MaxCape() {
+  const id = use(IconIds)?.("Max cape");
+  return <Sprite key={id} id={id} fallback={Cross} />;
+}
 
 function Stop({
   month,
@@ -205,7 +211,7 @@ function Stop({
 }) {
   const [open, setOpen] = useState(false);
   const { gains, capes, pictured, highlights, quests, items } = month;
-  const { days, deaths, gaps } = month;
+  const { days, deaths, gaps, maxed } = month;
   const name = monthName(month.month + "-01");
   const milestones = highlights.filter(({ shot }) => shot.kind === "level");
   const levels = [
@@ -232,14 +238,31 @@ function Stop({
       <Tooltip>
         <TooltipTrigger
           className="map-mark"
-          aria-label={`${name}, day by day`}
+          data-maxed={maxed || undefined}
+          aria-label={`${name}, day by day${maxed ? ", maxed" : ""}`}
           aria-expanded={open}
-          onClick={() => setOpen(!open)}
+          onClick={({ currentTarget }) => {
+            setOpen(!open);
+            if (maxed) shootConfetti(currentTarget);
+          }}
         >
-          <svg viewBox="0 0 30 30" aria-hidden>
-            <path d="M5 5 25 25M25 5 5 25" />
-          </svg>
-          {first && <Hint />}
+          {maxed ? <MaxCape /> : <Cross />}
+          {maxed ? (
+            <Hint>
+              <b>Maxed!</b>
+            </Hint>
+          ) : (
+            first && (
+              <Hint>
+                <img src="/vault.svg" alt="" />
+                <b>
+                  Treasure
+                  <br />
+                  here!
+                </b>
+              </Hint>
+            )
+          )}
         </TooltipTrigger>
         <TooltipContent variant="interface" className="map-about">
           <span>{name}</span>
@@ -265,7 +288,7 @@ function Stop({
         {capes.length > 0 && (
           <ul className="map-capes">
             {capes.map((highlight) => (
-              <li key={highlight.shot.id} data-kind={highlight.shot.kind}>
+              <li key={highlight.shot.id}>
                 <Pointable of={highlight} view={view} className="map-cape">
                   <Named of={highlight} />
                 </Pointable>

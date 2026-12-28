@@ -430,12 +430,13 @@ test("says when the last 99 of all was", () => {
   )!;
   assert.deepEqual(maxedOf(timeline), [["2026-02-03", 2376]]);
   assert.equal(timeline.maybeMaxed, undefined);
-  const { pictured, capes } = months(timeline).at(-1)!;
+  const { pictured, capes, maxed } = months(timeline).at(-1)!;
+  assert.ok(maxed);
   assert.equal(pictured[0].title, "Maxed");
   assert.equal(pictured[0].item, "Max cape");
   assert.deepEqual(
     capes.map(({ title }) => title),
-    ["Maxed", "99 Prayer"],
+    ["99 Prayer"],
   );
   // A shared one is built from these again.
   assert.deepEqual(maxedOf(buildTimeline(timeline.shots)), maxedOf(timeline));
@@ -495,10 +496,8 @@ test("puts maxing at the time that was looked up", () => {
     last.pictured.map(({ shot }) => shot.read),
     [undefined],
   );
-  assert.deepEqual(
-    last.capes.map(({ title }) => title),
-    ["Maxed"],
-  );
+  assert.ok(last.maxed);
+  assert.deepEqual(last.capes, []);
 });
 
 test("has 99s without a screenshot around when they were", () => {
