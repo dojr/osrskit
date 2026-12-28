@@ -12,7 +12,10 @@ import { eventFilter, routeOf, sdkOptions, type Context } from "./event";
 import { isUnsettled, settle } from "./faults";
 import { limitReached, Outages } from "./outages";
 
-const isOn = () => env.SENTRY_ENABLED === "true" && !!env.SENTRY_DSN;
+/** Filled in by `vite.config.ts`, and empty in a build without reporting. */
+declare const __SENTRY_DSN__: string;
+
+const isOn = () => env.SENTRY_ENABLED === "true" && !!__SENTRY_DSN__;
 
 // What was sent lately, for as long as this copy of the Worker runs.
 const beforeSend = eventFilter();
@@ -25,7 +28,7 @@ const newClient = () =>
   new ServerRuntimeClient({
     ...sdkOptions,
     platform: "javascript",
-    dsn: env.SENTRY_DSN,
+    dsn: __SENTRY_DSN__,
     environment: env.SENTRY_ENVIRONMENT,
     release: env.SENTRY_RELEASE,
     dist: env.SENTRY_DIST,

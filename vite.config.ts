@@ -46,7 +46,11 @@ const sourceName = (source: string, map: string) =>
     .replace(/^(\.\.\/)+.*\//, "");
 
 export default defineConfig({
-  define: { __SENTRY__: JSON.stringify(sentry || null) },
+  define: {
+    __SENTRY__: JSON.stringify(sentry || null),
+    // Only in the Worker's files, as nothing else mentions it.
+    __SENTRY_DSN__: JSON.stringify((sentry && process.env.SENTRY_DSN) || ""),
+  },
   plugins: [
     cloudflare(),
     tailwindcss(),

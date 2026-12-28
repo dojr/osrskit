@@ -45,8 +45,8 @@ export default defineConfig(({ mode }) => ({
       DISCORD_CLIENT_ID: bindings.secret(),
       DISCORD_CLIENT_SECRET: bindings.secret(),
       // Error reports, which are off unless scripts/build.mjs turns them on.
+      // Where they go is in the code instead, as deploying prints all of these.
       SENTRY_ENABLED: bindings.text(process.env.SENTRY_ENABLED ?? "false"),
-      SENTRY_DSN: bindings.text(process.env.SENTRY_DSN ?? ""),
       SENTRY_ENVIRONMENT: bindings.text(process.env.SENTRY_ENVIRONMENT ?? ""),
       SENTRY_RELEASE: bindings.text(process.env.SENTRY_RELEASE ?? ""),
       SENTRY_DIST: bindings.text(process.env.SENTRY_DIST ?? ""),
