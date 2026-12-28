@@ -14,7 +14,7 @@ import { ChooseShots } from "./choose-shots";
 import { onPhone } from "../storage/linked-file";
 import { LocalPicture } from "./local-picture";
 import { nameKey } from "../storage/players";
-import { useServiceError } from "../../shared/server-error";
+import { useServiceError } from "../../shared/query-client";
 import { useLookups } from "../../shared/prices";
 import {
   folderCharacter,

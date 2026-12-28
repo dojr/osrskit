@@ -4,10 +4,10 @@ import {
   createStart,
 } from "@tanstack/react-start";
 import { setResponseStatus } from "@tanstack/react-start/server";
+import { recordServerError } from "./shared/query-client";
 import {
   classifyServerError,
   createServerError,
-  recordServerError,
   serverErrorDetail,
   serverErrorResponse,
 } from "./shared/server-error";

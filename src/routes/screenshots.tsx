@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { z } from "zod";
-import { useServiceError } from "../shared/server-error";
+import { useServiceError } from "../shared/query-client";
 import { optionalNonEmptyParam } from "../shared/schemas";
 import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";

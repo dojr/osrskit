@@ -10,8 +10,7 @@ import {
   type ReactNode,
 } from "react";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { useServiceError } from "../../shared/server-error";
-import { probeImageError } from "../../shared/query-client";
+import { probeImageError, useServiceError } from "../../shared/query-client";
 import { fmt } from "../storage/storage";
 import { LocalPicture } from "./local-picture";
 import {

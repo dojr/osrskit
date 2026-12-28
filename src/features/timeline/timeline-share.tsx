@@ -13,7 +13,7 @@ import { showAccount, useAccount } from "../account/account";
 import { useAction } from "../account/account-action";
 import { ConfirmButton } from "../../shared/confirm-button";
 import { CopyButton } from "../../shared/copy-path";
-import { useServiceError } from "../../shared/server-error";
+import { useServiceError } from "../../shared/query-client";
 import { isPlayerName } from "../character/hiscores";
 const LazyChoosePictures = lazy(() =>
   import("../screenshots/choose-pictures").then((m) => ({

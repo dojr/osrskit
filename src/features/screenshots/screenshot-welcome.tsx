@@ -1,6 +1,6 @@
 import { useMemo, type ReactNode } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { useServiceError } from "../../shared/server-error";
+import { useServiceError } from "../../shared/query-client";
 import { Shell } from "../../shared/shell";
 import { loginUrl, showAccount, type Account } from "../account/account";
 import { onPhone } from "../storage/linked-file";

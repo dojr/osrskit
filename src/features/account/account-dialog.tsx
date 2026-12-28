@@ -26,7 +26,7 @@ import {
 } from "./account";
 import { useAction } from "./account-action";
 import { ConfirmButton } from "../../shared/confirm-button";
-import { useServiceError } from "../../shared/server-error";
+import { useServiceError } from "../../shared/query-client";
 import { DinkSection } from "./dink-section";
 import { formatTimestamp } from "../storage/export-file";
 import { nameShown } from "../storage/file-status";

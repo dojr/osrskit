@@ -2,8 +2,8 @@ import {
   getServiceError,
   patiently,
   recordServerError,
-  type ServerErrorInfo,
-} from "../../shared/server-error";
+} from "../../shared/query-client";
+import type { ServerErrorInfo } from "../../shared/server-error";
 import type { Shot } from "./runelite-screenshots";
 import { sendUpload } from "./screenshots";
 import type { UploadAbout } from "./uploads";

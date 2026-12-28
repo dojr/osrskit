@@ -3,7 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { z } from "zod";
 import { useShallow } from "zustand/react/shallow";
-import { useServiceError } from "../shared/server-error";
+import { useServiceError } from "../shared/query-client";
 import { optionalNonEmptyParam } from "../shared/schemas";
 import { Button } from "@/components/ui/button";
 import { showAccount, useAccount } from "../features/account/account";

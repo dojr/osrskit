@@ -5,7 +5,7 @@ import {
   isServiceUnavailable,
   recordServerError,
   throwIfServiceUnavailable,
-} from "../../shared/server-error";
+} from "../../shared/query-client";
 import { findParts, type Box } from "./picture-parts";
 import { savedPicture } from "./screenshots";
 import { patiently, encodePictures } from "./upload-shots";

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
-import { getServiceError, serverErrorNotice } from "../../shared/server-error";
+import { getServiceError } from "../../shared/query-client";
+import { serverErrorNotice } from "../../shared/server-error";
 import { useItemIds } from "../../shared/prices";
 import {
   formatUtcLongDateTime,

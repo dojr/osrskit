@@ -6,10 +6,10 @@ import { ConfirmButton } from "../../shared/confirm-button";
 import {
   getServiceError,
   isServiceUnavailable,
-  serverErrorNotice,
+  probeImageError,
   useServiceError,
-} from "../../shared/server-error";
-import { probeImageError } from "../../shared/query-client";
+} from "../../shared/query-client";
+import { serverErrorNotice } from "../../shared/server-error";
 import {
   formatUtcLongDateTime,
   formatUtcLongMonthYear,

@@ -2,11 +2,13 @@ import { Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
-  createServerError,
   recordServerResponse,
-  serverErrorNotice,
   throwIfServiceUnavailable,
   useServiceError,
+} from "../../shared/query-client";
+import {
+  createServerError,
+  serverErrorNotice,
 } from "../../shared/server-error";
 import { openTimeline, timelinePictureUrl } from "./shared-timeline";
 import { Shell } from "../../shared/shell";
