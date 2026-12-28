@@ -55,7 +55,9 @@ export type Month = {
   /** The best first. Those in `pictured` have their picture on the map. */
   pictured: Highlight[];
   highlights: Highlight[];
-  /** The skills that got to 99, after all of them having done so. */
+  /** Whether the last of all skills got to 99. */
+  maxed: boolean;
+  /** The skills that got to 99. */
   capes: Highlight[];
   /** The best of those without their picture on the map. */
   quests: Highlight[];
@@ -571,10 +573,8 @@ export function buildTimeline(
         ),
         pictured: pictured.map(highlight),
         highlights: picked.slice(2).map(highlight),
-        capes: [
-          ...inMonth.filter(({ kind }) => kind === "maxed"),
-          ...capes,
-        ].map(highlight),
+        maxed: inMonth.some(({ kind }) => kind === "maxed"),
+        capes: capes.map(highlight),
         quests: bestOf(3, (shot) => isQuest(shot) && !pictured.includes(shot)),
         items: bestOf(8, isItem),
         days: [...groupBy(inMonth, dateOf)].map(([date, inDay]) => ({
