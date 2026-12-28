@@ -1,7 +1,12 @@
 import { useSyncExternalStore } from "react";
 import type { Shot } from "./runelite-screenshots";
 import { folderShots } from "./shot-folder";
-import { moveSource, type Merged, type TimelineShot } from "./timeline";
+import {
+  moveSource,
+  type MaxedAnswers,
+  type Merged,
+  type TimelineShot,
+} from "./timeline";
 
 // What the names in someone's folder say is kept in this browser, and never sent
 // anywhere. The pictures stay where they are, and are only read to be shown. The
@@ -10,6 +15,7 @@ type Folder = Awaited<ReturnType<NonNullable<Window["showDirectoryPicker"]>>>;
 type Kept = {
   shots: Omit<Shot, "read">[];
   merged: Merged;
+  maxed?: State["maxed"];
   /** To look in it again. Only where the browser can. */
   folder?: Folder;
 };
@@ -20,6 +26,10 @@ type State = {
   shots: TimelineShot[];
   /** Only what was decided by hand, or together with that. */
   merged: Merged;
+  /** What is known of when they maxed, from asking them or looking it up. */
+  maxed: MaxedAnswers;
+  /** Whether to ask them even if it can be looked up. */
+  asking: boolean;
   /**
    * Whether the pictures can be shown. With `ask`, the browser wants to be asked
    * for the folder again first, and with `no`, it has to be chosen again. It is
@@ -31,6 +41,8 @@ const starting: State = {
   ready: false,
   shots: [],
   merged: {},
+  maxed: {},
+  asking: false,
   pictures: "no",
 };
 let current = starting;
@@ -86,6 +98,7 @@ const save = () =>
         // Functions cannot be kept.
         shots: current.shots.map(({ read: _, ...shot }) => shot),
         merged: current.merged,
+        maxed: current.maxed,
         folder,
       } satisfies Kept,
       key,
@@ -128,6 +141,7 @@ export async function startTimeline() {
     ready: true,
     shots: kept.shots,
     merged: kept.merged,
+    maxed: kept.maxed ?? {},
     pictures:
       permission === "granted"
         ? "looking"
@@ -160,6 +174,18 @@ export function openShots(shots: Shot[], chosen?: FileSystemDirectoryHandle) {
  */
 export function mergeSource(merged: Merged, source: string, to?: string) {
   update({ merged: moveSource(merged, source, to) });
+  void save();
+}
+
+/** Remembers what is known of a 99 as the last of all, or asks again without it. */
+export function answerMaxed(
+  taken?: string,
+  maxed: MaxedAnswers[string] = false,
+) {
+  update({
+    maxed: taken ? { ...current.maxed, [taken]: maxed } : {},
+    asking: !taken,
+  });
   void save();
 }
 

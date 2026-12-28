@@ -29,6 +29,8 @@ import {
 import { findSaved, forgetScreenshots } from "./screenshots";
 import { OptionSelect, tabClass } from "./shell";
 import { fmt } from "./storage";
+import type { TimelineShot } from "./timeline";
+import { useTimeline } from "./timeline-state";
 import { uploadShots, type UploadProgress } from "./upload-shots";
 import { maxUploads } from "./uploads";
 
@@ -429,6 +431,9 @@ function Adding({
   );
 }
 
+const readable = (shots: TimelineShot[]) =>
+  shots.filter((shot): shot is Shot => !!shot.read);
+
 /** Adds screenshots from RuneLite's folder to the account. */
 export function UploadDialog({
   account,
@@ -446,6 +451,7 @@ export function UploadDialog({
   children: ReactNode;
   size?: "sm";
 }) {
+  const folder = useTimeline();
   const [open, setOpen] = useState(false);
   const [shots, setShots] = useState<Shot[]>();
   const [adding, setAdding] = useState<{
@@ -477,7 +483,10 @@ export function UploadDialog({
       onOpenChange={(open) => {
         setOpen(open);
         if (!open) return refresh();
-        setShots(undefined);
+        // The folder that is open on the page, unless it cannot be read now.
+        setShots(
+          folder.pictures === "yes" ? readable(folder.shots) : undefined,
+        );
         setAdding(undefined);
       }}
     >

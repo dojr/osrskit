@@ -4,10 +4,13 @@ import {
   byMonth,
   inTab,
   isDeath,
+  isPicture,
   matchesSearch,
   toScreenshots,
+  withFolder,
   type ScreenshotRow,
 } from "./screenshot-list.ts";
+import { readShots } from "./runelite-screenshots.ts";
 
 const row = (
   taken: string,
@@ -110,5 +113,46 @@ test("splits by month and keeps the order", () => {
       ["2026-12", ["a", "b"]],
       ["2026-11", ["c"]],
     ],
+  );
+});
+
+test("puts those in the folder between the account's, each once", () => {
+  const read = async () => new File([], "");
+  const inFolder = (top: string) =>
+    readShots(
+      [
+        "Levels/Attack(70) 2026-12-02_11-46-28.png",
+        "Levels/Strength(70) 2026-12-02_11-46-28.png",
+        "Quests/Quest(Sea Slug) 2026-12-01_12-00-00.png",
+      ].map((name) => ({ path: `${top}/Zezima/${name}`.split("/"), read })),
+    );
+  const saved = toScreenshots([
+    row("2026-12-02T11:46:28", "level", "Strength", "a", 70),
+    row("2026-12-02T11:46:28", "level", "Attack", "a", 70),
+    row("2026-11-30T10:00:00", "death", "Death", "b"),
+  ]);
+  const list = (top: string) =>
+    withFolder(saved, inFolder(top), ({ kind }) =>
+      kind === "level" ? "a" : undefined,
+    );
+  const all = list("screenshots");
+  assert.deepEqual(
+    all.map(({ hash, events }) => [hash, events[0].title]),
+    [
+      ["a", "Strength"],
+      [undefined, "Sea Slug"],
+      ["b", "Death"],
+    ],
+  );
+  // Links to any of them work, also once they are in the account.
+  const [attack] = withFolder([], inFolder("screenshots"), () => undefined);
+  assert.ok(all.some((picture) => isPicture(picture, attack.id)));
+  // They are the same if more of the folders around them were chosen.
+  assert.equal(list(".runelite/screenshots")[1].id, all[1].id);
+  // The address is sent to the server.
+  assert.match(all[1].id, /^[0-9a-z]+-[0-9a-z]+$/);
+  assert.equal(
+    withFolder(saved, [], () => undefined),
+    saved,
   );
 });

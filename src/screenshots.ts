@@ -1,11 +1,6 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { createServerFn } from "@tanstack/react-start";
-import {
-  toScreenshots,
-  type Screenshot,
-  type ScreenshotCursor,
-  type ScreenshotRow,
-} from "./screenshot-list";
+import type { ScreenshotCursor, ScreenshotRow } from "./screenshot-list";
 import {
   listCharacters,
   listScreenshots,
@@ -13,6 +8,7 @@ import {
 } from "./screenshots.server";
 import { findPlayer } from "./players";
 import type { ShotEvent } from "./runelite-screenshots";
+import type { TimelineShot } from "./timeline";
 import { readAbout } from "./uploads";
 import { addUpload } from "./uploads.server";
 
@@ -113,17 +109,15 @@ export function useScreenshotCharacters(loggedIn: boolean) {
   };
 }
 
-/** A character's screenshots, the latest first. They come in several parts. */
-export type ScreenshotList = {
-  pictures: Screenshot[];
-  /** With `failed`, those that came before it are still there. */
-  status: "loading" | "failed" | "complete";
-};
-const starting: ScreenshotList = { pictures: [], status: "loading" };
-/** Kept so that coming back to someone does not load them again. */
+/** With `failed`, those that came before it are still there. */
+export type ScreenshotStatus = "loading" | "failed" | "complete";
+/**
+ * What each character's were taken for, the latest first. They come in several
+ * parts, and are kept so that coming back to someone does not load them again.
+ */
 const lists = new Map<
   string,
-  { list: ScreenshotList; rows: ScreenshotRow[]; after?: ScreenshotCursor }
+  { rows: ScreenshotRow[]; status: ScreenshotStatus; after?: ScreenshotCursor }
 >();
 /** Goes up with every change to them. */
 let version = 0;
@@ -141,20 +135,17 @@ function subscribe(listener: () => void) {
 function update(
   character: string,
   rows: ScreenshotRow[],
-  status: ScreenshotList["status"],
+  status: ScreenshotStatus,
   after?: ScreenshotCursor,
 ) {
-  const last = lists.get(character);
-  const pictures =
-    last && last.rows === rows ? last.list.pictures : toScreenshots(rows);
-  lists.set(character, { list: { pictures, status }, rows, after });
+  lists.set(character, { rows, status, after });
   changed();
 }
 
 /** Loads all of a character's screenshots, or those that are still missing. */
 export async function loadScreenshots(character: string) {
   const last = lists.get(character);
-  if (last && last.list.status !== "failed") return;
+  if (last && last.status !== "failed") return;
   let after = last?.after;
   update(character, last?.rows ?? [], "loading", after);
   // Read again after each part, as some may have been deleted meanwhile.
@@ -193,7 +184,7 @@ export async function findSaved(name: string) {
   // It may be loading for the page already.
   await new Promise<void>((done) => {
     const check = () => {
-      if (lists.get(id)?.list.status === "loading") return;
+      if (lists.get(id)?.status === "loading") return;
       listeners.delete(check);
       done();
     };
@@ -216,17 +207,7 @@ export function forgetScreenshots() {
   changed();
 }
 
-/** A character's screenshots, as far as they are loaded. */
-export function useScreenshots(character: string) {
-  useEffect(() => void loadScreenshots(character), [character]);
-  return useSyncExternalStore(
-    subscribe,
-    () => lists.get(character)?.list ?? starting,
-    () => starting,
-  );
-}
-
-/** What several characters' screenshots were taken for, in no order. */
+/** What several characters' screenshots were taken for, as far as is loaded. */
 export function useScreenshotRows(characters: string[]) {
   const ids = characters.join();
   useEffect(() => {
@@ -241,8 +222,8 @@ export function useScreenshotRows(characters: string[]) {
     const found = ids
       .split(",")
       .flatMap((id) => (id ? [{ id, ...lists.get(id) }] : []));
-    const any = (status: ScreenshotList["status"]) =>
-      found.some(({ list }) => (list ?? starting).status === status);
+    const any = (status: ScreenshotStatus) =>
+      found.some((list) => (list.status ?? "loading") === status);
     return {
       rows: found.map(({ id, rows = [] }) => ({ character: id, rows })),
       status: any("loading")
@@ -258,12 +239,12 @@ export function useScreenshotRows(characters: string[]) {
 /** Deletes a picture from the account. */
 export async function deleteScreenshot(hash: string) {
   await remove({ data: { hash } });
-  for (const [character, { rows, list, after }] of lists)
+  for (const [character, { rows, status, after }] of lists)
     if (rows.some((row) => row[3] === hash))
       update(
         character,
         rows.filter((row) => row[3] !== hash),
-        list.status,
+        status,
         after,
       );
 }
@@ -276,3 +257,14 @@ export async function savedPicture(hash: string, small = false) {
   if (!response.ok) throw Error("Not there");
   return response.blob();
 }
+
+/** One in the account, as the timeline and the folder have them. */
+export const savedShot = (
+  character: string,
+  [taken, kind, title, hash, number, value, , , tier]: ScreenshotRow,
+): TimelineShot => ({
+  id: [hash, kind, title].join("/"),
+  folder: character,
+  ...{ taken, kind, title, number, value, tier, hash },
+  read: (small) => savedPicture(hash, small),
+});

@@ -13,7 +13,7 @@ import {
 } from "@/components/ui/tooltip";
 import { LocalPicture } from "./local-picture";
 import { fmt } from "./storage";
-import { ItemIcon, Named, Pointable } from "./timeline-item";
+import { between, ItemIcon, Named, Pointable } from "./timeline-item";
 import {
   isItem,
   isQuest,
@@ -33,6 +33,12 @@ const format = (options: Intl.DateTimeFormatOptions) => {
 };
 const monthName = format({ month: "long", year: "numeric" });
 const dayName = format({ month: "short", day: "numeric" });
+
+const shortDay = new Intl.DateTimeFormat("en-US", {
+  month: "short",
+  day: "numeric",
+  timeZone: "UTC",
+});
 
 const titles = (highlights: Highlight[]) =>
   highlights.map(({ title }) => title);
@@ -170,11 +176,31 @@ const Days = ({ month }: { month: Month }) => (
   </dl>
 );
 
+/** Points at the first mark, as nothing else says that it can be pressed. */
+const Hint = () => (
+  <span className="map-hint" aria-hidden>
+    <span>
+      <img src="/vault.svg" alt="" />
+      <b>
+        Treasure
+        <br />
+        here!
+      </b>
+    </span>
+    <svg viewBox="0 0 24 60">
+      <path d="M2 6C12 7 17 22 12 52M4 43 12 53 18 42" />
+    </svg>
+  </span>
+);
+
 function Stop({
   month,
+  first,
   view,
 }: {
   month: Month;
+  /** Whether it is where the path begins. */
+  first: boolean;
   view: (highlight: Highlight) => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -195,7 +221,10 @@ function Stop({
     ...titles(milestones.filter(({ shot }) => skillLevel(shot) === undefined)),
   ];
   const others = highlights.filter(
-    ({ shot }) => shot.kind !== "level" && !isQuest(shot) && !isItem(shot),
+    ({ shot }) =>
+      !["level", "maxed"].includes(shot.kind) &&
+      !isQuest(shot) &&
+      !isItem(shot),
   );
   return (
     <li className="map-stop">
@@ -210,6 +239,7 @@ function Stop({
           <svg viewBox="0 0 30 30" aria-hidden>
             <path d="M5 5 25 25M25 5 5 25" />
           </svg>
+          {first && <Hint />}
         </TooltipTrigger>
         <TooltipContent variant="interface" className="map-about">
           <span>{name}</span>
@@ -223,13 +253,25 @@ function Stop({
       </div>
       <div className="map-text">
         <h3>{name}</h3>
+        {items.length > 0 && (
+          <ul className="map-icons">
+            {items.map((highlight) => (
+              <li key={highlight.shot.id}>
+                <ItemIcon of={highlight} view={view} />
+              </li>
+            ))}
+          </ul>
+        )}
         {capes.length > 0 && (
           <ul className="map-capes">
             {capes.map((highlight) => (
-              <li key={highlight.shot.id}>
+              <li key={highlight.shot.id} data-kind={highlight.shot.kind}>
                 <Pointable of={highlight} view={view} className="map-cape">
                   <Named of={highlight} />
                 </Pointable>
+                {highlight.since && (
+                  <small>{between(highlight, shortDay)}</small>
+                )}
               </li>
             ))}
           </ul>
@@ -249,17 +291,10 @@ function Stop({
               </p>
             ),
         )}
-        {items.length > 0 && (
-          <ul className="map-icons">
-            {items.map((highlight) => (
-              <li key={highlight.shot.id}>
-                <ItemIcon of={highlight} view={view} />
-              </li>
-            ))}
-          </ul>
-        )}
         <p className="map-count">
-          {days.length} {days.length === 1 ? "day" : "days"}
+          {days.length
+            ? `${days.length} ${days.length === 1 ? "day" : "days"}`
+            : "No screenshots"}
           {deaths > 0 && `, ${deathCount(deaths)}`}
         </p>
         {gaps.map(({ from, to }) => (
@@ -268,7 +303,7 @@ function Stop({
           </p>
         ))}
       </div>
-      {open && <Days month={month} />}
+      {open && days.length > 0 && <Days month={month} />}
     </li>
   );
 }
@@ -283,13 +318,18 @@ export const TreasureMap = memo(function TreasureMap({
 }) {
   return (
     <ol className="map parchment" aria-label="Month by month">
-      {timeline.parts.map((part) =>
+      {timeline.parts.map((part, i) =>
         "gap" in part ? (
           <li key={part.gap.from} className="map-gap">
             {fmt(part.gap.days)} days later
           </li>
         ) : (
-          <Stop key={part.month.month} month={part.month} view={view} />
+          <Stop
+            key={part.month.month}
+            month={part.month}
+            first={i === 0}
+            view={view}
+          />
         ),
       )}
     </ol>

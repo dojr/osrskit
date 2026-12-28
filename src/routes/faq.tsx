@@ -381,6 +381,27 @@ const sections: { title: string; questions: [string, ReactNode][] }[] = [
         </>,
       ],
       [
+        "Can I look through my screenshots without uploading them?",
+        <>
+          <p>
+            Yes, all of them. Open <Link to="/screenshots">Screenshots</Link> on
+            the computer you play on and choose RuneLite's screenshots folder.
+            You don't need to log in, and nothing is uploaded. Your browser
+            shows the pictures from your own computer.
+          </p>
+          <p>
+            <Link to="/timeline">Timeline</Link> uses the same folder. Chrome,
+            Edge and similar browsers remember it. In Firefox, Zen and Safari,
+            choose it again on your next visit to see the pictures.{" "}
+            <b>Remove folder</b> is under <b>Sources</b>.
+          </p>
+          <p>
+            If you are logged in, those in your account are there as well. What
+            is in both is only there once.
+          </p>
+        </>,
+      ],
+      [
         "Can I add the screenshots that RuneLite took?",
         <>
           <p>
@@ -415,9 +436,23 @@ const sections: { title: string; questions: [string, ReactNode][] }[] = [
           </p>
           <p>
             It only knows what there is a screenshot of, so a level or death
-            without one is missing. If you changed your name, press{" "}
-            <b>Sources</b> and tick your old ones. <b>Remove folder</b> is there
-            as well.
+            without one is missing. If that leaves out some of your 99s, it
+            looks up your name on{" "}
+            <a href="https://wiseoldman.net" target="_blank">
+              Wise Old Man
+            </a>
+            , which knows around when they were, and on{" "}
+            <a href="https://runeprofile.com" target="_blank">
+              RuneProfile
+            </a>{" "}
+            and the hiscores to see if you maxed. It only does so for characters
+            in your account. For others, it asks you if you maxed. If it has the
+            wrong day for that, press <b>Ask again if I maxed</b> under{" "}
+            <b>Sources</b>.
+          </p>
+          <p>
+            If you changed your name, press <b>Sources</b> and tick your old
+            ones. <b>Remove folder</b> is there as well.
           </p>
         </>,
       ],
@@ -425,10 +460,10 @@ const sections: { title: string; questions: [string, ReactNode][] }[] = [
         "How do I show others my timeline?",
         <>
           <p>
-            Press <b>Share</b> on the <Link to="/timeline">Timeline</Link>. A
-            link works for up to 24 hours and needs no account. If you log in,
-            your character can also have a page that stays, with their name in
-            its address.
+            Press <b>Share</b> above the map on the{" "}
+            <Link to="/timeline">Timeline</Link>. A link works for up to 24
+            hours and needs no account. If you log in, your character can also
+            have a page that stays, with their name in its address.
           </p>
           <p>
             For that page, you first show that the character is yours. We pick

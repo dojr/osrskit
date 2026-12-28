@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { loadIds } from "./prices";
 import { fmt } from "./storage";
-import { coins, type Highlight, type Timeline } from "./timeline";
+import { coins, isLookedUp, type Highlight, type Timeline } from "./timeline";
 import { IconIds } from "./timeline-item";
 import { TreasureMap } from "./timeline-map";
 
@@ -99,7 +99,8 @@ export function Journey({
   /** Whether it is someone else's to see too. */
   shared?: boolean;
 }) {
-  const { mixedUp, shots, daysPlayed } = timeline;
+  const { mixedUp, daysPlayed } = timeline;
+  const shots = timeline.shots.filter((shot) => !isLookedUp(shot));
   const [viewed, setViewed] = useState<Highlight>();
   return (
     <IconIds value={useIconIds()}>
@@ -114,8 +115,8 @@ export function Journey({
       )}
       <TreasureMap timeline={timeline} view={setViewed} />
       <p className="timeline-basis">
-        From {fmt(shots.length)} screenshots, over {fmt(daysPlayed)} days.
-        Anything without one is missing.
+        From {fmt(shots.length)} screenshots, over {fmt(daysPlayed)} days. What
+        has no screenshot may be missing.
       </p>
       <Viewer highlight={viewed} close={() => setViewed(undefined)} />
     </IconIds>

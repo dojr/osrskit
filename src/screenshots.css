@@ -2,6 +2,10 @@
   max-width: calc(280 * var(--osrs-px));
   text-wrap: balance;
 }
+.shots-empty hr {
+  width: calc(200 * var(--osrs-px));
+  border-top: calc(2 * var(--osrs-px)) solid var(--line);
+}
 .shots-notice {
   display: flex;
   flex-wrap: wrap;
@@ -37,13 +41,13 @@
   box-shadow: 0 0 0 var(--osrs-px) var(--osrs-yellow);
 }
 /* The same for all, whatever shape the game's window had. */
-.shot img {
+.shot :is(img, canvas) {
   width: 100%;
   aspect-ratio: 4 / 3;
   object-fit: cover;
   background: rgb(0 0 0 / 0.3);
 }
-.shot > :not(img) {
+.shot > :not(img, canvas) {
   overflow: hidden;
   width: 100%;
   padding-inline: calc(2 * var(--osrs-px));
@@ -106,6 +110,13 @@
   place-items: center;
   min-height: 0;
   container-type: size;
+}
+.viewer-missing {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(6 * var(--osrs-px));
+  text-align: center;
 }
 .viewer-stage img {
   height: auto;
@@ -236,15 +247,6 @@
 .upload-shots .shot {
   position: relative;
 }
-.upload-shots .shot canvas {
-  width: 100%;
-  aspect-ratio: 4 / 3;
-  object-fit: cover;
-  background: rgb(0 0 0 / 0.3);
-}
-.upload-shots .shot > canvas {
-  padding: 0;
-}
 .upload-shots .shot .osrs-checkbox {
   position: absolute;
   top: calc(5 * var(--osrs-px));
@@ -272,4 +274,32 @@
   justify-content: space-between;
   gap: calc(4 * var(--osrs-px)) calc(8 * var(--osrs-px));
   padding: calc(6 * var(--osrs-px)) calc(6 * var(--osrs-px)) 0;
+}
+
+/* ---------- Whose they are ---------- */
+.timeline-sources {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(8 * var(--osrs-px));
+  padding: calc(4 * var(--osrs-px));
+}
+.timeline-sources fieldset {
+  width: 100%;
+  max-height: calc(210 * var(--osrs-px));
+  overflow-y: auto;
+}
+.timeline-sources legend {
+  margin-bottom: calc(4 * var(--osrs-px));
+  text-wrap: balance;
+}
+.timeline-sources legend b {
+  color: var(--osrs-white);
+}
+.timeline-sources label {
+  display: flex;
+  align-items: center;
+  gap: calc(4 * var(--osrs-px));
+  min-height: calc(18 * var(--osrs-px));
+  cursor: pointer;
 }

@@ -8,7 +8,17 @@
   gap: calc(8 * var(--osrs-px));
 }
 .timeline-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: calc(8 * var(--osrs-px));
   padding-top: calc(4 * var(--osrs-px));
+}
+.timeline-head > div {
+  min-width: 0;
+}
+.timeline-head > button {
+  flex: none;
 }
 .page-open :is(h1, h2, h3) {
   font-family: var(--osrs-font-bold);
@@ -160,32 +170,6 @@
 .timeline-welcome .open-problem {
   color: var(--ink-red);
 }
-.timeline-sources {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: calc(8 * var(--osrs-px));
-  padding: calc(4 * var(--osrs-px));
-}
-.timeline-sources fieldset {
-  width: 100%;
-  max-height: calc(210 * var(--osrs-px));
-  overflow-y: auto;
-}
-.timeline-sources legend {
-  margin-bottom: calc(4 * var(--osrs-px));
-  text-wrap: balance;
-}
-.timeline-sources legend b {
-  color: var(--osrs-white);
-}
-.timeline-sources label {
-  display: flex;
-  align-items: center;
-  gap: calc(4 * var(--osrs-px));
-  min-height: calc(18 * var(--osrs-px));
-  cursor: pointer;
-}
 .timeline-whole {
   container-type: size;
 }
@@ -263,6 +247,58 @@
 }
 .map-mark:focus-visible {
   box-shadow: 0 0 0 calc(2 * var(--osrs-px)) var(--ink);
+}
+/* A note in ink, up and to the left of the mark. Part of it, so it works too. */
+.map-hint {
+  position: absolute;
+  right: 50%;
+  bottom: 50%;
+  color: #b01c10;
+}
+.map-hint > span {
+  position: absolute;
+  right: calc(20 * var(--osrs-px));
+  bottom: calc(60 * var(--osrs-px));
+  display: flex;
+  align-items: center;
+  gap: calc(5 * var(--osrs-px));
+  rotate: -5deg;
+}
+/* Below it, however large the photo is. */
+.map-stop:first-child .map-photos {
+  margin-top: calc(76 * var(--osrs-px));
+}
+.map-hint img {
+  width: calc(26 * var(--osrs-px));
+  max-width: none;
+}
+.map-hint b {
+  font: calc(16 * var(--osrs-px)) / calc(14 * var(--osrs-px))
+    var(--osrs-font-bold);
+  text-align: left;
+  white-space: nowrap;
+}
+.map-mark .map-hint svg {
+  position: absolute;
+  right: calc(-4 * var(--osrs-px));
+  bottom: calc(13 * var(--osrs-px));
+  width: calc(24 * var(--osrs-px));
+  height: calc(60 * var(--osrs-px));
+  animation: point 1.2s steps(3) infinite alternate;
+}
+.map-mark .map-hint path {
+  stroke-width: 3;
+  stroke-linejoin: round;
+}
+@keyframes point {
+  to {
+    translate: 0 calc(3 * var(--osrs-px));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .map-mark .map-hint svg {
+    animation: none;
+  }
 }
 .map-photos {
   display: flex;
@@ -348,11 +384,27 @@
 }
 .map-cape {
   outline: none;
+  text-align: inherit;
 }
 .map-cape img {
   /* Without the empty sides, as capes are narrow. */
   width: calc(22 * var(--osrs-px));
   object-fit: cover;
+}
+/* When a cape was, if only around then is known. */
+.map-capes small {
+  display: block;
+  margin-top: calc(-5 * var(--osrs-px));
+  margin-left: calc(26 * var(--osrs-px));
+  font-size: inherit;
+  color: var(--ink-red);
+}
+/* The largest thing there is to do. */
+.map-capes [data-kind="maxed"] {
+  flex-basis: 100%;
+  font: calc(32 * var(--osrs-px)) / calc(32 * var(--osrs-px))
+    var(--osrs-font-bold);
+  color: var(--ink-red);
 }
 .map-cape:is(:hover, :focus-visible) {
   color: var(--ink-red);
@@ -431,6 +483,12 @@
   .map-photo .item {
     flex-direction: column;
     gap: 0;
+  }
+  .map-hint > span {
+    gap: calc(3 * var(--osrs-px));
+  }
+  .map-hint img {
+    width: calc(22 * var(--osrs-px));
   }
   /* There is only room for the best one. */
   .map-photo + .map-photo {

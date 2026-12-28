@@ -18,18 +18,22 @@ import {
   ShareNotice,
   ShareStatus,
 } from "./file-status";
-import { useAccount } from "./account";
 import { AccountButton } from "./account-dialog";
 import { Logo } from "./logo";
 import { PlayersMenu } from "./players-menu";
 
-const pages = [
-  { to: "/storage-log", label: "Storage Log" },
+const pages: readonly {
+  to: "/storage-log" | "/ships" | "/loot" | "/timeline" | "/screenshots";
+  label: string;
+  extra?: string;
+}[] = [
+  // Without the rest of the name where it does not fit.
+  { to: "/storage-log", label: "Storage", extra: "Log" },
   { to: "/ships", label: "Ships" },
   { to: "/loot", label: "Loot" },
   { to: "/timeline", label: "Timeline" },
-] as const;
-const screenshotsPage = { to: "/screenshots", label: "Screenshots" } as const;
+  { to: "/screenshots", label: "Screenshots" },
+];
 const aboutPages = [
   { to: "/faq", label: "FAQ" },
   { to: "/credits", label: "Credits" },
@@ -69,11 +73,10 @@ export function Shell({
   children: ReactNode;
 }) {
   const navigate = useNavigate();
-  // Someone's shared export stays open between the pages that show it.
-  const { share } = useSearch({ strict: false });
+  // Someone's shared export stays open between the pages that show it, and so
+  // does whose screenshots they are.
+  const { share, character } = useSearch({ strict: false });
   const own = fromExport && !share;
-  // Not for everyone, as they are kept in an account.
-  const { account } = useAccount();
   return (
     <div className={className ? "page " + className : "page"}>
       <header className="page-bar">
@@ -83,22 +86,23 @@ export function Shell({
             className="pages osrs-framed osrs-frame-equipment-metal"
             aria-label="Pages"
           >
-            {(account ? [...pages, screenshotsPage] : pages).map(
-              ({ to, label }) => (
-                <Link
-                  key={to}
-                  to={to}
-                  search={
-                    to === "/storage-log" || to === "/ships"
-                      ? { share }
+            {pages.map(({ to, label, extra }) => (
+              <Link
+                key={to}
+                to={to}
+                search={
+                  to === "/storage-log" || to === "/ships"
+                    ? { share }
+                    : to === "/timeline" || to === "/screenshots"
+                      ? { character }
                       : undefined
-                  }
-                  activeOptions={{ exact: true, includeSearch: false }}
-                >
-                  {label}
-                </Link>
-              ),
-            )}
+                }
+                activeOptions={{ exact: true, includeSearch: false }}
+              >
+                {label}
+                {extra && <span> {extra}</span>}
+              </Link>
+            ))}
           </nav>
           {barStart}
         </div>
