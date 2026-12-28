@@ -1,11 +1,12 @@
-import { useEffect, useMemo, useSyncExternalStore } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useMemo, useSyncExternalStore } from "react";
 import { createIsomorphicFn, createServerFn } from "@tanstack/react-start";
 import { getRequestUrl } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { readSnapshot, type Snapshot } from "../storage/data";
 import { shareableExport } from "../storage/export-file";
 import type { Place } from "../storage/favourites";
-import { getLookups, known } from "../../shared/prices";
+import { getLookups, useLookups } from "../../shared/prices";
 import { nonEmptyStringSchema, sharedExportSchema } from "../../shared/schemas";
 import { summarize } from "./share-preview";
 import {
@@ -211,41 +212,27 @@ type Viewed = {
   status: "loading" | "open" | "gone" | "failed";
   data?: Snapshot;
 };
-const loading: Viewed = { status: "loading" };
-let viewedId: string | undefined;
-let viewed = loading;
-
-async function view(id: string) {
-  if (viewedId === id && viewed.status !== "failed") return;
-  const show = (next: Viewed) => {
-    // Another link may have been opened in the meantime.
-    if (viewedId !== id) return;
-    viewed = next;
-    listeners.forEach((listener) => listener());
-  };
-  viewedId = id;
-  show(loading);
-  try {
-    const shared = await download({ data: { id } });
-    if (!shared) return show({ status: "gone" });
-    const { text, modified } = shared;
-    const shown = known;
-    show({ status: "open", data: readSnapshot(text, modified, shown) });
-    // Filled in once they arrive, as the items need not wait.
-    const prices = await getLookups();
-    if (prices !== shown)
-      show({ status: "open", data: readSnapshot(text, modified, prices) });
-  } catch {
-    show({ status: "failed" });
-  }
-}
 
 /** Opens a shared export, which stays open while moving between pages. */
-export function useShare(id: string) {
-  useEffect(() => void view(id), [id]);
-  return useSyncExternalStore(
-    subscribe,
-    () => (viewedId === id ? viewed : loading),
-    () => loading,
-  );
+export function useShare(id: string): Viewed {
+  const share = useQuery({
+    queryKey: ["share", id],
+    queryFn: () => download({ data: { id } }),
+    staleTime: Infinity,
+    retry: false,
+  });
+  const { data: lookups } = useLookups();
+  const snapshot = useMemo(() => {
+    if (!share.data) return undefined;
+    try {
+      return readSnapshot(share.data.text, share.data.modified, lookups);
+    } catch {
+      return null;
+    }
+  }, [share.data, lookups]);
+
+  if (share.isPending) return { status: "loading" };
+  if (share.isError || snapshot === null) return { status: "failed" };
+  if (!share.data) return { status: "gone" };
+  return { status: "open", data: snapshot };
 }

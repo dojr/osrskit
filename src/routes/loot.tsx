@@ -60,7 +60,7 @@ import {
 } from "../features/loot/loot-state";
 import { loadKills, type Loot } from "../features/loot/loot-store";
 import { findPlayer } from "../features/storage/players";
-import { loadItems, type ItemList } from "../shared/prices";
+import { useItemList } from "../shared/prices";
 import {
   OptionSelect,
   PageSearch,
@@ -482,26 +482,6 @@ function LootView({
       </div>
     </>
   );
-}
-
-/** The last list, so that coming back to the page does not wait for it. */
-let lastList: ItemList | undefined;
-/** Names and prices, asked for again each minute until all are available. */
-function useItemList() {
-  const [list, setList] = useState(lastList);
-  const complete = list?.complete ?? false;
-  const load = () =>
-    void loadItems().then((next) => {
-      lastList = next;
-      setList(next);
-    });
-  useEffect(load, []);
-  useEffect(() => {
-    if (complete) return;
-    const timer = setInterval(load, 60_000);
-    return () => clearInterval(timer);
-  }, [complete]);
-  return list;
 }
 
 function LootPage() {

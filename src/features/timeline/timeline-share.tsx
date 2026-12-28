@@ -1,4 +1,5 @@
 import { Checkbox } from "@base-ui/react/checkbox";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -281,20 +282,18 @@ function Prove({
 function OwnPageSection({ name, sharing }: { name: string; sharing: Sharing }) {
   const { account } = useAccount();
   const valid = isPlayerName(name);
-  const [page, setPage] = useState<OwnPage>();
-  const [failed, setFailed] = useState(false);
-  const asked = !!account && valid;
-  useEffect(() => {
-    if (!asked || failed) return;
-    let current = true;
-    readPage(name).then(
-      (page) => current && setPage(page),
-      () => current && setFailed(true),
-    );
-    return () => {
-      current = false;
-    };
-  }, [asked, failed, name]);
+  const queryClient = useQueryClient();
+  const pageKey = ["timeline", "own-page", name] as const;
+  const {
+    data: page,
+    isError: failed,
+    refetch,
+  } = useQuery({
+    queryKey: pageKey,
+    queryFn: () => readPage(name),
+    enabled: !!account && valid,
+  });
+  const setPage = (next: OwnPage) => queryClient.setQueryData(pageKey, next);
   const publishing = useAction(
     () =>
       sharing.share(async (shared) =>
@@ -329,7 +328,7 @@ function OwnPageSection({ name, sharing }: { name: string; sharing: Sharing }) {
           ) : failed ? (
             <div className="share-failed" role="alert">
               <p className="open-problem">Couldn't look up your page.</p>
-              <Button size="sm" variant="tile" onClick={() => setFailed(false)}>
+              <Button size="sm" variant="tile" onClick={() => void refetch()}>
                 Try again
               </Button>
             </div>

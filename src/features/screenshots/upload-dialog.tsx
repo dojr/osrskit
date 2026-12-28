@@ -14,7 +14,7 @@ import { ChooseShots } from "./choose-shots";
 import { onPhone } from "../storage/linked-file";
 import { LocalPicture } from "./local-picture";
 import { nameKey } from "../storage/players";
-import { getLookups } from "../../shared/prices";
+import { useLookups } from "../../shared/prices";
 import {
   folderCharacter,
   suggestShots,
@@ -26,7 +26,7 @@ import {
   tabOf,
   type ScreenshotTab,
 } from "./screenshot-list";
-import { findSaved, forgetScreenshots } from "./screenshots";
+import { forgetScreenshots, useSavedShots } from "./screenshots";
 import { OptionSelect, tabClass } from "../../shared/shell";
 import { fmt } from "../storage/storage";
 import type { TimelineShot } from "../timeline/timeline";
@@ -118,37 +118,19 @@ function Pick({
       folderCharacter(folders[0][0]),
   );
   const [from, setFrom] = useState(() => foldersOf(character));
-  const [prices, setPrices] = useState<(name: string) => number | undefined>();
-  useEffect(() => {
-    let current = true;
-    void getLookups().then(({ prices }) => {
-      if (current) setPrices(() => (name: string) => prices.price("", name));
-    });
-    return () => {
-      current = false;
-    };
-  }, []);
-
-  const [saved, setSaved] = useState<{
-    character: string;
-    has: Awaited<ReturnType<typeof findSaved>>;
-  }>();
-  useEffect(() => {
-    let current = true;
-    void findSaved(character).then(
-      (has) => current && setSaved({ character, has }),
-    );
-    return () => {
-      current = false;
-    };
-  }, [character]);
-  const ready = prices && saved?.character === character;
+  const { data: lookups } = useLookups();
+  const prices = useMemo(
+    () => lookups && ((name: string) => lookups.prices.price("", name)),
+    [lookups],
+  );
+  const { data: hasSaved } = useSavedShots(character);
+  const ready = !!prices && !!hasSaved;
 
   /** Without those that are in the account already. */
   const theirs = useMemo(
     () =>
-      shots.filter((shot) => from.includes(shot.folder) && !saved?.has(shot)),
-    [shots, from, saved],
+      shots.filter((shot) => from.includes(shot.folder) && !hasSaved?.(shot)),
+    [shots, from, hasSaved],
   );
   const suggested = useMemo(
     () => (ready ? suggestShots(theirs, prices) : undefined),

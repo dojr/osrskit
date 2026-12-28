@@ -1,3 +1,4 @@
+import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { z } from "zod";
@@ -8,7 +9,7 @@ import { ChooseShots } from "../features/screenshots/choose-shots";
 import { timeIn } from "../features/account/dink";
 import { onPhone } from "../features/storage/linked-file";
 import { nameKey } from "../features/storage/players";
-import { getLookups } from "../shared/prices";
+import { useLookups } from "../shared/prices";
 import { folderCharacter, type PriceOf } from "../features/screenshots/runelite-screenshots";
 import { loadScreenshots, savedShot, useScreenshotRows } from "../features/screenshots/screenshots";
 import { OptionSelect, Shell } from "../shared/shell";
@@ -129,21 +130,6 @@ const localTime = (utc: string) =>
     new Date(utc).getTime(),
   );
 
-const found99s = new Map<string, Promise<TimelineShot[]>>();
-/** Asks once for each character until the page is loaded again. */
-function find99s(name: string) {
-  let found = found99s.get(name);
-  if (!found) {
-    found = read99s(name).then((all) =>
-      all.map(({ skill, from, to }) =>
-        looked99(skill, localTime(from), localTime(to)),
-      ),
-    );
-    found99s.set(name, found);
-    found.catch(() => found99s.delete(name));
-  }
-  return found;
-}
 /**
  * Adds around when they got the 99s that there is no screenshot of, as far as Wise
  * Old Man knows. As with maxing, only those in the account are looked up.
@@ -160,23 +146,20 @@ function useMissing99s(
     );
     return skillsAt(new Date().toISOString()).some((skill) => !done.has(skill));
   }, [shots]);
-  const [found, setFound] = useState<{ name: string; all: TimelineShot[] }>();
-  useEffect(() => {
-    if (!name || !missing) return;
-    let current = true;
-    find99s(name).then(
-      (all) => current && setFound({ name, all }),
-      // The map only goes without them.
-      () => {},
-    );
-    return () => {
-      current = false;
-    };
-  }, [name, missing]);
+  const { data: found } = useQuery({
+    queryKey: ["timeline", "99s", name],
+    queryFn: async () => {
+      const all = await read99s(name!);
+      return all.map(({ skill, from, to }) =>
+        looked99(skill, localTime(from), localTime(to)),
+      );
+    },
+    enabled: !!name && missing,
+    staleTime: Infinity,
+  });
   return useMemo(
-    () =>
-      shots && found && found.name === name ? [...shots, ...found.all] : shots,
-    [shots, found, name],
+    () => (shots && found ? [...shots, ...found] : shots),
+    [shots, found],
   );
 }
 
@@ -196,28 +179,23 @@ function useAskMaxed(
     taken && !asking && character?.sources[0].account
       ? latestName(character)
       : undefined;
-  /** The one that nothing is known of. */
-  const [unknown, setUnknown] = useState<string>();
+  const { data: found, isError } = useQuery({
+    queryKey: ["timeline", "maxed", name],
+    queryFn: () => readWhenMaxed(name!),
+    enabled: !!name && !!taken,
+    staleTime: Infinity,
+  });
   useEffect(() => {
-    if (!name || !taken) return;
-    let current = true;
-    readWhenMaxed(name)
-      .catch(() => null)
-      .then((found) => {
-        if (!current) return;
-        if (!found) setUnknown(taken);
-        else if ("when" in found) answerMaxed(taken, found.when.map(localTime));
-        else if (
-          !wasNot &&
-          skillsAt(taken).every((skill) => found.at99.includes(skill))
-        )
-          answerMaxed(taken, true);
-      });
-    return () => {
-      current = false;
-    };
-  }, [name, taken, wasNot]);
-  return !!taken && !wasNot && (!name || unknown === taken);
+    if (!taken || !found) return;
+    if ("when" in found) answerMaxed(taken, found.when.map(localTime));
+    else if (
+      !wasNot &&
+      skillsAt(taken).every((skill) => found.at99.includes(skill))
+    )
+      answerMaxed(taken, true);
+  }, [taken, wasNot, found]);
+  const unknown = isError || found === null;
+  return !!taken && !wasNot && (!name || unknown);
 }
 
 function TimelinePage() {
@@ -226,16 +204,11 @@ function TimelinePage() {
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
   // Collection log items are only worth something once the prices are known.
-  const [price, setPrice] = useState<PriceOf>();
-  useEffect(() => {
-    let current = true;
-    void getLookups().then(({ prices }) => {
-      if (current) setPrice(() => (name: string) => prices.price("", name));
-    });
-    return () => {
-      current = false;
-    };
-  }, []);
+  const { data: lookups } = useLookups();
+  const price = useMemo<PriceOf | undefined>(
+    () => lookups && ((name: string) => lookups.prices.price("", name)),
+    [lookups],
+  );
 
   const [choosing, setChoosing] = useState(false);
   const character = usePicked(characters, search.character);

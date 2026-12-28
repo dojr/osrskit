@@ -1,3 +1,4 @@
+import { useQuery } from "@tanstack/react-query";
 import { useSyncExternalStore } from "react";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
@@ -18,6 +19,7 @@ import {
   openPlayers,
   subscribe as subscribeFiles,
 } from "../storage/linked-file";
+import { getQueryClient } from "../../shared/query-client";
 import {
   ianaTimeZoneSchema,
   playerNameSchema,
@@ -76,44 +78,47 @@ const disconnect = createServerFn({ method: "POST" })
 const leave = createServerFn({ method: "POST" }).handler(() => endSession());
 const erase = createServerFn({ method: "POST" }).handler(() => removeAccount());
 
-type State = {
-  /** Null when nobody is logged in, and undefined until that is known. */
-  account?: Account | null;
-  /** Whether the account could not be reached the last time. */
-  failed: boolean;
+const accountQueryKey = ["account"] as const;
+// Another device's exports show up after this long, or on coming back to the
+// page. The plugin saves at most once an hour by itself.
+const syncMs = 5 * 60_000;
+
+type UiState = {
+  /** Whether local-file sync failed after reaching the account. */
+  syncFailed: boolean;
   /** Whether the dialog about it is open, which stays so between pages. */
   open: boolean;
   /** Whether the visitor just came back from Discord without being logged in. */
   loginFailed: boolean;
 };
-const starting: State = { failed: false, open: false, loginFailed: false };
-let current = starting;
-const listeners = new Set<() => void>();
-function update(changes: Partial<State>) {
-  current = { ...current, ...changes };
-  listeners.forEach((listener) => listener());
+const startingUi: UiState = {
+  syncFailed: false,
+  open: false,
+  loginFailed: false,
+};
+let uiState = startingUi;
+const uiListeners = new Set<() => void>();
+function updateUi(changes: Partial<UiState>) {
+  const next = { ...uiState, ...changes };
+  if (
+    next.syncFailed === uiState.syncFailed &&
+    next.open === uiState.open &&
+    next.loginFailed === uiState.loginFailed
+  )
+    return;
+  uiState = next;
+  uiListeners.forEach((listener) => listener());
 }
-function subscribe(listener: () => void) {
-  listeners.add(listener);
+function subscribeUi(listener: () => void) {
+  uiListeners.add(listener);
   return () => {
-    listeners.delete(listener);
+    uiListeners.delete(listener);
   };
 }
-export const useAccount = () =>
-  useSyncExternalStore(
-    subscribe,
-    () => current,
-    () => starting,
-  );
-export function showAccount(open: boolean) {
-  update({ open, loginFailed: false });
-  // Dink may have sent something meanwhile.
-  if (open && current.account) void sync();
-}
 
-// Another device's exports show up after this long, or on coming back to the
-// page. The plugin saves at most once an hour by itself.
-const syncMs = 5 * 60_000;
+const getAccount = () =>
+  getQueryClient().getQueryData<Account | null>(accountQueryKey);
+
 /** Goes up whenever the account is known again, as a download may be too late. */
 let version = 0;
 let matching = false;
@@ -123,12 +128,51 @@ let queue: Promise<unknown> = Promise.resolve();
  * Asks something that is answered with the account as it is after it. One at a
  * time, so that the last answer is the latest.
  */
-async function change(request: () => Promise<Account | null>) {
+async function runSerialized(request: () => Promise<Account | null>) {
   const asked = queue.then(request);
   queue = asked.catch(() => {});
   const account = await asked;
   version++;
-  update({ account, failed: false });
+  return account;
+}
+
+async function change(request: () => Promise<Account | null>) {
+  const account = await runSerialized(request);
+  getQueryClient().setQueryData(accountQueryKey, account);
+  updateUi({ syncFailed: false });
+}
+
+export function useAccount() {
+  const ui = useSyncExternalStore(
+    subscribeUi,
+    () => uiState,
+    () => startingUi,
+  );
+  const query = useQuery({
+    queryKey: accountQueryKey,
+    queryFn: () => runSerialized(() => fetchAccount()),
+    enabled: typeof window !== "undefined",
+    staleTime: 10_000,
+    refetchInterval: (q) =>
+      q.state.data || q.state.status === "error" ? syncMs : false,
+    refetchOnWindowFocus: (q) =>
+      Boolean(q.state.data || q.state.status === "error"),
+    retry: false,
+  });
+  return {
+    /** Null when nobody is logged in, and undefined until that is known. */
+    account: query.isError ? (query.data ?? null) : query.data,
+    /** Whether the account could not be reached the last time. */
+    failed: query.isError || ui.syncFailed,
+    open: ui.open,
+    loginFailed: ui.loginFailed,
+  };
+}
+
+export function showAccount(open: boolean) {
+  updateUi({ open, loginFailed: false });
+  // Dink may have sent something meanwhile.
+  if (open && getAccount()) void sync();
 }
 
 /** Makes what is open here and what is saved the same, newest exports first. */
@@ -136,8 +180,10 @@ async function match() {
   if (matching) return;
   matching = true;
   try {
-    while (current.account) {
-      const { characters } = current.account;
+    while (true) {
+      const account = getAccount();
+      if (!account) break;
+      const { characters } = account;
       const players = await openPlayers();
       const next = nextSync(
         // So that the first one to show is the latest.
@@ -160,7 +206,7 @@ async function match() {
     }
   } catch {
     // The next sync tries again.
-    update({ failed: true });
+    updateUi({ syncFailed: true });
   } finally {
     matching = false;
   }
@@ -168,17 +214,11 @@ async function match() {
 
 /** Closes what is only here from the account, once it is not in there anymore. */
 const closeOthers = () =>
-  closeOnline(current.account?.characters.map(({ character }) => character));
+  closeOnline(getAccount()?.characters.map(({ character }) => character));
 
 /** Looks up what is saved, and brings both sides up to date. */
 async function sync() {
-  try {
-    await change(fetchAccount);
-  } catch {
-    return update({ account: current.account ?? null, failed: true });
-  }
-  await closeOthers();
-  await match();
+  await getQueryClient().refetchQueries({ queryKey: accountQueryKey });
 }
 
 /** How the login that led here went, which finishLogin puts in the hash. */
@@ -191,31 +231,45 @@ function takeLoginResult() {
 }
 
 let started = false;
+let openIfEmpty = false;
 /** Finds out who is logged in and keeps their saved characters up to date. */
 export function startAccount() {
   if (started) return;
   started = true;
   const result = takeLoginResult();
-  if (result === "#login-failed") update({ open: true, loginFailed: true });
-  void sync().then(() => {
-    // Nothing is saved until they choose what, so this asks.
-    if (result === "#logged-in" && current.account?.characters.length === 0)
-      update({ open: true });
+  if (result === "#login-failed") updateUi({ open: true, loginFailed: true });
+  if (result === "#logged-in") openIfEmpty = true;
+
+  const queryClient = getQueryClient();
+  const onAccountReady = (account: Account | null | undefined) => {
+    updateUi({ syncFailed: false });
+    if (openIfEmpty) {
+      openIfEmpty = false;
+      // Nothing is saved until they choose what, so this asks.
+      if (account?.characters.length === 0) updateUi({ open: true });
+    }
+    void closeOthers().then(match);
+  };
+
+  queryClient.getQueryCache().subscribe((event) => {
+    if (
+      event.type === "updated" &&
+      event.action.type === "success" &&
+      event.query.queryKey[0] === accountQueryKey[0]
+    ) {
+      onAccountReady(event.query.state.data as Account | null | undefined);
+    }
   });
-  let last = Date.now();
-  function again() {
-    // Nobody can log in without loading the page again.
-    if (document.hidden || (!current.account && !current.failed)) return;
-    last = Date.now();
-    void sync();
-  }
-  setInterval(again, syncMs);
-  document.addEventListener("visibilitychange", () => {
-    if (Date.now() - last > 10_000) again();
-  });
+
+  const existing = queryClient.getQueryState<Account | null>(accountQueryKey);
+  if (existing?.status === "success") onAccountReady(existing.data);
+
   // New exports are saved as soon as they are read.
   subscribeFiles(() => {
-    if (current.account && !current.failed) void match();
+    const state = queryClient.getQueryState<Account | null>(accountQueryKey);
+    if (state?.data && state.status !== "error" && !uiState.syncFailed) {
+      void match();
+    }
   });
 }
 
