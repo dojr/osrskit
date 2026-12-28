@@ -1,4 +1,5 @@
 import { env } from "cloudflare:workers";
+import { and, asc, eq, gt, inArray, lte, sql } from "drizzle-orm";
 import {
   deleteCookie,
   getCookie,
@@ -7,8 +8,19 @@ import {
   setCookie,
   setResponseHeader,
 } from "@tanstack/react-start/server";
+import {
+  characters,
+  db,
+  exportsTable,
+  pastNames,
+  screenshotEvents,
+  screenshots,
+  sessions,
+  users,
+  webhooks,
+} from "../../db";
 import type { Account, Webhook } from "./account";
-import { returnUrl, type SavedExport } from "./account-sync";
+import { returnUrl } from "./account-sync";
 import { parseExport } from "../storage/export-file";
 import { nameKey } from "../storage/players";
 import type { SharedExport } from "../sharing/shares";
@@ -167,15 +179,21 @@ export async function finishLogin() {
     const { id, name } = await discordUser(code, login.verifier);
     const token = newSecret();
     const now = Date.now();
-    await env.ACCOUNTS.batch([
-      env.ACCOUNTS.prepare(
-        `INSERT INTO users (id, name) VALUES (?, ?)
-         ON CONFLICT DO UPDATE SET name = excluded.name`,
-      ).bind(id, name),
-      env.ACCOUNTS.prepare("DELETE FROM sessions WHERE expires <= ?").bind(now),
-      env.ACCOUNTS.prepare(
-        "INSERT INTO sessions (token_hash, user_id, expires) VALUES (?, ?, ?)",
-      ).bind(await hashSecret(token), id, now + sessionSeconds * 1000),
+    const database = db();
+    await database.batch([
+      database
+        .insert(users)
+        .values({ id, name })
+        .onConflictDoUpdate({
+          target: users.id,
+          set: { name: sql`excluded.name` },
+        }),
+      database.delete(sessions).where(lte(sessions.expires, now)),
+      database.insert(sessions).values({
+        tokenHash: await hashSecret(token),
+        userId: id,
+        expires: now + sessionSeconds * 1000,
+      }),
     ]);
     writeCookie("session", token, sessionSeconds);
     return redirect(to + "#logged-in");
@@ -190,24 +208,29 @@ export async function finishLogin() {
 type User = { id: string; name: string };
 
 /** Whether nothing is kept for a character anymore, so that they can go too. */
-export const unused = `NOT EXISTS
-    (SELECT 1 FROM exports WHERE character_id = characters.id)
+export const unused = sql`NOT EXISTS
+    (SELECT 1 FROM ${exportsTable} WHERE ${exportsTable.characterId} = ${characters.id})
   AND NOT EXISTS
-    (SELECT 1 FROM screenshot_events WHERE character_id = characters.id)
+    (SELECT 1 FROM ${screenshotEvents} WHERE ${screenshotEvents.characterId} = ${characters.id})
   AND NOT EXISTS
-    (SELECT 1 FROM webhooks WHERE character_id = characters.id)`;
+    (SELECT 1 FROM ${webhooks} WHERE ${webhooks.characterId} = ${characters.id})`;
 
 /** Whose session this browser has, if any. */
-export async function sessionUser() {
+export async function sessionUser(): Promise<User | null> {
   const token = readCookie("session");
   if (!token) return null;
-  return env.ACCOUNTS.prepare(
-    `SELECT users.id, users.name FROM sessions
-     JOIN users ON users.id = sessions.user_id
-     WHERE sessions.token_hash = ? AND sessions.expires > ?`,
-  )
-    .bind(await hashSecret(token), Date.now())
-    .first<User>();
+  const [user] = await db()
+    .select({ id: users.id, name: users.name })
+    .from(sessions)
+    .innerJoin(users, eq(users.id, sessions.userId))
+    .where(
+      and(
+        eq(sessions.tokenHash, await hashSecret(token)),
+        gt(sessions.expires, Date.now()),
+      ),
+    )
+    .limit(1);
+  return user ?? null;
 }
 /** Who is logged in, for an answer that is not kept. */
 async function currentUser() {
@@ -223,39 +246,52 @@ export async function requireUser(purpose = "") {
 }
 
 export async function describe({ id, name }: User): Promise<Account> {
-  const [{ results }, webhooks, added] = await env.ACCOUNTS.batch([
+  const database = db();
+  const [savedExports, accountWebhooks, added] = await database.batch([
     // The latest of their past names first, each once.
-    env.ACCOUNTS.prepare(
-      `SELECT name AS character, modified,
-       (SELECT json_group_array(name) FROM
-         (SELECT name FROM past_names
-          WHERE character_id = characters.id AND key <> characters.key
-          GROUP BY key ORDER BY max(until) DESC)) AS past
-     FROM characters JOIN exports ON character_id = id
-     WHERE user_id = ? ORDER BY key`,
-    ).bind(id),
-    env.ACCOUNTS.prepare(
-      `SELECT id, name, token, received, other FROM webhooks
-       JOIN characters ON id = character_id WHERE user_id = ? ORDER BY key`,
-    ).bind(id),
-    env.ACCOUNTS.prepare(
-      `SELECT
-         (SELECT count(*) FROM screenshots
-          WHERE user_id = ?1 AND dink = 1) AS sent,
-         (SELECT count(*) FROM screenshots
-          WHERE user_id = ?1 AND uploaded = 1) AS uploaded`,
-    ).bind(id),
+    database
+      .select({
+        character: characters.name,
+        modified: exportsTable.modified,
+        past: sql<string>`(SELECT json_group_array(name) FROM
+          (SELECT ${pastNames.name} AS name FROM ${pastNames}
+           WHERE ${pastNames.characterId} = ${characters.id}
+             AND ${pastNames.key} <> ${characters.key}
+           GROUP BY ${pastNames.key} ORDER BY max(${pastNames.until}) DESC))`,
+      })
+      .from(characters)
+      .innerJoin(exportsTable, eq(exportsTable.characterId, characters.id))
+      .where(eq(characters.userId, id))
+      .orderBy(asc(characters.key)),
+    database
+      .select({
+        id: characters.id,
+        name: characters.name,
+        token: webhooks.token,
+        received: webhooks.received,
+        other: webhooks.other,
+      })
+      .from(webhooks)
+      .innerJoin(characters, eq(characters.id, webhooks.characterId))
+      .where(eq(characters.userId, id))
+      .orderBy(asc(characters.key)),
+    database
+      .select({
+        sent: sql<number>`(SELECT count(*) FROM ${screenshots}
+          WHERE ${screenshots.userId} = ${id} AND ${screenshots.dink} = 1)`,
+        uploaded: sql<number>`(SELECT count(*) FROM ${screenshots}
+          WHERE ${screenshots.userId} = ${id} AND ${screenshots.uploaded} = 1)`,
+      })
+      .from(sql`(SELECT 1)`),
   ]);
   return {
     name,
-    webhooks: webhooks.results as Webhook[],
-    ...(added.results as { sent: number; uploaded: number }[])[0],
-    characters: (results as (SavedExport & { past: string })[]).map(
-      (saved) => ({
-        ...saved,
-        past: JSON.parse(saved.past),
-      }),
-    ),
+    webhooks: accountWebhooks satisfies Webhook[],
+    ...added[0],
+    characters: savedExports.map((saved) => ({
+      ...saved,
+      past: JSON.parse(saved.past) as string[],
+    })),
   };
 }
 
@@ -287,26 +323,36 @@ export async function saveExport({
 }: SharedExport & { add: boolean }) {
   const user = await requireUser();
   const { name, key } = ownerOf(text);
+  const database = db();
   if (add) {
     // Someone new only if there is room for them.
-    const room = `(SELECT count(*) FROM characters
-      JOIN exports ON character_id = id
-      WHERE user_id = ?1 AND key <> ?2) < ?3`;
-    const [, { meta }] = await env.ACCOUNTS.batch([
-      env.ACCOUNTS.prepare(
-        `INSERT INTO characters (id, user_id, key, name)
-         SELECT ?4, ?1, ?2, ?5 WHERE ${room}
-         ON CONFLICT (user_id, key) DO UPDATE SET name = excluded.name`,
-      ).bind(user.id, key, maxCharacters, crypto.randomUUID(), name),
-      env.ACCOUNTS.prepare(
-        `INSERT INTO exports (character_id, modified, text)
-         SELECT id, ?4, ?5 FROM characters
-         WHERE user_id = ?1 AND key = ?2 AND ${room}
-         ON CONFLICT DO UPDATE SET
-           modified = excluded.modified,
-           text = excluded.text
-         WHERE excluded.modified > exports.modified`,
-      ).bind(user.id, key, maxCharacters, modified, text),
+    const room = sql`(SELECT count(*) FROM ${characters}
+      JOIN ${exportsTable} ON ${exportsTable.characterId} = ${characters.id}
+      WHERE ${characters.userId} = ${user.id} AND ${characters.key} <> ${key}) < ${maxCharacters}`;
+    const [, { meta }] = await database.batch([
+      database
+        .insert(characters)
+        .select(
+          sql`SELECT ${crypto.randomUUID()}, ${user.id}, ${key}, ${name} WHERE ${room}`,
+        )
+        .onConflictDoUpdate({
+          target: [characters.userId, characters.key],
+          set: { name: sql`excluded.name` },
+        }),
+      database
+        .insert(exportsTable)
+        .select(
+          sql`SELECT ${characters.id}, ${modified}, ${text} FROM ${characters}
+            WHERE ${characters.userId} = ${user.id} AND ${characters.key} = ${key} AND ${room}`,
+        )
+        .onConflictDoUpdate({
+          target: exportsTable.characterId,
+          set: {
+            modified: sql`excluded.modified`,
+            text: sql`excluded.text`,
+          },
+          setWhere: sql`excluded.modified > ${exportsTable.modified}`,
+        }),
     ]);
     const account = await describe(user);
     if (
@@ -316,16 +362,21 @@ export async function saveExport({
       throw Error("Too many characters");
     return account;
   }
-  const older = `(SELECT id FROM characters JOIN exports ON character_id = id
-    WHERE user_id = ?1 AND key = ?2 AND modified < ?3)`;
-  await env.ACCOUNTS.batch([
+  const older = sql`(SELECT ${characters.id} FROM ${characters}
+    JOIN ${exportsTable} ON ${exportsTable.characterId} = ${characters.id}
+    WHERE ${characters.userId} = ${user.id}
+      AND ${characters.key} = ${key}
+      AND ${exportsTable.modified} < ${modified})`;
+  await database.batch([
     // It can be spelled another way now, such as with a capital.
-    env.ACCOUNTS.prepare(
-      `UPDATE characters SET name = ?4 WHERE id = ${older}`,
-    ).bind(user.id, key, modified, name),
-    env.ACCOUNTS.prepare(
-      `UPDATE exports SET modified = ?3, text = ?4 WHERE character_id = ${older}`,
-    ).bind(user.id, key, modified, text),
+    database
+      .update(characters)
+      .set({ name })
+      .where(sql`${characters.id} = ${older}`),
+    database
+      .update(exportsTable)
+      .set({ modified, text })
+      .where(sql`${exportsTable.characterId} = ${older}`),
   ]);
   return describe(user);
 }
@@ -341,54 +392,72 @@ export async function renameCharacter({
 }: SharedExport & { from: string }) {
   const user = await requireUser();
   const { name, key } = ownerOf(text);
-  const { results } = await env.ACCOUNTS.prepare(
-    "SELECT id, key FROM characters WHERE user_id = ? AND key IN (?, ?)",
-  )
-    .bind(user.id, nameKey(from), key)
-    .all<{ id: string; key: string }>();
+  const database = db();
+  const results = await database
+    .select({ id: characters.id, key: characters.key })
+    .from(characters)
+    .where(
+      and(
+        eq(characters.userId, user.id),
+        inArray(characters.key, [nameKey(from), key]),
+      ),
+    );
   if (results.some((character) => character.key === key))
     throw Error("That name is already saved");
   if (!results.length) throw Error("Not saved");
   const [{ id }] = results;
   // All of it or nothing.
-  await env.ACCOUNTS.batch([
-    env.ACCOUNTS.prepare(
-      `INSERT INTO past_names (character_id, key, until, name)
-       SELECT id, key, ?, name FROM characters WHERE id = ?`,
-    ).bind(modified, id),
-    env.ACCOUNTS.prepare(
-      "UPDATE characters SET key = ?, name = ? WHERE id = ?",
-    ).bind(key, name, id),
-    env.ACCOUNTS.prepare(
-      "UPDATE exports SET modified = ?, text = ? WHERE character_id = ?",
-    ).bind(modified, text, id),
+  await database.batch([
+    database
+      .insert(pastNames)
+      .select(
+        sql`SELECT ${characters.id}, ${characters.key}, ${modified}, ${characters.name}
+          FROM ${characters} WHERE ${characters.id} = ${id}`,
+      ),
+    database
+      .update(characters)
+      .set({ key, name })
+      .where(eq(characters.id, id)),
+    database
+      .update(exportsTable)
+      .set({ modified, text })
+      .where(eq(exportsTable.characterId, id)),
   ]);
   return describe(user);
 }
 
 /** A character's saved export, or null if there is none. */
-export async function readExport(character: string) {
+export async function readExport(
+  character: string,
+): Promise<SharedExport | null> {
   const { id } = await requireUser();
-  return env.ACCOUNTS.prepare(
-    `SELECT text, modified FROM exports
-     JOIN characters ON id = character_id WHERE user_id = ? AND key = ?`,
-  )
-    .bind(id, nameKey(character))
-    .first<SharedExport>();
+  const [saved] = await db()
+    .select({ text: exportsTable.text, modified: exportsTable.modified })
+    .from(exportsTable)
+    .innerJoin(characters, eq(characters.id, exportsTable.characterId))
+    .where(
+      and(eq(characters.userId, id), eq(characters.key, nameKey(character))),
+    )
+    .limit(1);
+  return saved ?? null;
 }
 
 export async function removeExport(character: string) {
   const user = await requireUser();
   const key = nameKey(character);
-  await env.ACCOUNTS.batch([
-    env.ACCOUNTS.prepare(
-      `DELETE FROM exports WHERE character_id =
-         (SELECT id FROM characters WHERE user_id = ? AND key = ?)`,
-    ).bind(user.id, key),
+  const database = db();
+  await database.batch([
+    database
+      .delete(exportsTable)
+      .where(
+        sql`${exportsTable.characterId} = (SELECT ${characters.id} FROM ${characters} WHERE ${characters.userId} = ${user.id} AND ${characters.key} = ${key})`,
+      ),
     // Their screenshots are not part of the export, and would go with them.
-    env.ACCOUNTS.prepare(
-      `DELETE FROM characters WHERE user_id = ? AND key = ? AND ${unused}`,
-    ).bind(user.id, key),
+    database
+      .delete(characters)
+      .where(
+        and(eq(characters.userId, user.id), eq(characters.key, key), unused),
+      ),
   ]);
   return describe(user);
 }
@@ -397,9 +466,9 @@ export async function removeExport(character: string) {
 export async function endSession() {
   const token = readCookie("session");
   if (token)
-    await env.ACCOUNTS.prepare("DELETE FROM sessions WHERE token_hash = ?")
-      .bind(await hashSecret(token))
-      .run();
+    await db()
+      .delete(sessions)
+      .where(eq(sessions.tokenHash, await hashSecret(token)));
   clearCookie("session");
 }
 
@@ -410,13 +479,21 @@ export async function endSession() {
  */
 export async function removeAccount() {
   const { id } = await requireUser();
+  const database = db();
   // None are listed or added from here on, even if the rest has to wait.
-  await env.ACCOUNTS.batch([
-    env.ACCOUNTS.prepare(
-      `DELETE FROM webhooks WHERE character_id IN
-         (SELECT id FROM characters WHERE user_id = ?)`,
-    ).bind(id),
-    env.ACCOUNTS.prepare("DELETE FROM screenshots WHERE user_id = ?").bind(id),
+  await database.batch([
+    database
+      .delete(webhooks)
+      .where(
+        inArray(
+          webhooks.characterId,
+          database
+            .select({ id: characters.id })
+            .from(characters)
+            .where(eq(characters.userId, id)),
+        ),
+      ),
+    database.delete(screenshots).where(eq(screenshots.userId, id)),
   ]);
   const { objects, truncated } = await env.SCREENSHOTS.list({
     prefix: id + "/",
@@ -425,7 +502,7 @@ export async function removeAccount() {
     await env.SCREENSHOTS.delete(objects.map(({ key }) => key));
   if (truncated) return false;
   // All that is theirs goes with it.
-  await env.ACCOUNTS.prepare("DELETE FROM users WHERE id = ?").bind(id).run();
+  await database.delete(users).where(eq(users.id, id));
   clearCookie("session");
   return true;
 }

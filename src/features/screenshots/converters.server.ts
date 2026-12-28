@@ -1,4 +1,6 @@
 import { env } from "cloudflare:workers";
+import { and, eq, isNotNull, lte, sql } from "drizzle-orm";
+import { converters, db, screenshots } from "../../db";
 import { hashSecret } from "../account/account.server";
 import { originalKey, pictureKeys, storePictures } from "./pictures.server";
 import { maxPicture, maxThumbnail, webpSize } from "./uploads";
@@ -16,13 +18,13 @@ const answer = (status: number, text?: string) =>
 /** Does something for one of the converters, which say who they are by a key. */
 async function asConverter(request: Request, act: () => Promise<Response>) {
   const key = request.headers.get("Authorization")?.replace(/^Bearer /, "");
-  const known =
-    key &&
-    (await env.ACCOUNTS.prepare(
-      "UPDATE converters SET seen = ? WHERE key_hash = ? RETURNING name",
-    )
-      .bind(Date.now(), await hashSecret(key))
-      .first());
+  const [known] = key
+    ? await db()
+        .update(converters)
+        .set({ seen: Date.now() })
+        .where(eq(converters.keyHash, await hashSecret(key)))
+        .returning({ name: converters.name })
+    : [];
   return known ? act() : answer(401, "Unknown key");
 }
 
@@ -31,14 +33,19 @@ export const takeWaiting = (request: Request) =>
   asConverter(request, async () => {
     const now = Date.now();
     // Repeat the cutoff on the UPDATE so D1 can use screenshots_waiting even for an empty queue.
-    const { results } = await env.ACCOUNTS.prepare(
-      `UPDATE screenshots SET waiting = ?2 WHERE waiting <= ?1 AND (user_id, hash) IN
-         (SELECT user_id, hash FROM screenshots WHERE waiting <= ?1
-          ORDER BY waiting LIMIT ?3)
-       RETURNING user_id AS user, hash`,
-    )
-      .bind(now, now + busyFor, batchSize)
-      .all<{ user: string; hash: string }>();
+    const results = await db()
+      .update(screenshots)
+      .set({ waiting: now + busyFor })
+      .where(
+        and(
+          lte(screenshots.waiting, now),
+          sql`(${screenshots.userId}, ${screenshots.hash}) IN
+            (SELECT ${screenshots.userId}, ${screenshots.hash} FROM ${screenshots}
+             WHERE ${screenshots.waiting} <= ${now}
+             ORDER BY ${screenshots.waiting} LIMIT ${batchSize})`,
+        ),
+      )
+      .returning({ user: screenshots.userId, hash: screenshots.hash });
     return Response.json(
       {
         pictures: results.map(({ user, hash }) => `${user}/${hash}`),
@@ -53,12 +60,17 @@ type Picture = { user: string; hash: string };
 /** A picture as it came. */
 export const readWaiting = (request: Request, { user, hash }: Picture) =>
   asConverter(request, async () => {
-    const waits = await env.ACCOUNTS.prepare(
-      `SELECT 1 FROM screenshots
-       WHERE user_id = ? AND hash = ? AND waiting IS NOT NULL`,
-    )
-      .bind(user, hash)
-      .first();
+    const [waits] = await db()
+      .select({ exists: sql<number>`1` })
+      .from(screenshots)
+      .where(
+        and(
+          eq(screenshots.userId, user),
+          eq(screenshots.hash, hash),
+          isNotNull(screenshots.waiting),
+        ),
+      )
+      .limit(1);
     const original =
       waits && (await env.SCREENSHOTS.get(originalKey(user, hash)));
     if (!original) return answer(404, "Not waiting");
@@ -87,28 +99,26 @@ export const finishWaiting = (request: Request, { user, hash }: Picture) =>
     );
     const size = webpSize(picture);
     if (!size || !webpSize(thumbnail)) return answer(400, "Not WebP files");
-    const one = "user_id = ?1 AND hash = ?2";
-    const waits = await env.ACCOUNTS.prepare(
-      `SELECT 1 FROM screenshots WHERE ${one} AND waiting IS NOT NULL`,
-    )
-      .bind(user, hash)
-      .first();
+    const database = db();
+    const one = and(eq(screenshots.userId, user), eq(screenshots.hash, hash));
+    const [waits] = await database
+      .select({ exists: sql<number>`1` })
+      .from(screenshots)
+      .where(and(one, isNotNull(screenshots.waiting)))
+      .limit(1);
     if (!waits) return answer(404, "Not waiting");
     // Before the original goes, so that there is always one to show.
     await storePictures(pictureKeys(user, hash), { picture, thumbnail });
-    const [, { results }] = await env.ACCOUNTS.batch([
-      env.ACCOUNTS.prepare(
-        `UPDATE screenshots SET waiting = NULL, width = ?3, height = ?4
-         WHERE ${one}`,
-      ).bind(user, hash, size.width, size.height),
-      env.ACCOUNTS.prepare(`SELECT 1 FROM screenshots WHERE ${one}`).bind(
-        user,
-        hash,
-      ),
+    const [, remaining] = await database.batch([
+      database
+        .update(screenshots)
+        .set({ waiting: null, width: size.width, height: size.height })
+        .where(one),
+      database.select({ exists: sql<number>`1` }).from(screenshots).where(one),
     ]);
     // All of it, if it was deleted from the account meanwhile.
     await env.SCREENSHOTS.delete(
-      results.length ? originalKey(user, hash) : pictureKeys(user, hash),
+      remaining.length ? originalKey(user, hash) : pictureKeys(user, hash),
     );
     return answer(204);
   });
@@ -116,11 +126,15 @@ export const finishWaiting = (request: Request, { user, hash }: Picture) =>
 /** Leaves a picture for later that a converter could not read. */
 export const postponeWaiting = (request: Request, { user, hash }: Picture) =>
   asConverter(request, async () => {
-    await env.ACCOUNTS.prepare(
-      `UPDATE screenshots SET waiting = ?
-       WHERE user_id = ? AND hash = ? AND waiting IS NOT NULL`,
-    )
-      .bind(Date.now() + unreadableFor, user, hash)
-      .run();
+    await db()
+      .update(screenshots)
+      .set({ waiting: Date.now() + unreadableFor })
+      .where(
+        and(
+          eq(screenshots.userId, user),
+          eq(screenshots.hash, hash),
+          isNotNull(screenshots.waiting),
+        ),
+      );
     return answer(204);
   });
