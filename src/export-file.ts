@@ -46,6 +46,9 @@ export type Export = {
       potion?: Item["potion"];
     }[];
     boat?: Boat;
+    deathbank?: { type: string; locked: boolean };
+    /** Minutes of being logged in until it is gone, as of when it was saved. */
+    deathpile?: { minutesLeft?: number };
   }[];
 };
 

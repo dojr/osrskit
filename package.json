@@ -1,12 +1,14 @@
 {
   "name": "osrskit",
   "version": "1.0.0",
+  "license": "GPL-3.0-or-later",
   "scripts": {
     "dev": "vite",
     "db:local": "cf d1 migrations apply 00000000-0000-4000-8000-000000000001 --local",
     "build": "vite build && tsc --noEmit",
     "preview": "vite preview",
     "deploy": "npm run build && cf deploy --prebuilt",
+    "item-facts": "node scripts/update-item-facts.ts",
     "test": "node --test \"src/*.test.ts\""
   },
   "type": "module",

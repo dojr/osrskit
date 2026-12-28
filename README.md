@@ -266,6 +266,26 @@ Timelines are in the `ACCOUNTS` database and links in there are deleted once the
 
 `src/timelines.server.ts` stores and checks, `src/shared-timeline.ts` is what a shared timeline is written as, `src/timeline-share.tsx` is the dialog, `src/choose-pictures.tsx` the pictures in it, `src/picture-copy.ts` makes the copies and `src/shared-timeline-page.tsx` the page that others see.
 
+## Planner
+
+The planner will work out what an Ultimate Ironman can carry for a goal, and what to do first to make that fit. There is no page for it yet. This is the part that knows the facts and checks plans. A language model will later pick gear and activities, but it never decides whether something fits.
+
+`src/planner.ts` starts from an export and does two things.
+
+- `pack` gathers a setup from every storage and packs the rest: tradeable items in the looting bag, the rest in the inventory, and food in what is left. For an unsafe activity that includes everything in a deathbank. `packAndStore` also puts whatever is not in the setup in storages that take it: the costume room, STASH units, the pickaxe statue at the Tombs of Amascut and the LMS coffer. What is left and would take a slot is left behind if the house already has one or it is easy to replace. Worn Moon and Barrows armour is repaired to go in the bag, if there is room and enough coins. It also counts what is inside the rune pouch, seed box and herb sack: runes that are swapped out of the pouch need a slot, and loose seeds go in the box while it has room. A player can list items to leave behind (`drop`), sell first (`sell`) or bring anyway (`keep`). Runes that no storage has are bought first, if a shop always has them.
+- `checkStep` and `checkPlan` go through a plan move by move and list everything that is wrong with it, such as an untradeable item in the bag, a piece taken out of a STASH unit without the rest, or a deathbank that an unsafe death would lose.
+
+What they go by is in these files.
+
+- `src/storage-rules.ts` has what an Ultimate Ironman can do with each storage, from the OSRS Wiki.
+- `src/costume-sets.json` and `src/costume-singles.json` have the sets and the single items that the costume room takes.
+- `src/item-facts.json` has what can be traded, stacked and worn, for every item. `npm run item-facts` updates it after a game update, with [item definitions from the game's files](https://chisel.weirdgloop.org/moid/) and the wiki's equipment slots. The levels to wear something are the ones in the game's files, which leave some out.
+- `src/stash-sets.json` has every item that each STASH unit takes, from Dude, Where's My Stuff?.
+- `src/account-facts.ts` asks [RuneProfile](https://runeprofile.com) for levels, quests and diaries by character name.
+- `src/dwms-saved.ts` reads what Dude, Where's My Stuff? has saved for every character in RuneLite's `$rsprofile--1.properties`, so that nothing has to be exported first. It also has deathpiles and how long they have left. `src/dwms-storages.json` has the order of the items for storages that only save quantities. Pets, bank tabs and Potion Storage are left out.
+
+`npm test` tests all of it with invented characters. The repository is public, so keep real ones out of tests and notes.
+
 ## FAQ
 
 [FAQ](http://localhost:5174/faq) explains the site to players, including how browsers differ, and marks the row for the visitor's own browser. It and Credits are linked at the bottom of every page, in `src/shell.tsx`, and the other pages beside the logo. The logo, `src/logo.tsx`, has its own copy of `public/vault.svg` to open the lid. Update `src/routes/faq.tsx` when any of that changes.
@@ -307,3 +327,7 @@ Set names and piece order in `src/costume-sets.json` are adapted from the [OSRS 
 Created using intellectual property belonging to Jagex Limited under the terms of [Jagex's Fan Content Policy](https://legal.jagex.com/docs/policies/fan-content-policy). This content is not endorsed by or affiliated with Jagex.
 
 The policy requires that wording in plain sight, so `src/shell.tsx` shows it on every page. The [Credits](http://localhost:5174/credits) page names everyone whose work the site uses, including [OSRS UI](https://osrsui.com) by [Austin Robinson](https://github.com/austinmrobinson). `public/licenses.txt` has the licenses of copied and adapted code and data, so add to both when you use something new. `npm run build` lists the bundled packages' licenses in `package-licenses.txt`.
+
+## License
+
+The code is under the [GNU General Public License, version 3](LICENSE) or later. That does not cover the game's artwork and names, which belong to Jagex, or what `public/licenses.txt` lists under other licenses, such as the lists adapted from the OSRS Wiki.

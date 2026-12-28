@@ -1,0 +1,230 @@
+{
+  "carryable.inventory": { "name": "Inventory" },
+  "carryable.equipment": { "name": "Equipment" },
+  "carryable.lootingbag": { "name": "Looting Bag" },
+  "carryable.seedbox": { "name": "Seed Box" },
+  "carryable.runepouch": { "name": "Rune Pouch" },
+  "carryable.boltpouch": { "name": "Bolt Pouch" },
+  "carryable.tackleBox": { "name": "Tackle Box" },
+  "carryable.dizanasQuiver": { "name": "Dizana's Quiver" },
+  "carryable.bottomlessbucket": {
+    "name": "Bottomless Compost Bucket",
+    "order": [6032, 6034, 21483]
+  },
+  "carryable.plankSack": {
+    "name": "Plank Sack",
+    "order": [960, 8778, 8780, 8782, 31432, 31435, 31438]
+  },
+  "carryable.gnomishfirelighter": {
+    "name": "Gnomish Firelighter",
+    "order": [7329, 7330, 7331, 10326, 10327]
+  },
+  "carryable.masterscrollbook": {
+    "name": "Master Scroll Book",
+    "order": [
+      12402, 12403, 12404, 12405, 12406, 12407, 12408, 12409, 12410, 12411,
+      12642, 12938, 13249, 21802, 23387, 29684, 29782, 30040
+    ]
+  },
+  "carryable.huntsmanskit": {
+    "name": "Huntsman's Kit",
+    "order": [
+      10006, 10150, 10010, 11259, 10012, 11260, 10008, 10031, 596, 303, 954,
+      10025, 10027, 10029, 29305, 21126, 10053, 10055, 10065, 10067, 10057,
+      10059, 10061, 10063, 10045, 10043, 10041, 10051, 10049, 10047, 10039,
+      10037, 10035, 29263, 29267, 29265, 29269, 9948, 9950, 9949
+    ]
+  },
+  "carryable.forestrykit": {
+    "name": "Forestry Kit",
+    "order": [
+      28134, 28152, 28157, 28161, 6020, 6022, 6024, 6028, 6026, 6030, 28169,
+      28171, 28173, 28175, 9808, 10939, 10940, 10941, 10933
+    ]
+  },
+  "carryable.herbSack": {
+    "name": "Herb Sack",
+    "order": [
+      199, 201, 203, 205, 207, 3049, 209, 211, 213, 30094, 3051, 215, 2485, 217,
+      219
+    ]
+  },
+  "carryable.chuggingBarrel": {
+    "name": "Chugging Barrel",
+    "order": [
+      3038, 26346, 12911, 12919, 5949, 5958, 2458, 179, 125, 22458, 22470,
+      24605, 9745, 137, 24644, 24632, 23754, 23742, 23706, 23694, 23730, 23718,
+      3014, 29833, 11957, 22218, 155, 27638, 30146, 10004, 9024, 3046, 27211,
+      143, 30134, 173, 4848, 131, 10931, 6691, 12631, 119, 21987, 149, 12701,
+      167, 3022, 3030, 161, 185, 30884, 193, 11463, 26353, 11507, 11435, 11503,
+      11431, 11447, 11459, 11455, 11962, 22224, 11479, 11519, 11491, 11515,
+      11467, 11511, 11451, 12635, 11441, 21997, 11471, 11499, 11483, 11495,
+      11487, 11475, 11523, 11439
+    ]
+  },
+  "carryable.bowStringSpool": { "name": "Bow String Spool", "order": [1777] },
+  "coins.nightmarezone": { "name": "NMZ Coffer", "order": [995] },
+  "coins.lastmanstanding": { "name": "LMS Coffer", "order": [995] },
+  "coins.servantsmoneybag": { "name": "Servant's Moneybag", "order": [995] },
+  "coins.blastfurnace": { "name": "Blast Furnace Coffer", "order": [995] },
+  "coins.grandexchange": { "name": "Grand Exchange Coffer", "order": [995] },
+  "coins.shilofurnace": { "name": "Shilo Furnace Coffer", "order": [995] },
+  "coins.bountyhunter": { "name": "Bounty Hunter Coffer", "order": [995] },
+  "coins.managingMiscellania": {
+    "name": "Managing Miscellania Coffer",
+    "order": [995]
+  },
+  "coins.scarEssenceMine": {
+    "name": "Scar Essence Mine Coffer",
+    "order": [995]
+  },
+  "poh.armourCase": { "name": "POH Armour Case" },
+  "poh.magicWardrobe": { "name": "POH Magic Wardrobe" },
+  "poh.fancyDressBox": { "name": "POH Fancy Dress Box" },
+  "poh.capeRack": { "name": "POH Cape Rack" },
+  "poh.menagerie": { "name": "POH Menagerie" },
+  "poh.bossLairDisplay": { "name": "POH Boss Lair Display" },
+  "poh.capeHanger": { "name": "POH Cape Hanger" },
+  "poh.toyBox": { "name": "POH Toy Box" },
+  "poh.uncategorised": { "name": "POH Uncategorised" },
+  "poh.treasureChestBeginner": { "name": "POH Treasure Chest (Beginner)" },
+  "poh.treasureChestEasy": { "name": "POH Treasure Chest (Easy)" },
+  "poh.treasureChestMedium": { "name": "POH Treasure Chest (Medium)" },
+  "poh.treasureChestHard": { "name": "POH Treasure Chest (Hard)" },
+  "poh.treasureChestElite": { "name": "POH Treasure Chest (Elite)" },
+  "poh.treasureChestMaster": { "name": "POH Treasure Chest (Master)" },
+  "poh.spiceRack": {
+    "name": "POH Spice Rack",
+    "order": [
+      "Red spice doses",
+      "Brown spice doses",
+      "Yellow spice doses",
+      "Orange spice doses"
+    ]
+  },
+  "world.bank": { "name": "Bank" },
+  "world.groupstorage": { "name": "Group Storage" },
+  "world.seedvault": { "name": "Seed Vault" },
+  "world.eyatlalli": { "name": "Eyatlalli" },
+  "world.nest": { "name": "Nest" },
+  "world.pickaxestatue": { "name": "Pickaxe Statue (ToA)" },
+  "world.leprechaun": {
+    "name": "Tool Leprechaun",
+    "order": [
+      5341, 5343, 952, 5329, 5331, 5325, 6036, 22994, 1925, 6032, 6034, 21483
+    ]
+  },
+  "world.blastfurnace": {
+    "name": "Blast Furnace",
+    "order": [
+      436, 438, 440, 453, 447, 449, 451, 442, 444, 2349, 2351, 2353, 2359, 2361,
+      2363, 2355, 2357
+    ]
+  },
+  "world.logstorage": {
+    "name": "Log Storage",
+    "order": [1511, 1521, 1519, 1515, 1513]
+  },
+  "world.fossilstorage": {
+    "name": "Fossil Island Storage",
+    "order": [
+      21562, 21564, 21566, 21568, 21570, 21572, 21574, 21576, 21578, 21580,
+      21582, 21584, 21586, 21588, 21600, 21602, 21604, 21606, 21608, 21590,
+      21592, 21594, 21596, 21598, 21610, 21612, 21614, 21616, 21618, 21620
+    ]
+  },
+  "world.vyrewell": { "name": "Vyre Well", "order": [22446, 565] },
+  "world.annette": { "name": "Annette (Drift Nets)", "order": [21652] },
+  "world.elnock": {
+    "name": "Elnock Inquisitor",
+    "order": [10010, 11259, 11262, 11260]
+  },
+  "world.nulodion": {
+    "name": "Nulodion (Dwarf Cannon)",
+    "order": [8, 6, 12, 10]
+  },
+  "world.forestryshop": {
+    "name": "Forestry Shop",
+    "order": [1521, 1519, 1515, 1517, 1513, 6333, 6332, 19669, 10810]
+  },
+  "world.sandstorm": {
+    "name": "Drew (Sandstorm Grinder)",
+    "order": [1925, 6958]
+  },
+  "world.compostBins": {
+    "name": "Compost Bins",
+    "order": [
+      6032, 6034, 21483, 2518, 6032, 6034, 21483, 2518, 6032, 6034, 21483, 2518,
+      6032, 6034, 21483, 2518, 6032, 6034, 21483, 2518, 6032, 6034, 21483, 2518,
+      6032, 6034, 21483, 2518
+    ]
+  },
+  "minigames.magetrainingarena": {
+    "name": "Mage Training Arena",
+    "order": [
+      "Telekinetic pizzazz points",
+      "Graveyard pizzazz points",
+      "Enchantment pizzazz points",
+      "Alchemist pizzazz points"
+    ]
+  },
+  "minigames.tithefarm": {
+    "name": "Tithe Farm",
+    "order": ["Tithe Farm points"]
+  },
+  "minigames.lastmanstanding": {
+    "name": "Last Man Standing",
+    "order": ["LMS points"]
+  },
+  "minigames.nightmarezone": {
+    "name": "Nightmare Zone",
+    "order": [
+      "NMZ reward points",
+      "Super ranging potion doses",
+      "Super magic potion doses",
+      "Overload doses",
+      "Absorption doses"
+    ]
+  },
+  "minigames.pestcontrol": {
+    "name": "Pest Control",
+    "order": ["Pest Control points"]
+  },
+  "minigames.barbarianassault": {
+    "name": "Barbarian Assault",
+    "order": [
+      "Attacker points",
+      "Collector points",
+      "Defender points",
+      "Healer points",
+      "Queen kills"
+    ]
+  },
+  "minigames.guardiansoftherift": {
+    "name": "Guardians of the Rift",
+    "order": ["Elemental energy", "Catalytic energy"]
+  },
+  "minigames.tempoross": { "name": "Tempoross", "order": ["Reward permits"] },
+  "minigames.slayer": { "name": "Slayer", "order": ["Slayer reward points"] },
+  "minigames.mahoganyhomes": {
+    "name": "Mahogany Homes",
+    "order": ["Carpenter points"]
+  },
+  "minigames.giantsfoundry": {
+    "name": "Giant's Foundry",
+    "order": ["Foundry reputation"]
+  },
+  "minigames.volcanicmine": {
+    "name": "Volcanic Mine",
+    "order": ["Volcanic Mine points"]
+  },
+  "minigames.wintertodt": {
+    "name": "Wintertodt",
+    "order": ["Wintertodt reward pulls"]
+  },
+  "minigames.troubleBrewing": { "name": "Trouble Brewing", "order": [8951] },
+  "minigames.masteringMixology": {
+    "name": "Mastering Mixology",
+    "order": [30005, 30007, 30009, "Mox resin", "Aga resin", "Lye resin"]
+  }
+}
