@@ -35,7 +35,9 @@ const dbLimitFunctionMiddleware = createMiddleware({ type: "function" })
     try {
       return await next();
     } catch (error) {
-      recordDbError(error);
+      // `.client` middleware also runs during SSR when a route loader invokes a
+      // server function; never latch the module-level client store on the worker.
+      if (typeof window !== "undefined") recordDbError(error);
       throw error;
     }
   })
