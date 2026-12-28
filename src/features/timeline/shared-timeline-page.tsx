@@ -1,6 +1,14 @@
 import { Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
+import {
+  dbLimitError,
+  dbLimitNotice,
+  isDbLimited,
+  isDbLimitError,
+  recordDbResponse,
+  useDbLimited,
+} from "../../shared/db-limit";
 import { openTimeline, timelinePictureUrl } from "./shared-timeline";
 import { Shell } from "../../shared/shell";
 import { fmt } from "../storage/storage";
@@ -60,7 +68,9 @@ export const NoTimeline = ({ children }: { children: ReactNode }) => (
 
 /** Gets a picture, or one that is just large enough for a thumbnail. */
 async function readPicture(id: string, hash: string, small?: boolean) {
+  if (isDbLimited()) throw dbLimitError();
   const response = await fetch(timelinePictureUrl(id, hash, small));
+  if (recordDbResponse(response)) throw dbLimitError();
   if (!response.ok) throw Error("Not there");
   return response.blob();
 }
@@ -68,22 +78,25 @@ async function readPicture(id: string, hash: string, small?: boolean) {
 /** A timeline that someone lets others see. */
 export function SharedTimeline({ found }: { found: FoundTimeline }) {
   const { id, name, verified, made, expires, pictures } = found;
+  const dbLimited = useDbLimited();
   const [text, setText] = useState<string>();
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<false | "error" | "db-limit">(false);
   useEffect(() => {
-    if (failed) return;
+    if (failed || dbLimited) return;
     const stop = new AbortController();
     fetch("/timeline-data/" + id, { signal: stop.signal })
       .then((response) => {
+        if (recordDbResponse(response)) throw dbLimitError();
         if (!response.ok) throw Error("Not there");
         return response.text();
       })
       .then(setText)
-      .catch(() => {
-        if (!stop.signal.aborted) setFailed(true);
+      .catch((error) => {
+        if (!stop.signal.aborted)
+          setFailed(isDbLimitError(error) ? "db-limit" : "error");
       });
     return () => stop.abort();
-  }, [id, failed]);
+  }, [id, failed, dbLimited]);
   const timeline = useMemo(() => {
     if (!text) return;
     const { shots, price } = openTimeline(text, pictures, (hash, small) =>
@@ -110,7 +123,18 @@ export function SharedTimeline({ found }: { found: FoundTimeline }) {
         </p>
       </div>
       {timeline ? (
-        <Journey key={id} timeline={timeline} shared />
+        <>
+          {dbLimited && (
+            <div className="alert pile timeline-notice" role="alert">
+              <span className="open-problem">{dbLimitNotice}</span>
+            </div>
+          )}
+          <Journey key={id} timeline={timeline} shared />
+        </>
+      ) : failed === "db-limit" || dbLimited ? (
+        <div className="alert pile timeline-notice" role="alert">
+          <span className="open-problem">{dbLimitNotice}</span>
+        </div>
       ) : failed ? (
         <div className="alert pile timeline-notice" role="alert">
           <span>Couldn't load this timeline.</span>

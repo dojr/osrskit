@@ -1,5 +1,10 @@
 import { useEffect, useState } from "react";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
+import {
+  dbLimitNotice,
+  isDbLimited,
+  isDbLimitError,
+} from "../../shared/db-limit";
 import { useItemIds } from "../../shared/prices";
 import {
   formatUtcLongDateTime,
@@ -22,9 +27,10 @@ function Viewer({
   // Stays while the window closes.
   const [last, setLast] = useState(highlight);
   if (highlight && highlight !== last) setLast(highlight);
-  const [picture, setPicture] = useState<{ url?: string; failed?: boolean }>(
-    {},
-  );
+  const [picture, setPicture] = useState<{
+    url?: string;
+    failed?: "missing" | "db-limit";
+  }>({});
   useEffect(() => {
     if (!highlight) return;
     let url: string | undefined;
@@ -33,7 +39,12 @@ function Viewer({
       (file) => {
         if (current) setPicture({ url: (url = URL.createObjectURL(file)) });
       },
-      () => current && setPicture({ failed: true }),
+      (error) =>
+        current &&
+        setPicture({
+          failed:
+            isDbLimitError(error) || isDbLimited() ? "db-limit" : "missing",
+        }),
     );
     return () => {
       current = false;
@@ -51,7 +62,9 @@ function Viewer({
           )}
           {picture.failed && (
             <p className="open-problem" role="alert">
-              That picture isn't there anymore.
+              {picture.failed === "db-limit"
+                ? dbLimitNotice
+                : "That picture isn't there anymore."}
             </p>
           )}
         </div>

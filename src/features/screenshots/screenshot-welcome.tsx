@@ -1,5 +1,6 @@
 import { useMemo, type ReactNode } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { dbLimitNotice } from "../../shared/db-limit";
 import { Shell } from "../../shared/shell";
 import { loginUrl, showAccount, type Account } from "../account/account";
 import { onPhone } from "../storage/linked-file";
@@ -26,10 +27,24 @@ export const ScreenshotsWaiting = () => (
   </Shell>
 );
 
-export const ScreenshotsFailed = ({ retry }: { retry: () => void }) => (
+export const ScreenshotsFailed = ({
+  retry,
+  dbLimited,
+}: {
+  retry: () => void;
+  dbLimited?: boolean;
+}) => (
   <ScreenshotsMessage>
-    <p>Couldn't load your screenshots.</p>
-    <Button onClick={retry}>Try again</Button>
+    {dbLimited ? (
+      <p className="open-problem" role="alert">
+        {dbLimitNotice}
+      </p>
+    ) : (
+      <>
+        <p>Couldn't load your screenshots.</p>
+        <Button onClick={retry}>Try again</Button>
+      </>
+    )}
   </ScreenshotsMessage>
 );
 
@@ -37,15 +52,21 @@ export const ScreenshotsFailed = ({ retry }: { retry: () => void }) => (
 export function ScreenshotsWelcome({
   account,
   unreached,
+  dbLimited,
 }: {
   account?: Account | null;
   unreached: boolean;
+  dbLimited?: boolean;
 }) {
   const others = account ? (
     <>
       There are no screenshots in your account. You can add some from the folder
       once it is open, and the Dink plugin can add new ones as you play.
     </>
+  ) : dbLimited ? (
+    <span className="open-problem" role="alert">
+      {dbLimitNotice}
+    </span>
   ) : unreached ? (
     <>Couldn't reach your account. Reload the page to try again.</>
   ) : (
@@ -93,7 +114,7 @@ export function usePictures({ sources }: TimelineCharacter) {
     () => sources.flatMap(({ account }) => account ?? []),
     [sources],
   );
-  const { rows, status } = useScreenshotRows(accounts);
+  const { rows, status, dbLimited } = useScreenshotRows(accounts);
   const theirs = useMemo(() => {
     const names = new Set(sources.map(({ name }) => name));
     return shots.filter(({ folder }) => names.has(folder));
@@ -111,6 +132,7 @@ export function usePictures({ sources }: TimelineCharacter) {
   return {
     pictures,
     status,
+    dbLimited,
     retry: () => accounts.forEach((id) => void loadScreenshots(id)),
   };
 }

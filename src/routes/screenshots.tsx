@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { z } from "zod";
+import { dbLimitNotice, useDbLimited } from "../shared/db-limit";
 import { optionalNonEmptyParam } from "../shared/schemas";
 import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
@@ -80,8 +81,19 @@ export const Route = createFileRoute("/screenshots")({
 function ScreenshotsPage() {
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
-  const { account, failed: unreached } = useAccount();
-  const { characters, merged, failed, reload } = useCharacters();
+  const {
+    account,
+    failed: unreached,
+    dbLimited: accountDbLimited,
+  } = useAccount();
+  const {
+    characters,
+    merged,
+    failed,
+    dbLimited: charsDbLimited,
+    reload,
+  } = useCharacters();
+  const dbLimited = accountDbLimited || charsDbLimited;
   const character = usePicked(characters, search.character);
   if (account === undefined)
     return (
@@ -92,15 +104,19 @@ function ScreenshotsPage() {
   if (!characters) return <ScreenshotsWaiting />;
   if (!character)
     return failed ? (
-      <ScreenshotsFailed retry={reload} />
+      <ScreenshotsFailed retry={reload} dbLimited={dbLimited} />
     ) : (
-      <ScreenshotsWelcome account={account} unreached={unreached} />
+      <ScreenshotsWelcome
+        account={account}
+        unreached={unreached}
+        dbLimited={dbLimited}
+      />
     );
   return (
     <Gallery
       account={account}
       problem={
-        unreached && !account ? (
+        dbLimited ? undefined : unreached && !account ? (
           <span>
             Couldn't reach your account. Reload the page to try again.
           </span>
@@ -152,8 +168,16 @@ function Gallery({
   const players = useLinkedFile((s) => s.players);
   const [query, setQuery] = useState("");
   const [choosing, setChoosing] = useState(false);
+  const [imageProblem, setImageProblem] = useState(false);
+  const onImageFailure = useCallback(() => setImageProblem(true), []);
   const name = latestName(character);
-  const { pictures: all, status, retry } = usePictures(character);
+  const {
+    pictures: all,
+    status,
+    dbLimited: rowsDbLimited,
+    retry,
+  } = usePictures(character);
+  const dbLimited = useDbLimited() || rowsDbLimited;
   // What was asked for may still be on its way.
   const loading = status === "loading";
 
@@ -309,6 +333,10 @@ function Gallery({
         <div className="empty">
           {loading ? (
             "Loading…"
+          ) : dbLimited ? (
+            <p className="open-problem" role="alert">
+              {dbLimitNotice}
+            </p>
           ) : (
             <>
               <p>Couldn't load these screenshots.</p>
@@ -408,21 +436,36 @@ function Gallery({
                 </div>
               }
             />
-            {problem && (
+            {dbLimited ? (
               <div className="shots-notice" role="alert">
-                {problem}
+                <span className="open-problem">{dbLimitNotice}</span>
               </div>
+            ) : (
+              <>
+                {problem && (
+                  <div className="shots-notice" role="alert">
+                    {problem}
+                  </div>
+                )}
+                {status === "failed" && (
+                  <div className="shots-notice" role="alert">
+                    <span>Couldn't load the older ones.</span>
+                    <Button size="sm" onClick={retry}>
+                      Try again
+                    </Button>
+                  </div>
+                )}
+                {imageProblem && (
+                  <div className="shots-notice" role="alert">
+                    <span className="open-problem">
+                      Couldn't load your screenshots right now.
+                    </span>
+                  </div>
+                )}
+              </>
             )}
             {/* Choosing it every time is too much to ask for only new ones. */}
             {(onlyInFolder || readable === "ask") && notice("shots-notice")}
-            {status === "failed" && (
-              <div className="shots-notice" role="alert">
-                <span>Couldn't load the older ones.</span>
-                <Button size="sm" onClick={retry}>
-                  Try again
-                </Button>
-              </div>
-            )}
             {pictures.length ? (
               <ScreenshotTimeline
                 key={JSON.stringify([character.id, tab, month])}
@@ -435,6 +478,7 @@ function Gallery({
                 remove={remove}
                 loggedIn={!!account}
                 notice={notice("viewer-missing")}
+                onImageFailure={onImageFailure}
               />
             ) : (
               <div className="empty">

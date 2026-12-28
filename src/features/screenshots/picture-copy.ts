@@ -1,6 +1,11 @@
 // Makes the copies of screenshots that others see. What is private in them is cut
 // off or painted over in the browser, so it never leaves in a copy.
 import { useSyncExternalStore } from "react";
+import {
+  dbLimitError,
+  isDbLimited,
+  recordDbError,
+} from "../../shared/db-limit";
 import { findParts, type Box } from "./picture-parts";
 import { savedPicture } from "./screenshots";
 import { patiently, encodePictures } from "./upload-shots";
@@ -215,18 +220,24 @@ export async function makeCopies(
   const copies: Copies = { ids: new Map(), held: [], later: [] };
   const waiting = hashes.filter((hash) => !choices[hash]?.out);
   if (!waiting.length) return copies;
+  if (isDbLimited()) throw dbLimitError();
   for (const { id, hash, edits } of await readCopies())
     known.set(keyOf(hash, edits), id);
   let done = 0;
   let full = false;
+  let dbLimit = false;
   async function work() {
-    for (let hash; !signal.aborted && (hash = waiting.shift());) {
+    for (let hash; !signal.aborted && !dbLimit && (hash = waiting.shift());) {
       try {
         if (full) throw Error("Too many today");
         const id = await makeCopy(hash, choices[hash] ?? {}, signal);
         if (id) copies.ids.set(hash, id);
         else copies.held.push(hash);
       } catch (error) {
+        if (recordDbError(error) || isDbLimited()) {
+          dbLimit = true;
+          return;
+        }
         full ||= error instanceof Error && error.message === "Too many today";
         copies.later.push(hash);
       }
@@ -235,5 +246,6 @@ export async function makeCopies(
   }
   // Each spends most of its time waiting for the check.
   await Promise.all([work(), work(), work()]);
+  if (dbLimit) throw dbLimitError();
   return copies;
 }

@@ -4,6 +4,7 @@ import {
   SharedTimeline,
   timelineMeta,
 } from "../features/timeline/shared-timeline-page";
+import { dbLimitNotice, isDbLimitError } from "../shared/db-limit";
 import { findLink } from "../features/timeline/timelines";
 import "../features/timeline/timeline.css";
 
@@ -20,5 +21,12 @@ export const Route = createFileRoute("/timeline_/link/$id")({
   },
   notFoundComponent: () => (
     <NoTimeline>This link has expired or was deleted.</NoTimeline>
+  ),
+  errorComponent: ({ error }) => (
+    <NoTimeline>
+      {isDbLimitError(error)
+        ? dbLimitNotice
+        : "Couldn't load this timeline."}
+    </NoTimeline>
   ),
 });

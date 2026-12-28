@@ -1,6 +1,13 @@
+import {
+  isDbLimited,
+  patiently,
+  recordDbError,
+} from "../../shared/db-limit";
 import type { Shot } from "./runelite-screenshots";
 import { sendUpload } from "./screenshots";
 import type { UploadAbout } from "./uploads";
+
+export { patiently };
 
 const isPng = async (file: File) => {
   const start = new Uint8Array(await file.slice(0, 4).arrayBuffer());
@@ -51,38 +58,6 @@ async function hashOf(file: File) {
 
 const messageOf = (error: unknown) =>
   error instanceof Error ? error.message : "";
-/** Waits, unless it is stopped meanwhile. */
-const pause = (ms: number, signal: AbortSignal) =>
-  new Promise<void>((done) => {
-    const timer = setTimeout(done, ms);
-    signal.addEventListener("abort", () => (clearTimeout(timer), done()), {
-      once: true,
-    });
-  });
-
-/** Asks for something until it works, unless it never will. */
-export async function patiently<T>(
-  request: () => Promise<T>,
-  signal: AbortSignal,
-) {
-  for (let failed = 0; ;)
-    try {
-      return await request();
-    } catch (error) {
-      if (signal.aborted) throw error;
-      // It is only so many a minute, so the rest wait for the next one.
-      if (messageOf(error) === "Too many requests") await pause(10_000, signal);
-      else if (
-        /^(No room|Too many today|Invalid|Not logged in)/.test(
-          messageOf(error),
-        ) ||
-        ++failed > 2
-      )
-        throw error;
-      else await pause(failed * 2000, signal);
-      if (signal.aborted) throw error;
-    }
-}
 
 export type UploadProgress = {
   saved: number;
@@ -90,7 +65,7 @@ export type UploadProgress = {
   rejected: Shot[];
   failed: Shot[];
   /** Why none of the others can be added either. */
-  full?: "No room" | "Too many today";
+  full?: "No room" | "Too many today" | "Database limit";
 };
 
 /** Adds pictures to a character, and says after each how it is going. */
@@ -103,6 +78,10 @@ export async function uploadShots(
   let progress: UploadProgress = { saved: 0, rejected: [], failed: [] };
   const report = (change: Partial<UploadProgress>) =>
     onProgress((progress = { ...progress, ...change }));
+  if (isDbLimited()) {
+    report({ failed: [...shots], full: "Database limit" });
+    return progress;
+  }
   const waiting = [...shots];
   async function work() {
     for (
@@ -134,11 +113,13 @@ export async function uploadShots(
         else report({ rejected: [...progress.rejected, shot] });
       } catch (error) {
         if (signal.aborted) return;
+        const dbLimit = recordDbError(error) || isDbLimited();
         const message = messageOf(error);
         report({
           failed: [...progress.failed, shot],
-          full:
-            message === "No room" || message === "Too many today"
+          full: dbLimit
+            ? "Database limit"
+            : message === "No room" || message === "Too many today"
               ? message
               : progress.full,
         });

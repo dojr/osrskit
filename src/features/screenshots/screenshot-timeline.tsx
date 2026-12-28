@@ -1,6 +1,7 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import {
+  useCallback,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -9,6 +10,8 @@ import {
   type ReactNode,
 } from "react";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { useDbLimited } from "../../shared/db-limit";
+import { probeImageError } from "../../shared/query-client";
 import { fmt } from "../storage/storage";
 import { LocalPicture } from "./local-picture";
 import {
@@ -46,11 +49,17 @@ export function ScreenshotTiles({
   open,
   columns,
   first,
+  dbLimited,
+  failedHashes,
+  onImageError,
 }: {
   pictures: Screenshot[];
   open: (id: string) => void;
   columns?: number;
   first?: boolean;
+  dbLimited?: boolean;
+  failedHashes?: ReadonlySet<string>;
+  onImageError?: (hash: string, url: string) => void;
 }) {
   return (
     <div
@@ -77,12 +86,19 @@ export function ScreenshotTiles({
         >
           {picture.hash === undefined ? (
             <LocalPicture shot={picture.shot} />
+          ) : dbLimited || failedHashes?.has(picture.hash) ? (
+            <div className="shot-unavailable" aria-hidden="true">
+              <span>Unavailable</span>
+            </div>
           ) : (
             <img
               src={thumbnailUrl(picture.hash)}
               alt=""
               loading="lazy"
               decoding="async"
+              onError={(event) =>
+                onImageError?.(picture.hash!, event.currentTarget.src)
+              }
             />
           )}
           <b>{joined(picture, "title")}</b>
@@ -109,6 +125,9 @@ function VirtualizedTimelineRows({
   scrollElement,
   openPicture,
   toggleDeaths,
+  dbLimited,
+  failedHashes,
+  onImageError,
 }: {
   rows: TimelineRow[];
   width: number;
@@ -117,6 +136,9 @@ function VirtualizedTimelineRows({
   scrollElement: HTMLElement | null;
   openPicture: (id: string) => void;
   toggleDeaths: (month: string) => void;
+  dbLimited: boolean;
+  failedHashes: ReadonlySet<string>;
+  onImageError: (hash: string, url: string) => void;
 }) {
   "use no memo";
 
@@ -175,6 +197,9 @@ function VirtualizedTimelineRows({
                 open={openPicture}
                 columns={columns}
                 first={row.first}
+                dbLimited={dbLimited}
+                failedHashes={failedHashes}
+                onImageError={onImageError}
               />
             )}
           </div>
@@ -194,6 +219,7 @@ export function ScreenshotTimeline({
   remove,
   notice,
   loggedIn,
+  onImageFailure,
 }: {
   pictures: Screenshot[];
   foldDeaths: boolean;
@@ -204,7 +230,27 @@ export function ScreenshotTimeline({
   remove: (picture: Screenshot) => Promise<void>;
   notice: ReactNode;
   loggedIn: boolean;
+  /** Called when cloud thumbnails fail with a non-DB-limit server error. */
+  onImageFailure?: () => void;
 }) {
+  const dbLimited = useDbLimited();
+  const [failedHashes, setFailedHashes] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
+  const onImageError = useCallback(
+    (hash: string, url: string) => {
+      setFailedHashes((prev) => {
+        if (prev.has(hash)) return prev;
+        const next = new Set(prev);
+        next.add(hash);
+        return next;
+      });
+      void probeImageError(url).then((result) => {
+        if (result === "server-error") onImageFailure?.();
+      });
+    },
+    [onImageFailure],
+  );
   const [unfolded, setUnfolded] = useState<string[]>([]);
   const containerRef = useRef<HTMLDivElement>(null);
   const [scrollElement, setScrollElement] = useState<HTMLElement | null>(null);
@@ -284,6 +330,9 @@ export function ScreenshotTimeline({
             scrollElement={scrollElement}
             openPicture={openPicture}
             toggleDeaths={toggleDeaths}
+            dbLimited={dbLimited}
+            failedHashes={failedHashes}
+            onImageError={onImageError}
           />
         </div>
       </ScrollArea>

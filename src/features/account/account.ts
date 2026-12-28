@@ -20,6 +20,12 @@ import {
   openPlayers,
   subscribe as subscribeFiles,
 } from "../storage/linked-file";
+import {
+  isDbLimited,
+  isDbLimitError,
+  recordDbError,
+  useDbLimited,
+} from "../../shared/db-limit";
 import { getQueryClient } from "../../shared/query-client";
 import {
   ianaTimeZoneSchema,
@@ -146,6 +152,7 @@ async function enqueueAccountMutation(request: () => Promise<Account | null>) {
 }
 
 export function useAccount() {
+  const dbLimited = useDbLimited();
   const ui = useSyncExternalStore(
     subscribeUi,
     () => uiState,
@@ -157,8 +164,14 @@ export function useAccount() {
     enabled: typeof window !== "undefined",
     staleTime: 10_000,
     refetchInterval: (q) =>
-      q.state.data || q.state.status === "error" ? syncMs : false,
+      !isDbLimited() &&
+      !isDbLimitError(q.state.error) &&
+      (q.state.data || q.state.status === "error")
+        ? syncMs
+        : false,
     refetchOnWindowFocus: (q) =>
+      !isDbLimited() &&
+      !isDbLimitError(q.state.error) &&
       Boolean(q.state.data || q.state.status === "error"),
     retry: false,
   });
@@ -167,6 +180,8 @@ export function useAccount() {
     account: query.isError ? (query.data ?? null) : query.data,
     /** Whether the account could not be reached the last time. */
     failed: query.isError || ui.syncFailed,
+    /** Whether the database limit was hit when reaching the account. */
+    dbLimited: dbLimited || isDbLimitError(query.error),
     open: ui.open,
     loginFailed: ui.loginFailed,
   };
@@ -175,12 +190,12 @@ export function useAccount() {
 export function showAccount(open: boolean) {
   updateUi({ open, loginFailed: false });
   // Dink may have sent something meanwhile.
-  if (open && getAccount()) void refreshAccount();
+  if (open && getAccount() && !isDbLimited()) void refreshAccount();
 }
 
 /** Makes what is open here and what is saved the same, newest exports first. */
 async function syncAccountWithLocalFiles() {
-  if (syncingLocalFiles) return;
+  if (syncingLocalFiles || isDbLimited()) return;
   syncingLocalFiles = true;
   try {
     while (true) {
@@ -209,8 +224,9 @@ async function syncAccountWithLocalFiles() {
       // Another device removed it.
       else await enqueueAccountMutation(fetchAccountFn);
     }
-  } catch {
-    // The next sync tries again.
+  } catch (error) {
+    // The next sync tries again, unless the DB limit was hit.
+    recordDbError(error);
     updateUi({ syncFailed: true });
   } finally {
     syncingLocalFiles = false;
@@ -283,7 +299,7 @@ async function runAccountAction(request: () => Promise<Account | null>) {
   try {
     await enqueueAccountMutation(request);
   } catch (error) {
-    void refreshAccount();
+    if (!recordDbError(error)) void refreshAccount();
     throw error;
   }
   await closeOthers();

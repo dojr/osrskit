@@ -57,13 +57,20 @@
   box-shadow: 0 0 0 var(--osrs-px) var(--osrs-yellow);
 }
 /* The same for all, whatever shape the game's window had. */
-.shot :is(img, canvas) {
+.shot :is(img, canvas, .shot-unavailable) {
   width: 100%;
   aspect-ratio: 4 / 3;
   object-fit: cover;
   background: rgb(0 0 0 / 0.3);
 }
-.shot > :not(img, canvas) {
+.shot-unavailable {
+  display: grid;
+  place-items: center;
+}
+.shot-unavailable span {
+  color: #c9c0ad;
+}
+.shot > :not(img, canvas, .shot-unavailable) {
   overflow: hidden;
   width: 100%;
   padding-inline: calc(2 * var(--osrs-px));
