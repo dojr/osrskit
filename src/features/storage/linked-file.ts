@@ -1,4 +1,5 @@
-import { useSyncExternalStore } from "react";
+import { openDB, type DBSchema, type IDBPDatabase } from "idb";
+import { create } from "zustand";
 import { readSnapshot, type Snapshot } from "./data";
 import { DwmsError, isDwmsCsv, toStorageJson } from "./dwms";
 import { formatTimestamp, parseExport } from "./export-file";
@@ -126,7 +127,7 @@ const closed: LinkedFile = {
   player: undefined,
   problem: undefined,
 };
-let current = starting;
+export const useLinkedFile = create<LinkedFile>()(() => starting);
 let players: Player[] = [];
 let shown: Player | undefined;
 /** The chosen folders, to look through again. Only where they can be linked. */
@@ -136,59 +137,47 @@ let misses = 0;
 let checking = false;
 /** Goes up when others are opened, shown or closed, so slower reads stop. */
 let session = 0;
-const listeners = new Set<() => void>();
 
-function update(changes: Partial<LinkedFile>) {
-  current = { ...current, ...changes };
-  listeners.forEach((listener) => listener());
-}
+const update = (changes: Partial<LinkedFile>) =>
+  useLinkedFile.setState(changes);
 /** Tells when anything here changes. */
 export function subscribe(listener: () => void) {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
+  return useLinkedFile.subscribe(() => listener());
+}
+
+interface FilesDB extends DBSchema {
+  files: {
+    key: string;
+    value: Saved | FolderHandle[];
   };
 }
-export const useLinkedFile = () =>
-  useSyncExternalStore(
-    subscribe,
-    () => current,
-    () => starting,
-  );
 
-/** Runs one request on this browser's copy, which only it can read. */
-function database<T>(
-  mode: IDBTransactionMode,
-  request: (store: IDBObjectStore) => IDBRequest<T>,
-) {
-  return new Promise<T>((resolve, reject) => {
-    const opening = indexedDB.open("osrskit", 1);
-    opening.onupgradeneeded = () => opening.result.createObjectStore("files");
-    opening.onerror = () => reject(opening.error);
-    opening.onsuccess = () => {
-      const db = opening.result;
-      const transaction = db.transaction("files", mode);
-      const asked = request(transaction.objectStore("files"));
-      transaction.oncomplete = () => {
-        db.close();
-        resolve(asked.result);
-      };
-      transaction.onabort = () => {
-        db.close();
-        reject(transaction.error);
-      };
-    };
-  });
+let database: Promise<IDBPDatabase<FilesDB>> | undefined;
+/** Opens this browser's copy, which only it can read. */
+function openDatabase() {
+  return (database ??= openDB<FilesDB>("osrskit", 1, {
+    upgrade(db) {
+      db.createObjectStore("files");
+    },
+  }).catch((error) => {
+    // Try again next time.
+    database = undefined;
+    throw error;
+  }));
 }
 // Without a copy, the file only has to be opened again after a reload.
 function save({ id, name, file, ...saved }: Player) {
   // Firefox's versions are the whole text, for a file that is not kept. Only
   // needed to tell that the file is older than what the account has.
   if (file && !saved.online) saved.seen = undefined;
-  return database("readwrite", (store) => store.put(saved, id)).catch(() => {});
+  return openDatabase()
+    .then((db) => db.put("files", saved, id))
+    .catch(() => {});
 }
 const forget = ({ id }: Player) =>
-  database("readwrite", (store) => store.delete(id)).catch(() => {});
+  openDatabase()
+    .then((db) => db.delete("files", id))
+    .catch(() => {});
 
 /** Where the folders are kept, beside the players. */
 const foldersKey = "folders";
@@ -196,9 +185,9 @@ const foldersKey = "folders";
 async function keepFolder(folder: FolderHandle) {
   for (const other of folders) if (await other.isSameEntry(folder)) return;
   folders.push(folder);
-  await database("readwrite", (store) => store.put(folders, foldersKey)).catch(
-    () => {},
-  );
+  await openDatabase()
+    .then((db) => db.put("files", folders, foldersKey))
+    .catch(() => {});
 }
 
 /** Whether a player is only here because they are saved to the account. */
@@ -246,16 +235,25 @@ function pick(player: Player, link: LinkedFile["link"]) {
 
 /** Fills in the latest prices once they arrive, as the items need not wait. */
 async function price() {
-  const { data } = current;
+  const { data } = useLinkedFile.getState();
   const prices = await getLookups();
   // Another file may be shown by now, or this one closed.
-  if (!shown || data !== current.data || prices === data?.prices) return;
+  if (
+    !shown ||
+    data !== useLinkedFile.getState().data ||
+    prices === data?.prices
+  )
+    return;
   update({ data: readSnapshot(shown.text, shown.modified, prices) });
 }
 
 /** Tries again each minute while the prices are unavailable. */
 function reprice() {
-  if (current.data?.prices?.complete !== false || document.hidden) return;
+  if (
+    useLinkedFile.getState().data?.prices?.complete !== false ||
+    document.hidden
+  )
+    return;
   if (Date.now() < nextPricing) return;
   nextPricing = Date.now() + repriceMs;
   void price();
@@ -421,7 +419,10 @@ async function read({ file, character, ...chosen }: Chosen, last?: Player) {
  */
 async function open(chosen: Chosen[], again = false, refreshing = false) {
   const id = ++session;
-  update({ status: current.data ? "open" : "opening", problem: undefined });
+  update({
+    status: useLinkedFile.getState().data ? "open" : "opening",
+    problem: undefined,
+  });
   await loading;
   const last = again ? shown : undefined;
   const problems: string[] = [];
@@ -502,7 +503,7 @@ async function checkShown(player: Player, source: FileHandle | File) {
         });
       }
     misses = 0;
-    if (current.link !== "live") update({ link: "live" });
+    if (useLinkedFile.getState().link !== "live") update({ link: "live" });
   } catch (error) {
     if (id !== session) return;
     if (error instanceof DOMException && error.name === "NotAllowedError")
@@ -537,7 +538,8 @@ async function check() {
   checking = true;
   try {
     const source = followed(shown);
-    if (source && (current.link === "live" || current.link === "lost"))
+    const { link } = useLinkedFile.getState();
+    if (source && (link === "live" || link === "lost"))
       await checkShown(shown, source);
     await checkOthers();
   } finally {
@@ -581,15 +583,17 @@ export function namePlayer(name: string) {
   player.name = before?.name ?? name;
   player.text = withCharacter(player.text, player.name);
   void save(player);
-  show(player, current.link);
+  show(player, useLinkedFile.getState().link);
 }
 
 /** Reads everyone's files from the last visit. */
 async function load() {
+  const tx = (await openDatabase()).transaction("files", "readonly");
   // Both in the order of their keys.
   const [keys, files] = await Promise.all([
-    database("readonly", (store) => store.getAllKeys()),
-    database<(Saved | FolderHandle[])[]>("readonly", (store) => store.getAll()),
+    tx.store.getAllKeys(),
+    tx.store.getAll(),
+    tx.done,
   ]);
   const held = files.length && rereadsFiles() ? await heldFiles() : {};
   for (const [i, saved] of files.entries())
@@ -782,9 +786,9 @@ export async function openOnline({
     },
     owner,
   );
-  if (player === shown)
-    show(player, onlyOnline(player) ? "once" : current.link);
-  else if (!shown && current.status === "closed") {
+  const { link, status } = useLinkedFile.getState();
+  if (player === shown) show(player, onlyOnline(player) ? "once" : link);
+  else if (!shown && status === "closed") {
     session++;
     pick(player, "once");
   } else update({ players: listed() });
@@ -817,7 +821,9 @@ export async function clearFiles() {
   folders = [];
   void releaseFiles();
   // First, so that the page only looks closed once nothing is kept.
-  await database("readwrite", (store) => store.clear()).catch(() => {});
+  await openDatabase()
+    .then((db) => db.clear("files"))
+    .catch(() => {});
   if (id !== session) return;
   update(closed);
 }

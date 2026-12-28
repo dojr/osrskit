@@ -1,5 +1,6 @@
 import { Checkbox } from "@base-ui/react/checkbox";
 import { useEffect, useMemo } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -56,7 +57,7 @@ export function Sources({
     .flatMap(({ sources }) => sources)
     .sort((a, b) => a.name.localeCompare(b.name));
   const hasFolder = all.some(({ count }) => count);
-  const { maxed } = useTimeline();
+  const maxed = useTimeline((s) => s.maxed);
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger render={<Button size="sm" />}>Sources</DialogTrigger>
@@ -144,7 +145,9 @@ export const latestName = ({ sources }: TimelineCharacter) =>
 /** Everyone in the folder and the account, and what is known of each. */
 export function useCharacters() {
   useEffect(() => void startTimeline(), []);
-  const { ready, shots, merged } = useTimeline();
+  const { ready, shots, merged } = useTimeline(
+    useShallow((s) => ({ ready: s.ready, shots: s.shots, merged: s.merged })),
+  );
   const { account } = useAccount();
   const found = useScreenshotCharacters(!!account);
   const saved = account ? found.characters : undefined;
@@ -188,7 +191,9 @@ const inFolder = ({ sources }: TimelineCharacter) =>
   sources.reduce((sum, { count }) => sum + count, 0);
 /** Who to show, by the name that was asked for if there is one. */
 export function usePicked(characters?: TimelineCharacter[], asked?: string) {
-  const { players, player } = useLinkedFile();
+  const { players, player } = useLinkedFile(
+    useShallow((s) => ({ players: s.players, player: s.player })),
+  );
   const named = (name?: string) =>
     name &&
     characters?.find(({ sources }) =>
@@ -218,7 +223,7 @@ export function FolderNotice({
   choose: () => void;
   className: string;
 }) {
-  const { pictures } = useTimeline();
+  const pictures = useTimeline((s) => s.pictures);
   if (!inFolder(character) || (pictures !== "ask" && pictures !== "no"))
     return null;
   return (

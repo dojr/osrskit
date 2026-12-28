@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from "react";
+import { create } from "zustand";
 import { writeBackup } from "./loot-backup";
 import type { LootFile } from "./loot-files";
 import {
@@ -19,25 +19,8 @@ type LootState = {
   status?: { text: string; busy?: boolean };
 };
 
-const starting: LootState = {};
-let current = starting;
-const listeners = new Set<() => void>();
-function update(changes: LootState) {
-  current = { ...current, ...changes };
-  listeners.forEach((listener) => listener());
-}
-function subscribe(listener: () => void) {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-}
-export const useLoot = () =>
-  useSyncExternalStore(
-    subscribe,
-    () => current,
-    () => starting,
-  );
+export const useLoot = create<LootState>()(() => ({}));
+const update = (changes: Partial<LootState>) => useLoot.setState(changes);
 
 const number = (n: number) => n.toLocaleString("en-US");
 const plural = (n: number, one: string) =>
@@ -74,7 +57,7 @@ function resultText(result: ImportResult) {
 function failed(error: unknown) {
   console.error(error);
   update({
-    loot: current.loot ?? { sources: [], characters: {}, items: {} },
+    loot: useLoot.getState().loot ?? { sources: [], characters: {}, items: {} },
     status: { text: "This browser could not open or save your loot." },
   });
 }
@@ -84,7 +67,8 @@ export const openLoot = () =>
   loadLoot().then((loot) => update({ loot }), failed);
 
 /** Reads the saved loot, unless this page has it already. */
-export const ensureLoot = () => (current.loot ? undefined : openLoot());
+export const ensureLoot = () =>
+  useLoot.getState().loot ? undefined : openLoot();
 
 let busy = false;
 /** Runs one import at a time. `find` may still be looking through a drop. */

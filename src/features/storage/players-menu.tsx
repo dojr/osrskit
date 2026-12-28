@@ -1,5 +1,6 @@
 import { useRef } from "react";
 import { ChevronDown } from "lucide-react";
+import { useShallow } from "zustand/react/shallow";
 import { buttonVariants } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -20,7 +21,13 @@ import { age, useNow } from "../../shared/time";
 
 /** Swaps between the characters whose files are open, and adds more or closes all. */
 export function PlayersMenu() {
-  const { players, player, canRefresh } = useLinkedFile();
+  const { players, player, canRefresh } = useLinkedFile(
+    useShallow((s) => ({
+      players: s.players,
+      player: s.player,
+      canRefresh: s.canRefresh,
+    })),
+  );
   const now = useNow();
   const input = useRef<HTMLInputElement>(null);
   const shown = players.find(({ id }) => id === player);

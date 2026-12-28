@@ -1,5 +1,6 @@
 import { Link, useSearch } from "@tanstack/react-router";
 import { useState, type ReactNode } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { Button } from "@/components/ui/button";
 import {
   LeftArrowBtn,
@@ -65,7 +66,9 @@ function SharedPage({
 
 /** Asks for the file when there is none. */
 function LinkedPage({ title, closable, children }: PageProps) {
-  const { status, data } = useLinkedFile();
+  const { status, data } = useLinkedFile(
+    useShallow((s) => ({ status: s.status, data: s.data })),
+  );
   if (data) return children(data);
   const reopening = status === "reopening";
   // Hidden until it is known which of the two sizes is next.
@@ -93,7 +96,7 @@ function LinkedPage({ title, closable, children }: PageProps) {
 }
 
 const Problem = () => {
-  const { problem } = useLinkedFile();
+  const problem = useLinkedFile((s) => s.problem);
   return (
     problem && (
       <p className="open-problem" role="alert">
@@ -119,7 +122,7 @@ function PluginFile({
   path: string;
   back: () => void;
 }) {
-  const { status } = useLinkedFile();
+  const status = useLinkedFile((s) => s.status);
   const local = localPath(path);
   return (
     <>
