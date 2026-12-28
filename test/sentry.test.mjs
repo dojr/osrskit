@@ -68,7 +68,7 @@ function original(site, part, { filename, lineno, colno }) {
   const file = join(site, output, part, filename.replace("app:///", ""));
   const map = new SourceMap(JSON.parse(readFileSync(file + ".map", "utf8")));
   const found = map.findEntry(lineno - 1, colno - 1);
-  const [, source] = /\/(src\/.*?)(?:\?.*)?$/.exec(found.originalSource) ?? [];
+  const [, source] = /^(src\/.*?)(?:\?.*)?$/.exec(found.originalSource) ?? [];
   assert(source, `${filename}:${lineno}:${colno} is not in the source`);
   const lines = readFileSync(join(site, source), "utf8").split("\n");
   return { source, line: lines[found.originalLine] };
@@ -177,6 +177,16 @@ test("what the server reports to Sentry", { timeout: 240_000 }, async (t) => {
     cwd: site,
   });
   await start("true");
+
+  await t.test("source maps name no folders of this computer", () => {
+    for (const map of globSync(join(site, output, "**/*.map")))
+      for (const source of JSON.parse(readFileSync(map, "utf8")).sources)
+        assert.doesNotMatch(
+          source,
+          /^\/|\.\.\/|Users|home|osrskit-sentry/,
+          map,
+        );
+  });
 
   for (const [name, path, init, tags] of [
     [
