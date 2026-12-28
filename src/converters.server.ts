@@ -30,8 +30,9 @@ async function asConverter(request: Request, act: () => Promise<Response>) {
 export const takeWaiting = (request: Request) =>
   asConverter(request, async () => {
     const now = Date.now();
+    // Repeat the cutoff on the UPDATE so D1 can use screenshots_waiting even for an empty queue.
     const { results } = await env.ACCOUNTS.prepare(
-      `UPDATE screenshots SET waiting = ?2 WHERE (user_id, hash) IN
+      `UPDATE screenshots SET waiting = ?2 WHERE waiting <= ?1 AND (user_id, hash) IN
          (SELECT user_id, hash FROM screenshots WHERE waiting <= ?1
           ORDER BY waiting LIMIT ?3)
        RETURNING user_id AS user, hash`,
