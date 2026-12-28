@@ -13,6 +13,7 @@ import { useLookups } from "../shared/prices";
 import { folderCharacter, type PriceOf } from "../features/screenshots/runelite-screenshots";
 import { loadScreenshots, savedShot, useScreenshotRows } from "../features/screenshots/screenshots";
 import { OptionSelect, Shell } from "../shared/shell";
+import { formatUtcLongDate, parseWallClock } from "../shared/time";
 import {
   buildTimeline,
   looked99,
@@ -43,11 +44,6 @@ export const Route = createFileRoute("/timeline")({
   validateSearch: timelineSearchSchema,
   head: () => ({ meta: [{ title: "Timeline | OSRSKit" }] }),
   component: TimelinePage,
-});
-
-const fullDay = new Intl.DateTimeFormat("en-US", {
-  dateStyle: "long",
-  timeZone: "UTC",
 });
 
 const Page = ({ bar, children }: { bar?: ReactNode; children: ReactNode }) => (
@@ -316,7 +312,7 @@ function TimelinePage() {
         <div className="alert pile timeline-notice" role="status">
           <span>
             Did you max with 99 {maybe.skill} on{" "}
-            {fullDay.format(new Date(maybe.taken + "Z"))}? Some of your other
+            {formatUtcLongDate(parseWallClock(maybe.taken))}? Some of your other
             99s have no screenshot.
           </span>
           <Button size="sm" onClick={() => answerMaxed(maybe.taken, true)}>

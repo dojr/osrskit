@@ -2,6 +2,10 @@ import type { Item } from "../storage/data";
 import { alphabetical, totalValue, type Valuation } from "../storage/log-sort";
 import { combine, type Source } from "./loot-data";
 import type { ItemInfo } from "../../shared/prices";
+import {
+  formatUtcMediumDate,
+  formatUtcShortMonthYear,
+} from "../../shared/time";
 
 // Names as RuneLite gives them to loot, which can differ from the hiscores.
 // Raids, chests and other fights with bosses are not monsters to RuneLite.
@@ -135,10 +139,6 @@ export function sortClues(entries: LootEntry[]) {
 
 export type Bar = { label: string; kills: number };
 const dayMs = 86_400_000;
-const dateFormat = (options: Intl.DateTimeFormatOptions) =>
-  new Intl.DateTimeFormat("en-US", { timeZone: "UTC", ...options });
-const dayLabel = dateFormat({ dateStyle: "medium" });
-const monthLabel = dateFormat({ month: "short", year: "numeric" });
 
 /** Kills by day, week or month, whichever fits the time they span. */
 export function killBars(days: [number, number][]): Bar[] {
@@ -155,16 +155,18 @@ export function killBars(days: [number, number][]): Bar[] {
   const weekOf = (day: number) => Math.floor((day + 3) / 7);
   const [bucket, label] =
     span <= 31
-      ? [(day: number) => day, (at: number) => dayLabel.format(at * dayMs)]
+      ? [(day: number) => day, (at: number) => formatUtcMediumDate(at * dayMs)]
       : span <= 217
         ? [
             weekOf,
             (at: number) =>
-              "Week of " + dayLabel.format(Math.max(at * 7 - 3, 0) * dayMs),
+              "Week of " +
+              formatUtcMediumDate(Math.max(at * 7 - 3, 0) * dayMs),
           ]
         : [
             monthOf,
-            (at: number) => monthLabel.format(Date.UTC(1970, at - 23640)),
+            (at: number) =>
+              formatUtcShortMonthYear(Date.UTC(1970, at - 23640)),
           ];
   const counts = new Map<number, number>();
   for (const [day, kills] of days)

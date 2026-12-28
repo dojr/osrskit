@@ -1,4 +1,5 @@
 import { Checkbox } from "@base-ui/react/checkbox";
+import pLimit from "p-limit";
 import {
   useEffect,
   useRef,
@@ -24,14 +25,7 @@ import type { Box } from "./picture-parts";
 import type { Highlight } from "../timeline/timeline";
 
 /** Only a few at a time, as each is decoded in full. */
-const lines: Promise<unknown>[] = [];
-let turn = 0;
-function inLine<T>(work: () => Promise<T>) {
-  const line = turn++ % 3;
-  const result = (lines[line] ?? Promise.resolve()).then(work);
-  lines[line] = result.catch(() => {});
-  return result;
-}
+const decodeLimit = pLimit(3);
 
 /** A picture as others will see it. */
 function Copy({
@@ -75,7 +69,7 @@ function Copy({
       if (large && !gone) bitmap.current = { hash, bitmap: read };
       else read.close();
     }
-    (most > 480 ? draw() : inLine(async () => !gone && draw())).catch(
+    (most > 480 ? draw() : decodeLimit(async () => !gone && draw())).catch(
       () => !gone && setFailed(true),
     );
     return () => {

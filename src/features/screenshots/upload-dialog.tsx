@@ -28,17 +28,15 @@ import {
 } from "./screenshot-list";
 import { forgetScreenshots, useSavedShots } from "./screenshots";
 import { OptionSelect, tabClass } from "../../shared/shell";
+import { formatUtcMediumDate, parseWallClock } from "../../shared/time";
 import { fmt } from "../storage/storage";
 import type { TimelineShot } from "../timeline/timeline";
 import { useTimeline } from "../timeline/timeline-state";
 import { uploadShots, type UploadProgress } from "./upload-shots";
 import { maxUploads } from "./uploads";
 
-const time = new Intl.DateTimeFormat("en-US", {
-  dateStyle: "medium",
-  timeZone: "UTC",
-});
-const dateOf = ({ taken }: Shot) => time.format(new Date(taken + "Z"));
+const dateOf = ({ taken }: Shot) =>
+  formatUtcMediumDate(parseWallClock(taken));
 const pictures = (count: number) =>
   fmt(count) + (count === 1 ? " screenshot" : " screenshots");
 

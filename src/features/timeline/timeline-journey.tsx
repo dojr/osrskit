@@ -1,20 +1,15 @@
 import { useEffect, useState } from "react";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { useItemIds } from "../../shared/prices";
+import {
+  formatUtcLongDateTime,
+  formatUtcMediumDate,
+  parseWallClock,
+} from "../../shared/time";
 import { fmt } from "../storage/storage";
 import { coins, isLookedUp, type Highlight, type Timeline } from "./timeline";
 import { IconIds } from "./timeline-item";
 import { TreasureMap } from "./timeline-map";
-
-const fullTime = new Intl.DateTimeFormat("en-US", {
-  dateStyle: "long",
-  timeStyle: "short",
-  timeZone: "UTC",
-});
-const mediumDate = new Intl.DateTimeFormat("en-US", {
-  dateStyle: "medium",
-  timeZone: "UTC",
-});
 
 /** A whole picture, as large as it fits. */
 function Viewer({
@@ -69,7 +64,7 @@ function Viewer({
             last.detail && <b>{last.detail}</b>
           )}
           <time dateTime={last.shot.taken}>
-            {fullTime.format(new Date(last.shot.taken + "Z"))}
+            {formatUtcLongDateTime(parseWallClock(last.shot.taken))}
           </time>
         </div>
       </DialogContent>
@@ -98,7 +93,7 @@ export function Journey({
         <div className="alert timeline-notice" role="status">
           <span>
             {mixedUp.skill} goes from {mixedUp.from} down to {mixedUp.to} on{" "}
-            {mediumDate.format(new Date(mixedUp.date))}. These may be of two
+            {formatUtcMediumDate(new Date(mixedUp.date))}. These may be of two
             characters. Check what is ticked under Sources.
           </span>
         </div>
