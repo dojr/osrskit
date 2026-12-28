@@ -1,3 +1,4 @@
+import { childEntries } from "../../shared/dir-entries.ts";
 import { isBackup } from "./loot-backup.ts";
 
 /** A dropped or chosen file, with its path from the folder it came in. */
@@ -19,22 +20,10 @@ function isLoot(path: string) {
   return name.endsWith(".log") && !folders.includes("logs");
 }
 
-const readEntries = (reader: FileSystemDirectoryReader) =>
-  new Promise<FileSystemEntry[]>((resolve, reject) =>
-    reader.readEntries(resolve, reject),
-  );
 const readFile = (entry: FileSystemFileEntry) =>
   new Promise<File>((resolve, reject) => entry.file(resolve, reject));
 
-/** What is right in a folder. */
-export async function childEntries(folder: FileSystemDirectoryEntry) {
-  const reader = folder.createReader();
-  const entries: FileSystemEntry[] = [];
-  // Folders are read in batches, until an empty one.
-  for (let batch; (batch = await readEntries(reader)).length;)
-    entries.push(...batch);
-  return entries;
-}
+export { childEntries };
 
 async function walk(entry: FileSystemEntry): Promise<LootFile[]> {
   if (entry.isFile)

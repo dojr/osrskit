@@ -1,5 +1,5 @@
-import { isCsvExport } from "./dwms.ts";
-import { childEntries } from "../loot/loot-files.ts";
+import { isCsvExport } from "./dwms-format.ts";
+import { childEntries } from "../../shared/dir-entries.ts";
 
 /** A chosen file, and a handle to follow it with if the browser gives one. */
 export type Chosen = {

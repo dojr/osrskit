@@ -1,5 +1,5 @@
 import { readSnapshot } from "./data";
-import { DwmsError, isDwmsCsv, toStorageJson } from "./dwms";
+import { DwmsError, isCsvExport, isDwmsCsv } from "./dwms-format";
 import {
   droppedExports,
   linkedExports,
@@ -7,7 +7,6 @@ import {
   type Chosen,
 } from "./export-folder";
 import { releaseFiles } from "./kept-files";
-import { isBackup } from "../loot/loot-backup";
 import {
   closeOnline as closeOnlineAccounts,
   openOnline,
@@ -78,12 +77,19 @@ const missesUntilLost = 3;
 const unreadable =
   "That file can't be read. Choose the OSRSKit plugin's storage.json, or an items CSV from Dude, Where's My Stuff?";
 
+/** Converts DWMS CSV text to storage.json, loading the CSV converter on demand. */
+async function convertIfCsv(content: string) {
+  if (!isCsvExport(content)) return content;
+  const { toStorageJson } = await import("./dwms");
+  return toStorageJson(content);
+}
+
 /** Reads a chosen file, and follows it if it can change and the browser can. */
 async function read({ file, character, ...chosen }: Chosen, last?: Player) {
   const handle = chosen.handle as FileHandle | undefined;
   const content = await file.text();
   const final = isDwmsCsv(content);
-  const inside = toStorageJson(content);
+  const inside = await convertIfCsv(content);
   const nameless = !characterOf(inside);
   const text = withCharacter(inside, character);
   // Throws if it is anything else, before anything is kept.
@@ -156,12 +162,12 @@ async function open(chosen: Chosen[], again = false, refreshing = false) {
 }
 
 /** Keeps what was read from a player's file. Throws if it is not an export. */
-function receive(
+async function receive(
   player: Player,
   source: FileHandle | File,
   { modified, version: seenVersion, ...change }: Change,
 ) {
-  const text = toStorageJson(change.text);
+  const text = await convertIfCsv(change.text);
   readSnapshot(text, modified, getKnownLookups());
   markSeen(source, seenVersion);
   const owner = ownerOf(runtime.players, text, player);
@@ -192,7 +198,7 @@ async function checkShown(player: Player, source: FileHandle | File) {
     if (id !== runtime.session) return;
     if (change)
       try {
-        receive(player, source, change);
+        await receive(player, source, change);
       } catch {
         // The last one stays.
         markSeen(source, change.version);
@@ -224,7 +230,7 @@ async function checkOthers() {
       if ((await linkOf(player)) !== "live") continue;
       const change = await readChange(source, player.seen);
       if (id !== runtime.session) return;
-      if (change) receive(player, source, change);
+      if (change) await receive(player, source, change);
     } catch {
       // What is wrong with it is said once they are shown.
     }
@@ -378,7 +384,9 @@ export async function dropFiles(items: DataTransferItem[]) {
         } catch {
           return [];
         }
-      if (!file || (await isBackup(file))) return [];
+      if (!file) return [];
+      const { isBackup } = await import("../loot/loot-backup");
+      if (await isBackup(file)) return [];
       return [{ file, handle: linked }];
     }),
   );

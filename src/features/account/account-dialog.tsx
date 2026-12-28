@@ -1,5 +1,5 @@
 import { ChevronDown } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Dialog,
@@ -21,7 +21,6 @@ import {
   renameCharacter,
   saveCharacter,
   showAccount,
-  startAccount,
   useAccount,
   type Account,
 } from "./account";
@@ -34,25 +33,6 @@ import { useLinkedFile } from "../storage/linked-file";
 import { NameForm } from "../../shared/name-form";
 import { findPlayer, nameKey } from "../storage/players";
 import { age, useNow } from "../../shared/time";
-
-/** Opens the account's dialog, or the one to log in with. */
-export function AccountButton() {
-  const { account } = useAccount();
-  // Here, as every page has it, and React has then taken over the page that the
-  // dialog may open on.
-  useEffect(startAccount, []);
-  return (
-    <Button
-      size="sm"
-      aria-haspopup="dialog"
-      // Keeps its place until it is known which of the two it is.
-      className={account === undefined ? "invisible" : undefined}
-      onClick={() => showAccount(true)}
-    >
-      {account ? "Account" : "Log in"}
-    </Button>
-  );
-}
 
 type Row = {
   key: string;

@@ -24,7 +24,7 @@ import {
   type TimelineShot,
 } from "../features/timeline/timeline";
 import { Journey } from "../features/timeline/timeline-journey";
-import { ShareTimeline } from "../features/timeline/timeline-share";
+import { ShareTimeline } from "../features/timeline/timeline-share-button";
 import {
   FolderNotice,
   latestName,

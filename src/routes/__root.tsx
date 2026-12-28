@@ -6,7 +6,7 @@ import {
   Scripts,
   Outlet,
 } from "@tanstack/react-router";
-import { AccountDialog } from "../features/account/account-dialog";
+import { AccountDialogHost } from "../features/account/account-button";
 import { FileDrop } from "../shared/file-drop";
 import { getQueryClient } from "../shared/query-client";
 import bold12 from "../fonts/runescape-bold-12.woff2";
@@ -25,7 +25,7 @@ function RootComponent() {
         <QueryClientProvider client={queryClient}>
           <Outlet />
           <FileDrop />
-          <AccountDialog />
+          <AccountDialogHost />
         </QueryClientProvider>
         <Scripts />
       </body>

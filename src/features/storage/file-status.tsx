@@ -29,7 +29,7 @@ import type { Snapshot } from "./data";
 import { copyFavourites } from "./favourites";
 import { gearscapeText } from "../character/gearscape";
 import { NameForm } from "../../shared/name-form";
-import { ShareButton } from "../sharing/share-dialog";
+import { ShareButton } from "../sharing/share-button";
 import { useShare } from "../sharing/shares";
 import { age, useNow } from "../../shared/time";
 

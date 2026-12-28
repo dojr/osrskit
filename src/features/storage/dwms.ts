@@ -5,25 +5,20 @@
  * as sharing, only has to know one format.
  * https://github.com/Thource/dude-wheres-my-stuff
  */
+import {
+  DwmsError,
+  dwmsHeader as header,
+  dwmsLocationHeader as locationHeader,
+  dwmsSyncedHeader as syncedHeader,
+  isCsvExport,
+  isDwmsCsv,
+} from "./dwms-format.ts";
 import stashes from "./dwms-stashes.json" with { type: "json" };
 import type { Export } from "./export-file";
 import requirements from "./stash-requirements.json" with { type: "json" };
 import { storageIcons } from "./storage-icons.ts";
 
-const header = "ID,Name,Quantity";
-const locationHeader = header + ",Storage Category,Storage Type";
-const syncedHeader =
-  "category,storage,item_id,item_name,noted,quantity,updated";
-
-/** A problem with a CSV, worded for whoever chose it. */
-export class DwmsError extends Error {}
-
-/** Whether it is the plugin's own CSV, which is a new file each time. */
-export const isDwmsCsv = (text: string) => text.startsWith(header);
-
-/** Whether a file that starts like this is any CSV that can be opened. */
-export const isCsvExport = (start: string) =>
-  isDwmsCsv(start) || start.startsWith(syncedHeader);
+export { DwmsError, isCsvExport, isDwmsCsv };
 
 /** Its other names for a location. House ones only lack the "POH". */
 const locations: Record<string, Record<string, string>> = {

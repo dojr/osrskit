@@ -32,7 +32,7 @@ import {
   type LogSearch,
   type ViewOption,
 } from "../features/storage/storage-log-view";
-import { ShareButton } from "../features/sharing/share-dialog";
+import { ShareButton } from "../features/sharing/share-button";
 import { loadPreview, shareMeta } from "../features/sharing/shares";
 import {
   optionGroups,

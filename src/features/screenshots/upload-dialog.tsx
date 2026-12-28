@@ -415,24 +415,25 @@ const readable = (shots: TimelineShot[]) =>
   shots.filter((shot): shot is Shot => !!shot.read);
 
 /** Adds screenshots from RuneLite's folder to the account. */
-export function UploadDialog({
+export function UploadDialogContent({
   account,
   shown,
   added,
-  children,
-  size,
+  open,
+  onOpenChange,
 }: {
   account: Account;
   /** Who the page is about now. */
   shown?: string;
   /** Called when some were added, with whose they are. */
   added: (character: string) => void;
-  /** What the button says. */
-  children: ReactNode;
-  size?: "sm";
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
 }) {
-  const [open, setOpen] = useState(false);
-  const [shots, setShots] = useState<Shot[]>();
+  const [shots, setShots] = useState<Shot[] | undefined>(() => {
+    const folder = useTimeline.getState();
+    return folder.pictures === "yes" ? readable(folder.shots) : undefined;
+  });
   const [adding, setAdding] = useState<{
     character: string;
     shots: Shot[];
@@ -456,21 +457,20 @@ export function UploadDialog({
     here.current.added(pending.current);
     pending.current = undefined;
   }
+  useEffect(() => {
+    if (!open) return;
+    const folder = useTimeline.getState();
+    setShots(folder.pictures === "yes" ? readable(folder.shots) : undefined);
+    setAdding(undefined);
+  }, [open]);
   return (
     <Dialog
       open={open}
-      onOpenChange={(open) => {
-        setOpen(open);
-        if (!open) return refresh();
-        // The folder that is open on the page, unless it cannot be read now.
-        const folder = useTimeline.getState();
-        setShots(
-          folder.pictures === "yes" ? readable(folder.shots) : undefined,
-        );
-        setAdding(undefined);
+      onOpenChange={(next) => {
+        onOpenChange(next);
+        if (!next) refresh();
       }}
     >
-      <DialogTrigger render={<Button size={size} />}>{children}</DialogTrigger>
       <DialogContent
         title="Add screenshots"
         className={shots && !adding ? "upload-pick" : "upload-dialog"}

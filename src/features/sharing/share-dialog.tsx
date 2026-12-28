@@ -75,7 +75,15 @@ export function ShareRow({ share, now }: { share: OwnShare; now: number }) {
  * Creates links to the open export, or to one location in it, and lists the
  * ones created before.
  */
-export function ShareButton({ place }: { place?: Place }) {
+export function ShareDialog({
+  place,
+  open,
+  onOpenChange,
+}: {
+  place?: Place;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
   const data = useLinkedFile((s) => s.data);
   const now = useNow();
   const shares = useOwnShares(now);
@@ -83,7 +91,6 @@ export function ShareButton({ place }: { place?: Place }) {
   const [minutes, setMinutes] = useState(lifetimes.at(-1)!);
   const [creating, setCreating] = useState(false);
   const [failed, setFailed] = useState(false);
-  const [open, setOpen] = useState(false);
   const links = useRef<HTMLUListElement>(null);
   const [created, setCreated] = useState(0);
   // A new link is the first one, which may be below what is in view.
@@ -126,14 +133,12 @@ export function ShareButton({ place }: { place?: Place }) {
   }
   return (
     <Dialog
-      onOpenChange={(open) => {
-        setOpen(open);
+      open={open}
+      onOpenChange={(next) => {
+        onOpenChange(next);
         setFailed(false);
       }}
     >
-      <DialogTrigger render={<Button variant="tile" size="sm" />}>
-        {place ? "Share this location" : "Share all"}
-      </DialogTrigger>
       <DialogContent
         title={place ? "Share one location" : "Share your storage"}
         className="share-dialog"

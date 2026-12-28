@@ -1,8 +1,6 @@
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { dropFiles, rejectFolder, startLinkedFile } from "../features/storage/linked-file";
-import { findLoot } from "../features/loot/loot-files";
-import { addLoot } from "../features/loot/loot-state";
 
 const hasFiles = (event: DragEvent) =>
   event.dataTransfer?.types.includes("Files");
@@ -30,14 +28,19 @@ async function openDrop(transfer: DataTransfer, page: string) {
   const folders = dropped.filter(({ entry }) => entry.isDirectory);
   const opening = dropFiles([...files, ...folders].map(({ item }) => item));
   // Backups of loot are JSON files too, which each of these tells apart.
-  const looking = findLoot(dropped.map(({ entry }) => entry));
+  const entries = dropped.map(({ entry }) => entry);
+  const looking = import("../features/loot/loot-files").then(({ findLoot }) =>
+    findLoot(entries),
+  );
   const opened = await opening;
   if (onLoot && !opened) {
+    const { addLoot } = await import("../features/loot/loot-state");
     void addLoot(looking);
     return page;
   }
   const loot = await looking.catch(() => []);
   if (loot.length) {
+    const { addLoot } = await import("../features/loot/loot-state");
     void addLoot(loot);
     return "/loot";
   }

@@ -1,6 +1,6 @@
 import { Checkbox } from "@base-ui/react/checkbox";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -14,7 +14,11 @@ import { useAction } from "../account/account-action";
 import { ConfirmButton } from "../../shared/confirm-button";
 import { CopyButton } from "../../shared/copy-path";
 import { isPlayerName } from "../character/hiscores";
-import { ChoosePictures } from "../screenshots/choose-pictures";
+const LazyChoosePictures = lazy(() =>
+  import("../screenshots/choose-pictures").then((m) => ({
+    default: m.ChoosePictures,
+  })),
+);
 import { makeCopies, useKept, type Copies } from "../screenshots/picture-copy";
 import type { PriceOf } from "../screenshots/runelite-screenshots";
 import { ShareRow } from "../sharing/share-dialog";
@@ -396,7 +400,9 @@ function ShareBody({ name, timeline, price }: ShareProps) {
         you died. The map leaves out your old names.
       </DialogDescription>
       {pictures.size > 0 ? (
-        <ChoosePictures pictures={pictures} />
+        <Suspense fallback={null}>
+          <LazyChoosePictures pictures={pictures} />
+        </Suspense>
       ) : (
         <p className="share-note">
           Without pictures, as only those in your account can be shown.
@@ -413,9 +419,12 @@ function ShareBody({ name, timeline, price }: ShareProps) {
 
 type ShareProps = { name: string; timeline: Timeline; price: PriceOf };
 /** Lets others see the timeline, for a while or on a page of its own. */
-export const ShareTimeline = (props: ShareProps) => (
-  <Dialog>
-    <DialogTrigger render={<Button size="sm" />}>Share</DialogTrigger>
+export const ShareTimelineDialog = ({
+  open,
+  onOpenChange,
+  ...props
+}: ShareProps & { open: boolean; onOpenChange: (open: boolean) => void }) => (
+  <Dialog open={open} onOpenChange={onOpenChange}>
     <DialogContent title="Share your timeline" className="share-dialog">
       <ScrollArea className="share-body">
         <ShareBody {...props} />
