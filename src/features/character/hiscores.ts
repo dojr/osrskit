@@ -1,27 +1,31 @@
 // What the game's own hiscores are asked for. They say which skills are at 99, and
 // prove that a character is someone's: they gain a little XP in two skills that the
 // site picks, and the hiscores then have to show just that.
+import { z } from "zod";
+import { playerNameSchema } from "../../shared/schemas.ts";
 
 /** XP by skill, only for those that they are ranked in. */
 export type SkillXp = Record<string, number>;
 
+const hiscoresSchema = z.object({
+  name: z.string(),
+  skills: z.array(z.unknown()),
+});
+const hiscoresSkillSchema = z.object({
+  name: z.string().refine((name) => name !== "Overall"),
+  xp: z.number().min(0),
+});
+
 /** Reads the hiscores' answer for a player. */
 export function readHiscores(answer: unknown) {
-  const { name, skills } = (answer ?? {}) as {
-    name?: unknown;
-    skills?: unknown;
-  };
-  if (typeof name !== "string" || !Array.isArray(skills))
-    throw Error("The hiscores answered something else");
+  const parsed = hiscoresSchema.safeParse(answer);
+  if (!parsed.success) throw Error("The hiscores answered something else");
+  const { name, skills } = parsed.data;
   const xp: SkillXp = {};
-  for (const skill of skills as { name?: unknown; xp?: unknown }[])
-    if (
-      typeof skill?.name === "string" &&
-      skill.name !== "Overall" &&
-      typeof skill.xp === "number" &&
-      skill.xp >= 0
-    )
-      xp[skill.name] = skill.xp;
+  for (const raw of skills) {
+    const skill = hiscoresSkillSchema.safeParse(raw);
+    if (skill.success) xp[skill.data.name] = skill.data.xp;
+  }
   return { name, xp };
 }
 
@@ -45,24 +49,28 @@ export const skillsAt99 = (xp: SkillXp) =>
 export type Found99 = { skill: string; from: string; to: string };
 /** Any longer and it is not known well enough to be in a month. */
 const longest = 31 * 86_400_000;
+const womListSchema = z.array(z.unknown());
+const womAchievementSchema = z.object({
+  name: z.string(),
+  threshold: z.literal(xpFor99),
+  // Also rejects those that they had before it knew them.
+  accuracy: z.number().min(0).max(longest),
+  createdAt: z.string(),
+});
+
 /**
  * Reads the 99s from what Wise Old Man answers. It looks at someone's XP every now
  * and then, so all it knows is that one was between two of those times.
  */
 export function readFound99s(answer: unknown): Found99[] {
-  if (!Array.isArray(answer))
-    throw Error("Wise Old Man answered something else");
-  return (answer as Record<string, unknown>[]).flatMap((achievement) => {
-    const { name, threshold, accuracy, createdAt } = achievement ?? {};
-    const to = Date.parse(String(createdAt));
-    if (
-      typeof name !== "string" ||
-      threshold !== xpFor99 ||
-      typeof accuracy !== "number" ||
-      // Also for those that they had before it knew them.
-      !(accuracy >= 0 && accuracy <= longest && to > 0)
-    )
-      return [];
+  const parsed = womListSchema.safeParse(answer);
+  if (!parsed.success) throw Error("Wise Old Man answered something else");
+  return parsed.data.flatMap((raw) => {
+    const achievement = womAchievementSchema.safeParse(raw);
+    if (!achievement.success) return [];
+    const { name, accuracy, createdAt } = achievement.data;
+    const to = Date.parse(createdAt);
+    if (!(to > 0)) return [];
     const skill = name.replace(/^99 /, "").replace("Runecrafting", "Runecraft");
     if (!skillsAt("9999").includes(skill)) return [];
     const iso = (time: number) => new Date(time).toISOString();
@@ -70,22 +78,26 @@ export function readFound99s(answer: unknown): Found99[] {
   });
 }
 
+const runeProfileActivitiesSchema = z.object({
+  activities: z.array(z.unknown()),
+});
+const maxedActivitySchema = z.object({
+  type: z.literal("maxed"),
+  createdAt: z.string(),
+});
+
 /** Reads when someone maxed from what RuneProfile answers, which is in UTC. */
 export function readMaxed(answer: unknown) {
-  const { activities } = (answer ?? {}) as { activities?: unknown };
-  if (!Array.isArray(activities))
-    throw Error("RuneProfile answered something else");
-  return (activities as { type?: unknown; createdAt?: unknown }[]).flatMap(
-    (activity) => {
-      // Such as "2026-12-27 16:33:30.796169".
-      const [when] =
-        activity?.type === "maxed" && typeof activity.createdAt === "string"
-          ? (/^\d{4}-\d\d-\d\d[ T]\d\d:\d\d:\d\d/.exec(activity.createdAt) ??
-            [])
-          : [];
-      return when ? [when.replace(" ", "T") + "Z"] : [];
-    },
-  );
+  const parsed = runeProfileActivitiesSchema.safeParse(answer);
+  if (!parsed.success) throw Error("RuneProfile answered something else");
+  return parsed.data.activities.flatMap((raw) => {
+    const activity = maxedActivitySchema.safeParse(raw);
+    if (!activity.success) return [];
+    // Such as "2026-12-27 16:33:30.796169".
+    const [when] =
+      /^\d{4}-\d\d-\d\d[ T]\d\d:\d\d:\d\d/.exec(activity.data.createdAt) ?? [];
+    return when ? [when.replace(" ", "T") + "Z"] : [];
+  });
 }
 
 /** Those that anyone can train for a moment without gaining XP in another. */
@@ -139,4 +151,4 @@ export function compareXp(
 
 /** Names of the main game, as special worlds have hiscores of their own. */
 export const isPlayerName = (name: string) =>
-  /^[a-z\d](?:[a-z\d _-]{0,10}[a-z\d])?$/i.test(name);
+  playerNameSchema.safeParse(name).success;

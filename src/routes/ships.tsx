@@ -1,6 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Sailboat } from "lucide-react";
 import { useState } from "react";
+import { z } from "zod";
+import { optionalStringParam } from "../shared/schemas";
 import { ItemSlot } from "@/components/ui/item-slot";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import type { Item, Snapshot } from "../features/storage/data";
@@ -15,13 +17,16 @@ import { age, useNow } from "../shared/time";
 import "../features/storage/storage-log.css";
 import "../shared/ships.css";
 
+const shipsSearchSchema = z.object({
+  ship: z.coerce
+    .number()
+    .refine((n) => Number.isFinite(n) && n !== 0)
+    .optional()
+    .catch(undefined),
+  share: optionalStringParam,
+});
 export const Route = createFileRoute("/ships")({
-  validateSearch: (
-    search: Record<string, unknown>,
-  ): { ship?: number; share?: string } => ({
-    ship: Number(search.ship) || undefined,
-    share: typeof search.share === "string" ? search.share : undefined,
-  }),
+  validateSearch: shipsSearchSchema,
   loaderDeps: ({ search: { share } }) => ({ share }),
   loader: ({ deps }) => loadPreview(deps.share),
   // A link's preview never changes.

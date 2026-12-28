@@ -1,6 +1,11 @@
 import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
 import { isPlayerName, type Gained } from "../character/hiscores";
-import { isPictureId } from "./shared-timeline";
+import {
+  pictureIdSchema,
+  playerNameSchema,
+  sha256Schema,
+} from "../../shared/schemas";
 import { keepShare } from "../sharing/shares";
 import {
   addCopy,
@@ -56,70 +61,59 @@ export type Copy = {
 };
 
 // What the server is sent can be anything, whatever its type says.
-function named(data: { name: string }) {
-  if (typeof data?.name !== "string" || !isPlayerName(data.name))
-    throw Error("Invalid request");
-  return { name: data.name };
-}
+const namedSchema = z.object({ name: playerNameSchema });
 type Shared = { text: string; cover?: string };
-function sharing<T extends Shared>(data: T) {
-  if (
-    typeof data?.text !== "string" ||
-    (data.cover !== undefined && !isPictureId(data.cover))
-  )
-    throw Error("Invalid request");
-  return data;
-}
+const sharedTimelineSchema = z.object({
+  text: z.string(),
+  cover: pictureIdSchema.optional(),
+});
+const copyAboutSchema = z.object({
+  hash: sha256Schema,
+  edits: z.string().max(5000),
+});
 const makeLink = createServerFn({ method: "POST" })
-  .validator((data: Shared & { name?: string; minutes: number }) => {
-    // It can also be the name of a special world.
-    if (
-      data?.name !== undefined &&
-      (typeof data.name !== "string" || !data.name || data.name.length > 40)
-    )
-      throw Error("Invalid request");
-    return sharing(data);
-  })
+  .validator(
+    sharedTimelineSchema.extend({
+      // It can also be the name of a special world.
+      name: z.string().min(1).max(40).optional(),
+      minutes: z.number(),
+    }),
+  )
   .handler(({ data }) => createLink(data));
 const put = createServerFn({ method: "POST" })
-  .validator((data: Shared & { name: string }) => ({
-    ...sharing(data),
-    ...named(data),
-  }))
+  .validator(sharedTimelineSchema.extend({ name: playerNameSchema }))
   .handler(({ data }) => publish(data));
 const take = createServerFn({ method: "POST" })
-  .validator(named)
+  .validator(namedSchema)
   .handler(({ data }) => unpublish(data.name));
 const own = createServerFn({ method: "GET" })
-  .validator(named)
+  .validator(namedSchema)
   .handler(({ data }) => readOwnPage(data.name));
 const start = createServerFn({ method: "POST" })
-  .validator(named)
+  .validator(namedSchema)
   .handler(({ data }) => startCheck(data.name));
 const finish = createServerFn({ method: "POST" })
-  .validator(named)
+  .validator(namedSchema)
   .handler(({ data }) => finishCheck(data.name));
 const maxed = createServerFn({ method: "GET" })
-  .validator(named)
+  .validator(namedSchema)
   .handler(({ data }) => lookUpMaxed(data.name));
 const nines = createServerFn({ method: "GET" })
-  .validator(named)
+  .validator(namedSchema)
   .handler(({ data }) => lookUp99s(data.name));
 const copies = createServerFn({ method: "GET" }).handler(() => listCopies());
 const add = createServerFn({ method: "POST" })
   .validator((data: FormData) => {
     if (!(data instanceof FormData)) throw Error("Invalid request");
-    const [hash, edits, picture, thumbnail, original] = [
-      ...["hash", "edits", "picture", "thumbnail", "original"],
-    ].map((name) => data.get(name));
-    if (
-      typeof hash !== "string" ||
-      !/^[0-9a-f]{64}$/.test(hash) ||
-      typeof edits !== "string" ||
-      edits.length > 5000
-    )
-      throw Error("Invalid request");
-    const about = { hash, edits };
+    const about = copyAboutSchema.parse({
+      hash: data.get("hash"),
+      edits: data.get("edits"),
+    });
+    const [picture, thumbnail, original] = [
+      data.get("picture"),
+      data.get("thumbnail"),
+      data.get("original"),
+    ];
     if (picture instanceof Blob && thumbnail instanceof Blob)
       return { about, files: { picture, thumbnail } };
     if (original instanceof Blob) return { about, files: { original } };
@@ -127,11 +121,7 @@ const add = createServerFn({ method: "POST" })
   })
   .handler(({ data }) => addCopy(data.about, data.files));
 const find = createServerFn({ method: "GET" })
-  .validator((data: { id: string } | { name: string }) => {
-    if (data && "id" in data && typeof data.id === "string")
-      return { id: data.id };
-    return named(data as { name: string });
-  })
+  .validator(z.union([z.object({ id: z.string() }), namedSchema]))
   .handler(({ data }) => findTimeline(data));
 
 /** The page of a name, or null if there is none. */

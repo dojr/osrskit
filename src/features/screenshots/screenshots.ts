@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { screenshotCursorSchema, sha256Schema } from "../../shared/schemas";
 import type { ScreenshotCursor, ScreenshotRow } from "./screenshot-list";
 import {
   listCharacters,
@@ -25,25 +27,16 @@ const fetchCharacters = createServerFn({ method: "GET" }).handler(() =>
   listCharacters(),
 );
 // What the server is sent can be anything, whatever its type says.
-const isText = (value: unknown) => typeof value === "string";
 const fetchPage = createServerFn({ method: "GET" })
-  .validator((data: { character: string; after?: ScreenshotCursor }) => {
-    const { character, after } = data ?? {};
-    if (
-      !isText(character) ||
-      (after !== undefined &&
-        !(Array.isArray(after) && after.length === 4 && after.every(isText)))
-    )
-      throw Error("Invalid request");
-    return { character, after };
-  })
+  .validator(
+    z.object({
+      character: z.string(),
+      after: screenshotCursorSchema.optional(),
+    }),
+  )
   .handler(({ data }) => listScreenshots(data.character, data.after));
 const remove = createServerFn({ method: "POST" })
-  .validator((data: { hash: string }) => {
-    if (!isText(data?.hash) || !/^[0-9a-f]{64}$/.test(data.hash))
-      throw Error("Invalid request");
-    return data;
-  })
+  .validator(z.object({ hash: sha256Schema }))
   .handler(({ data }) => removeScreenshot(data.hash));
 
 /** Adds a picture from this computer, as made by `src/upload-shots.ts`. */

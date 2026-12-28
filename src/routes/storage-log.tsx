@@ -1,6 +1,8 @@
 import { compareStashes, stashLabel, stashParts } from "../features/storage/stash";
 import requirements from "../features/storage/stash-requirements.json";
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { z } from "zod";
+import { optionalAlchParam, optionalStringParam } from "../shared/schemas";
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeftRight, ChevronDown } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
@@ -64,24 +66,18 @@ import {
 } from "../features/storage/log-sort";
 import "../features/storage/storage-log.css";
 
-type LogSearch = {
-  category?: string;
-  location?: string;
-  overview?: string;
-  sort?: string;
-  value?: "alch";
+const logSearchSchema = z.object({
+  overview: optionalStringParam,
+  category: optionalStringParam,
+  location: optionalStringParam,
+  sort: optionalStringParam,
+  value: optionalAlchParam,
   /** Someone's shared export, to show instead of the open one. */
-  share?: string;
-};
+  share: optionalStringParam,
+});
+type LogSearch = z.infer<typeof logSearchSchema>;
 export const Route = createFileRoute("/storage-log")({
-  validateSearch: (search: Record<string, unknown>): LogSearch => ({
-    overview: typeof search.overview === "string" ? search.overview : undefined,
-    category: typeof search.category === "string" ? search.category : undefined,
-    location: typeof search.location === "string" ? search.location : undefined,
-    sort: typeof search.sort === "string" ? search.sort : undefined,
-    value: search.value === "alch" ? "alch" : undefined,
-    share: typeof search.share === "string" ? search.share : undefined,
-  }),
+  validateSearch: logSearchSchema,
   loaderDeps: ({ search: { share } }) => ({ share }),
   loader: ({ deps }) => loadPreview(deps.share),
   // A link's preview never changes.
