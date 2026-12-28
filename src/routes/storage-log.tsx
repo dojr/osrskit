@@ -1,5 +1,5 @@
-import { compareStashes, stashLabel, stashParts } from "../stash";
-import requirements from "../stash-requirements.json";
+import { compareStashes, stashLabel, stashParts } from "../features/storage/stash";
+import requirements from "../features/storage/stash-requirements.json";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeftRight, ChevronDown } from "lucide-react";
@@ -11,8 +11,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import type { Item, Snapshot } from "../data";
-import { ExportPage } from "../export-page";
+import type { Item, Snapshot } from "../features/storage/data";
+import { ExportPage } from "../features/storage/export-page";
 import {
   optionGroups,
   OptionSelect,
@@ -21,10 +21,10 @@ import {
   Panes,
   Shell,
   tabClass,
-} from "../shell";
-import { ShareButton } from "../share-dialog";
-import { loadPreview, shareMeta } from "../shares";
-import { age, useNow } from "../time";
+} from "../shared/shell";
+import { ShareButton } from "../features/sharing/share-dialog";
+import { loadPreview, shareMeta } from "../features/sharing/shares";
+import { age, useNow } from "../shared/time";
 import {
   categoryInfo,
   combineItems,
@@ -34,7 +34,7 @@ import {
   groupItems,
   ItemGrid,
   PotionList,
-} from "../storage";
+} from "../features/storage/storage";
 import {
   ItemMenu,
   itemKey,
@@ -45,8 +45,8 @@ import {
   useFavouritePlaces,
   useFavourites,
   type Place,
-} from "../favourites";
-import { houseSets, type LogSection, type MissingPiece } from "../house-sets";
+} from "../features/storage/favourites";
+import { houseSets, type LogSection, type MissingPiece } from "../features/storage/house-sets";
 import {
   alphabetical,
   bankTabs,
@@ -61,8 +61,8 @@ import {
   sortSets,
   totalValue,
   type Valuation,
-} from "../log-sort";
-import "../storage-log.css";
+} from "../features/storage/log-sort";
+import "../features/storage/storage-log.css";
 
 type LogSearch = {
   category?: string;

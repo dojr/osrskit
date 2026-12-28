@@ -19,21 +19,21 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { WindowClose } from "@/components/ui/window";
-import type { Item } from "../data";
-import { CopyPath, CopyPathItem, localPath, pasteHint } from "../copy-path";
-import { ItemMenu } from "../favourites";
-import type { MissingPiece } from "../house-sets";
-import { onPhone, showPlayer, useLinkedFile } from "../linked-file";
-import { NameForm } from "../name-form";
+import type { Item } from "../features/storage/data";
+import { CopyPath, CopyPathItem, localPath, pasteHint } from "../shared/copy-path";
+import { ItemMenu } from "../features/storage/favourites";
+import type { MissingPiece } from "../features/storage/house-sets";
+import { onPhone, showPlayer, useLinkedFile } from "../features/storage/linked-file";
+import { NameForm } from "../shared/name-form";
 import {
   alphabetical,
   itemValue,
   sortItems,
   totalValue,
   type Valuation,
-} from "../log-sort";
-import { decodeKill, logTime } from "../loot-data";
-import { chosenFiles } from "../loot-files";
+} from "../features/storage/log-sort";
+import { decodeKill, logTime } from "../features/loot/loot-data";
+import { chosenFiles } from "../features/loot/loot-files";
 import {
   killBars,
   lootEntry,
@@ -45,7 +45,7 @@ import {
   type FindItem,
   type LootEntry,
   type LootTab,
-} from "../loot-sources";
+} from "../features/loot/loot-sources";
 import {
   addLoot,
   dismissStatus,
@@ -55,10 +55,10 @@ import {
   openLoot,
   saveName,
   useLoot,
-} from "../loot-state";
-import { loadKills, type Loot } from "../loot-store";
-import { findPlayer } from "../players";
-import { loadItems, type ItemList } from "../prices";
+} from "../features/loot/loot-state";
+import { loadKills, type Loot } from "../features/loot/loot-store";
+import { findPlayer } from "../features/storage/players";
+import { loadItems, type ItemList } from "../shared/prices";
 import {
   OptionSelect,
   PageSearch,
@@ -66,10 +66,10 @@ import {
   Panes,
   Shell,
   tabClass,
-} from "../shell";
-import { fmt, ItemGrid } from "../storage";
-import "../storage-log.css";
-import "../loot.css";
+} from "../shared/shell";
+import { fmt, ItemGrid } from "../features/storage/storage";
+import "../features/storage/storage-log.css";
+import "../features/loot/loot.css";
 
 type LootSearch = {
   character?: string;

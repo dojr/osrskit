@@ -1,9 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { canFollow, canLink, onPhone, useLinkedFile } from "../linked-file";
-import { Shell } from "../shell";
-import "../text-page.css";
+import { canFollow, canLink, onPhone, useLinkedFile } from "../features/storage/linked-file";
+import { Shell } from "../shared/shell";
+import "../shared/text-page.css";
 
 export const Route = createFileRoute("/faq")({
   head: () => ({ meta: [{ title: "FAQ | OSRSKit" }] }),

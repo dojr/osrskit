@@ -22,15 +22,15 @@ import {
   type Profile,
   type QuestState,
   type Skill,
-} from "../character";
-import { alphabetical } from "../log-sort";
+} from "../features/character/character";
+import { alphabetical } from "../features/storage/log-sort";
 import {
   ProfileBar,
   ProfileFooter,
   ProfileLookup,
   ProfileStatus,
-} from "../profile-bar";
-import { useProfileCharacter, useRuneProfile } from "../runeprofile";
+} from "../features/character/profile-bar";
+import { useProfileCharacter, useRuneProfile } from "../features/character/runeprofile";
 import {
   OptionSelect,
   PageSearch,
@@ -38,11 +38,11 @@ import {
   Panes,
   Shell,
   tabClass,
-} from "../shell";
-import { fmt } from "../storage";
-import { age, useNow } from "../time";
-import "../storage-log.css";
-import "../character.css";
+} from "../shared/shell";
+import { fmt } from "../features/storage/storage";
+import { age, useNow } from "../shared/time";
+import "../features/storage/storage-log.css";
+import "../features/character/character.css";
 
 const tabs = {
   overview: "Overview",

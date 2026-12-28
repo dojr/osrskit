@@ -17,13 +17,13 @@ import {
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { loginUrl, showAccount, useAccount, type Account } from "../account";
-import { ChooseShots } from "../choose-shots";
-import { ConfirmButton } from "../confirm-button";
-import { onPhone, showPlayer, useLinkedFile } from "../linked-file";
-import { LocalPicture, openPicture, type OpenPicture } from "../local-picture";
-import { alphabetical } from "../log-sort";
-import { findPlayer } from "../players";
+import { loginUrl, showAccount, useAccount, type Account } from "../features/account/account";
+import { ChooseShots } from "../features/screenshots/choose-shots";
+import { ConfirmButton } from "../shared/confirm-button";
+import { onPhone, showPlayer, useLinkedFile } from "../features/storage/linked-file";
+import { LocalPicture, openPicture, type OpenPicture } from "../features/screenshots/local-picture";
+import { alphabetical } from "../features/storage/log-sort";
+import { findPlayer } from "../features/storage/players";
 import {
   byMonth,
   inTab,
@@ -36,7 +36,7 @@ import {
   withFolder,
   type Screenshot,
   type ScreenshotTab,
-} from "../screenshot-list";
+} from "../features/screenshots/screenshot-list";
 import {
   deleteScreenshot,
   loadScreenshots,
@@ -44,7 +44,7 @@ import {
   savedShot,
   thumbnailUrl,
   useScreenshotRows,
-} from "../screenshots";
+} from "../features/screenshots/screenshots";
 import {
   OptionSelect,
   PageSearch,
@@ -52,19 +52,19 @@ import {
   Panes,
   Shell,
   tabClass,
-} from "../shell";
-import { fmt } from "../storage";
-import { findSame, type Merged, type TimelineCharacter } from "../timeline";
+} from "../shared/shell";
+import { fmt } from "../features/storage/storage";
+import { findSame, type Merged, type TimelineCharacter } from "../features/timeline/timeline";
 import {
   FolderNotice,
   latestName,
   Sources,
   useCharacters,
   usePicked,
-} from "../timeline-sources";
-import { openShots, useTimeline } from "../timeline-state";
-import { UploadDialog } from "../upload-dialog";
-import "../screenshots.css";
+} from "../features/timeline/timeline-sources";
+import { openShots, useTimeline } from "../features/timeline/timeline-state";
+import { UploadDialog } from "../features/screenshots/upload-dialog";
+import "../features/screenshots/screenshots.css";
 
 type ScreenshotsSearch = {
   character?: string;
