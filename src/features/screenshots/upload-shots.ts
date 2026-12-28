@@ -1,8 +1,9 @@
 import {
-  isDbLimited,
+  getServiceError,
   patiently,
-  recordDbError,
-} from "../../shared/db-limit";
+  recordServerError,
+  type ServerErrorInfo,
+} from "../../shared/server-error";
 import type { Shot } from "./runelite-screenshots";
 import { sendUpload } from "./screenshots";
 import type { UploadAbout } from "./uploads";
@@ -65,7 +66,7 @@ export type UploadProgress = {
   rejected: Shot[];
   failed: Shot[];
   /** Why none of the others can be added either. */
-  full?: "No room" | "Too many today" | "Database limit";
+  full?: "No room" | "Too many today" | ServerErrorInfo;
 };
 
 /** Adds pictures to a character, and says after each how it is going. */
@@ -78,8 +79,9 @@ export async function uploadShots(
   let progress: UploadProgress = { saved: 0, rejected: [], failed: [] };
   const report = (change: Partial<UploadProgress>) =>
     onProgress((progress = { ...progress, ...change }));
-  if (isDbLimited()) {
-    report({ failed: [...shots], full: "Database limit" });
+  const active = getServiceError();
+  if (active) {
+    report({ failed: [...shots], full: active });
     return progress;
   }
   const waiting = [...shots];
@@ -113,12 +115,14 @@ export async function uploadShots(
         else report({ rejected: [...progress.rejected, shot] });
       } catch (error) {
         if (signal.aborted) return;
-        const dbLimit = recordDbError(error) || isDbLimited();
+        const info = recordServerError(error);
+        const outage =
+          (info && !info.retryable ? info : undefined) ?? getServiceError();
         const message = messageOf(error);
         report({
           failed: [...progress.failed, shot],
-          full: dbLimit
-            ? "Database limit"
+          full: outage
+            ? outage
             : message === "No room" || message === "Too many today"
               ? message
               : progress.full,

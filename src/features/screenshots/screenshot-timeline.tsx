@@ -10,7 +10,7 @@ import {
   type ReactNode,
 } from "react";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { useDbLimited } from "../../shared/db-limit";
+import { useServiceError } from "../../shared/server-error";
 import { probeImageError } from "../../shared/query-client";
 import { fmt } from "../storage/storage";
 import { LocalPicture } from "./local-picture";
@@ -49,7 +49,7 @@ export function ScreenshotTiles({
   open,
   columns,
   first,
-  dbLimited,
+  serviceUnavailable,
   failedHashes,
   onImageError,
 }: {
@@ -57,7 +57,7 @@ export function ScreenshotTiles({
   open: (id: string) => void;
   columns?: number;
   first?: boolean;
-  dbLimited?: boolean;
+  serviceUnavailable?: boolean;
   failedHashes?: ReadonlySet<string>;
   onImageError?: (hash: string, url: string) => void;
 }) {
@@ -86,7 +86,7 @@ export function ScreenshotTiles({
         >
           {picture.hash === undefined ? (
             <LocalPicture shot={picture.shot} />
-          ) : dbLimited || failedHashes?.has(picture.hash) ? (
+          ) : serviceUnavailable || failedHashes?.has(picture.hash) ? (
             <div className="shot-unavailable" aria-hidden="true">
               <span>Unavailable</span>
             </div>
@@ -125,7 +125,7 @@ function VirtualizedTimelineRows({
   scrollElement,
   openPicture,
   toggleDeaths,
-  dbLimited,
+  serviceUnavailable,
   failedHashes,
   onImageError,
 }: {
@@ -136,7 +136,7 @@ function VirtualizedTimelineRows({
   scrollElement: HTMLElement | null;
   openPicture: (id: string) => void;
   toggleDeaths: (month: string) => void;
-  dbLimited: boolean;
+  serviceUnavailable: boolean;
   failedHashes: ReadonlySet<string>;
   onImageError: (hash: string, url: string) => void;
 }) {
@@ -197,7 +197,7 @@ function VirtualizedTimelineRows({
                 open={openPicture}
                 columns={columns}
                 first={row.first}
-                dbLimited={dbLimited}
+                serviceUnavailable={serviceUnavailable}
                 failedHashes={failedHashes}
                 onImageError={onImageError}
               />
@@ -233,7 +233,7 @@ export function ScreenshotTimeline({
   /** Called when cloud thumbnails fail with a non-DB-limit server error. */
   onImageFailure?: () => void;
 }) {
-  const dbLimited = useDbLimited();
+  const serviceUnavailable = useServiceError() !== null;
   const [failedHashes, setFailedHashes] = useState<ReadonlySet<string>>(
     () => new Set(),
   );
@@ -330,7 +330,7 @@ export function ScreenshotTimeline({
             scrollElement={scrollElement}
             openPicture={openPicture}
             toggleDeaths={toggleDeaths}
-            dbLimited={dbLimited}
+            serviceUnavailable={serviceUnavailable}
             failedHashes={failedHashes}
             onImageError={onImageError}
           />

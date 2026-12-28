@@ -1,6 +1,6 @@
 import { useMemo, type ReactNode } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { dbLimitNotice } from "../../shared/db-limit";
+import { useServiceError } from "../../shared/server-error";
 import { Shell } from "../../shared/shell";
 import { loginUrl, showAccount, type Account } from "../account/account";
 import { onPhone } from "../storage/linked-file";
@@ -27,45 +27,41 @@ export const ScreenshotsWaiting = () => (
   </Shell>
 );
 
-export const ScreenshotsFailed = ({
-  retry,
-  dbLimited,
-}: {
-  retry: () => void;
-  dbLimited?: boolean;
-}) => (
-  <ScreenshotsMessage>
-    {dbLimited ? (
-      <p className="open-problem" role="alert">
-        {dbLimitNotice}
-      </p>
-    ) : (
-      <>
-        <p>Couldn't load your screenshots.</p>
-        <Button onClick={retry}>Try again</Button>
-      </>
-    )}
-  </ScreenshotsMessage>
-);
+export const ScreenshotsFailed = ({ retry }: { retry: () => void }) => {
+  const serviceError = useServiceError();
+  return (
+    <ScreenshotsMessage>
+      {serviceError ? (
+        <p className="open-problem" role="alert">
+          {serviceError.notice}
+        </p>
+      ) : (
+        <>
+          <p>Couldn't load your screenshots.</p>
+          <Button onClick={retry}>Try again</Button>
+        </>
+      )}
+    </ScreenshotsMessage>
+  );
+};
 
 /** What the page is, for whoever has nothing to show on it. */
 export function ScreenshotsWelcome({
   account,
   unreached,
-  dbLimited,
 }: {
   account?: Account | null;
   unreached: boolean;
-  dbLimited?: boolean;
 }) {
+  const serviceError = useServiceError();
   const others = account ? (
     <>
       There are no screenshots in your account. You can add some from the folder
       once it is open, and the Dink plugin can add new ones as you play.
     </>
-  ) : dbLimited ? (
+  ) : serviceError ? (
     <span className="open-problem" role="alert">
-      {dbLimitNotice}
+      {serviceError.notice}
     </span>
   ) : unreached ? (
     <>Couldn't reach your account. Reload the page to try again.</>
@@ -78,7 +74,7 @@ export function ScreenshotsWelcome({
     </Button>
   ) : (
     !unreached &&
-    !dbLimited && (
+    !serviceError && (
       // An ordinary link, as it leaves the site.
       <a href={loginUrl()} className={buttonVariants({ variant: "tile" })}>
         Log in with Discord
@@ -115,7 +111,7 @@ export function usePictures({ sources }: TimelineCharacter) {
     () => sources.flatMap(({ account }) => account ?? []),
     [sources],
   );
-  const { rows, status, dbLimited } = useScreenshotRows(accounts);
+  const { rows, status } = useScreenshotRows(accounts);
   const theirs = useMemo(() => {
     const names = new Set(sources.map(({ name }) => name));
     return shots.filter(({ folder }) => names.has(folder));
@@ -133,7 +129,6 @@ export function usePictures({ sources }: TimelineCharacter) {
   return {
     pictures,
     status,
-    dbLimited,
     retry: () => accounts.forEach((id) => void loadScreenshots(id)),
   };
 }

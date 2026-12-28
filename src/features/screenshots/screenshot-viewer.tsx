@@ -4,11 +4,11 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { ConfirmButton } from "../../shared/confirm-button";
 import {
-  dbLimitNotice,
-  isDbLimited,
-  isDbLimitError,
-  useDbLimited,
-} from "../../shared/db-limit";
+  getServiceError,
+  isServiceUnavailable,
+  serverErrorNotice,
+  useServiceError,
+} from "../../shared/server-error";
 import { probeImageError } from "../../shared/query-client";
 import {
   formatUtcLongDateTime,
@@ -42,7 +42,7 @@ export const joined = ({ events }: Screenshot, part: "title" | "detail") =>
 /** Has a picture there right away, once it is opened. */
 function readAhead(picture: Screenshot) {
   if (picture.hash !== undefined) {
-    if (!isDbLimited()) new Image().src = pictureUrl(picture.hash);
+    if (!isServiceUnavailable()) new Image().src = pictureUrl(picture.hash);
   }
   // The viewer says so if it cannot be read.
   else openPicture(picture.shot).catch(() => {});
@@ -85,7 +85,7 @@ export function ScreenshotViewer({
   notice: ReactNode;
   loggedIn: boolean;
 }) {
-  const dbLimited = useDbLimited();
+  const serviceError = useServiceError();
   // Stays while the window closes.
   const [last, setLast] = useState(picture);
   if (picture && picture !== last) setLast(picture);
@@ -93,7 +93,7 @@ export function ScreenshotViewer({
   /** The one that could not be deleted. */
   const [failed, setFailed] = useState<{
     picture: Screenshot;
-    dbLimited: boolean;
+    message: string;
   }>();
   /** The cloud picture whose `<img>` failed to load. */
   const [imageFailed, setImageFailed] = useState<string>();
@@ -110,7 +110,7 @@ export function ScreenshotViewer({
       ? (local?.found ?? {})
       : { ...shown, src: pictureUrl(shown.hash) };
   const cloudUnavailable =
-    shown.hash !== undefined && (dbLimited || imageFailed === shown.id);
+    shown.hash !== undefined && (!!serviceError || imageFailed === shown.id);
   const step = (to: Screenshot | undefined, label: string, icon: ReactNode) => (
     <Button
       size="sm"
@@ -141,9 +141,9 @@ export function ScreenshotViewer({
         }}
       >
         <div className="viewer-stage">
-          {shown.hash !== undefined && dbLimited ? (
+          {shown.hash !== undefined && serviceError ? (
             <p className="open-problem" role="alert">
-              {dbLimitNotice}
+              {serviceError.notice}
             </p>
           ) : shown.hash !== undefined && imageFailed === shown.id ? (
             <p className="open-problem" role="alert">
@@ -167,7 +167,7 @@ export function ScreenshotViewer({
               style={{
                 // In place until all of it is here.
                 backgroundImage:
-                  shown.hash && !dbLimited
+                  shown.hash && !serviceError
                     ? `url(${thumbnailUrl(shown.hash)})`
                     : undefined,
                 aspectRatio: `${width} / ${height}`,
@@ -198,9 +198,7 @@ export function ScreenshotViewer({
             )}
             {failed?.picture === shown && (
               <span className="open-problem" role="alert">
-                {failed.dbLimited
-                  ? dbLimitNotice
-                  : "Couldn't delete it. Try again."}
+                {failed.message}
               </span>
             )}
           </div>
@@ -219,14 +217,19 @@ export function ScreenshotViewer({
                 key={shown.id}
                 confirm="Sure?"
                 label="this screenshot from your account"
-                disabled={busy || dbLimited}
+                disabled={busy || !!serviceError}
                 onConfirm={async () => {
                   setBusy(true);
                   setFailed(undefined);
                   await remove(shown).catch((error) =>
                     setFailed({
                       picture: shown,
-                      dbLimited: isDbLimitError(error) || isDbLimited(),
+                      message:
+                        getServiceError()?.notice ??
+                        serverErrorNotice(
+                          error,
+                          "Couldn't delete it. Try again.",
+                        ),
                     }),
                   );
                   setBusy(false);

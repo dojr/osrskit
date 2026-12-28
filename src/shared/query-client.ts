@@ -1,22 +1,25 @@
 import { MutationCache, QueryCache, QueryClient } from "@tanstack/react-query";
 import {
-  isDbLimited,
-  recordDbError,
-  recordDbResponse,
-} from "./db-limit.ts";
+  getServiceError,
+  recordServerError,
+  recordServerResponse,
+  type ServerErrorCode,
+} from "./server-error.ts";
 
-const dbQueryPrefixes = new Set(["account", "screenshots", "timeline"]);
+const serverQueryPrefixes = new Set(["account", "screenshots", "timeline"]);
 
 /** Creates a QueryClient with defaults suited for OSRSKit's API calls. */
 export function createQueryClient({
-  trackDbLimit = typeof window !== "undefined",
+  trackServerErrors = typeof window !== "undefined",
 } = {}) {
   const onError = (error: unknown) => {
-    if (!trackDbLimit || !recordDbError(error)) return;
+    if (!trackServerErrors) return;
+    const info = recordServerError(error);
+    if (!info || info.retryable) return;
     void client.cancelQueries({
       predicate: (query) =>
         typeof query.queryKey[0] === "string" &&
-        dbQueryPrefixes.has(query.queryKey[0]),
+        serverQueryPrefixes.has(query.queryKey[0]),
     });
   };
 
@@ -45,15 +48,15 @@ export function getQueryClient() {
   return (browserClient ??= createQueryClient());
 }
 
-export type ImageProbeResult = "db-limit" | "server-error" | "error" | "ok";
+export type ImageProbeResult = ServerErrorCode | "error" | "ok";
 
-export const imageProbeQueryKey = ["db-limit", "image-probe"] as const;
+export const imageProbeQueryKey = ["server-error", "image-probe"] as const;
 const serverErrorCooldownMs = 10_000;
 
 /**
  * Inspects a failed `<img>` URL via React Query (deduplicating concurrent tile
- * failures and caching generic 5xx cooldowns) so DB-limit 503s trip the global
- * latch instead of silently failing.
+ * failures and caching generic 5xx cooldowns) so non-retryable 503s trip the
+ * global circuit breaker instead of silently failing.
  */
 export function probeImageError(
   url: string,
@@ -62,20 +65,22 @@ export function probeImageError(
     queryClient?: QueryClient;
   },
 ): Promise<ImageProbeResult> {
-  if (isDbLimited()) return Promise.resolve("db-limit");
+  const active = getServiceError();
+  if (active) return Promise.resolve(active.code);
   const fetchImpl = options?.fetchImpl ?? fetch;
   const queryClient = options?.queryClient ?? getQueryClient();
   return queryClient.fetchQuery({
     queryKey: imageProbeQueryKey,
     queryFn: async (): Promise<ImageProbeResult> => {
-      if (isDbLimited()) return "db-limit";
+      const current = getServiceError();
+      if (current) return current.code;
       try {
         const response = await fetchImpl(url, {
           method: "HEAD",
           cache: "no-store",
         });
-        if (recordDbResponse(response)) return "db-limit";
-        if (response.status >= 500) return "server-error";
+        const info = recordServerResponse(response);
+        if (info) return info.code;
         return response.ok ? "ok" : "error";
       } catch {
         return "error";

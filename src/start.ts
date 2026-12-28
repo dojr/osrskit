@@ -5,39 +5,45 @@ import {
 } from "@tanstack/react-start";
 import { setResponseStatus } from "@tanstack/react-start/server";
 import {
-  dbErrorDetail,
-  dbLimitError,
-  dbLimitResponse,
-  isDbLimitError,
-  recordDbError,
-} from "./shared/db-limit";
+  classifyServerError,
+  createServerError,
+  recordServerError,
+  serverErrorDetail,
+  serverErrorResponse,
+} from "./shared/server-error";
 
 const csrfMiddleware = createCsrfMiddleware({
   filter: (ctx) => ctx.handlerType === "serverFn",
 });
 
-/** Turns D1 limit errors on server routes (images, webhooks, etc.) into clean 503s. */
-const dbLimitRequestMiddleware = createMiddleware().server(async ({ next }) => {
-  try {
-    return await next();
-  } catch (error) {
-    if (isDbLimitError(error)) {
-      console.warn("Database limit reached:", dbErrorDetail(error));
-      return dbLimitResponse();
+/** Turns classified 5xx errors on server routes (images, webhooks, etc.) into clean responses. */
+const serverErrorRequestMiddleware = createMiddleware().server(
+  async ({ next }) => {
+    try {
+      return await next();
+    } catch (error) {
+      const info = classifyServerError(error);
+      if (info) {
+        console.warn(`Server error (${info.code}):`, serverErrorDetail(error));
+        return serverErrorResponse(info.code);
+      }
+      throw error;
     }
-    throw error;
-  }
-});
+  },
+);
 
-/** Turns D1 limit errors in server functions into 503s and trips the client latch. */
-const dbLimitFunctionMiddleware = createMiddleware({ type: "function" })
+/**
+ * Turns classified 5xx errors in server functions into safe status/messages and
+ * trips the client circuit breaker for non-retryable outages.
+ */
+const serverErrorFunctionMiddleware = createMiddleware({ type: "function" })
   .client(async ({ next }) => {
     try {
       return await next();
     } catch (error) {
       // `.client` middleware also runs during SSR when a route loader invokes a
       // server function; never latch the module-level client store on the worker.
-      if (typeof window !== "undefined") recordDbError(error);
+      if (typeof window !== "undefined") recordServerError(error);
       throw error;
     }
   })
@@ -45,16 +51,17 @@ const dbLimitFunctionMiddleware = createMiddleware({ type: "function" })
     try {
       return await next();
     } catch (error) {
-      if (isDbLimitError(error)) {
-        console.warn("Database limit reached:", dbErrorDetail(error));
-        setResponseStatus(503);
-        throw dbLimitError();
+      const info = classifyServerError(error);
+      if (info) {
+        console.warn(`Server error (${info.code}):`, serverErrorDetail(error));
+        setResponseStatus(info.status);
+        throw createServerError(info.code);
       }
       throw error;
     }
   });
 
 export const startInstance = createStart(() => ({
-  requestMiddleware: [csrfMiddleware, dbLimitRequestMiddleware],
-  functionMiddleware: [dbLimitFunctionMiddleware],
+  requestMiddleware: [csrfMiddleware, serverErrorRequestMiddleware],
+  functionMiddleware: [serverErrorFunctionMiddleware],
 }));

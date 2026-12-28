@@ -26,7 +26,7 @@ import {
 } from "./account";
 import { useAction } from "./account-action";
 import { ConfirmButton } from "../../shared/confirm-button";
-import { dbLimitNotice } from "../../shared/db-limit";
+import { useServiceError } from "../../shared/server-error";
 import { DinkSection } from "./dink-section";
 import { formatTimestamp } from "../storage/export-file";
 import { nameShown } from "../storage/file-status";
@@ -217,7 +217,8 @@ function CharacterRow({
 }
 
 function LoggedIn({ account }: { account: Account }) {
-  const { failed, dbLimited } = useAccount();
+  const { failed } = useAccount();
+  const serviceError = useServiceError();
   const rows = useRows(account);
   const leaving = useAction(logOut, "Couldn't log out. Try again.");
   const deleting = useAction(
@@ -230,9 +231,9 @@ function LoggedIn({ account }: { account: Account }) {
         Logged in as <b>{account.name}</b>. Characters you save open on every
         device you log in on. Your account keeps the newest export of each.
       </DialogDescription>
-      {dbLimited ? (
+      {serviceError ? (
         <p className="open-problem" role="alert">
-          {dbLimitNotice}
+          {serviceError.notice}
         </p>
       ) : (
         failed && (
@@ -283,17 +284,18 @@ function LoggedIn({ account }: { account: Account }) {
 }
 
 const LoggedOut = () => {
-  const { failed, loginFailed, dbLimited } = useAccount();
-  const unavailable = dbLimited || failed;
+  const { failed, loginFailed } = useAccount();
+  const serviceError = useServiceError();
+  const unavailable = !!serviceError || failed;
   return (
     <>
       <DialogDescription>
         Save your characters to an account to open them on your phone or another
         computer.
       </DialogDescription>
-      {dbLimited ? (
+      {serviceError ? (
         <p className="open-problem" role="alert">
-          {dbLimitNotice}
+          {serviceError.notice}
         </p>
       ) : failed ? (
         <p className="open-problem" role="alert">

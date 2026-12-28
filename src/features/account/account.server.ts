@@ -21,7 +21,10 @@ import {
 } from "../../db";
 import type { Account, Webhook } from "./account";
 import { returnUrl } from "./account-sync";
-import { dbErrorDetail, isDbLimitError } from "../../shared/db-limit";
+import {
+  classifyServerError,
+  serverErrorDetail,
+} from "../../shared/server-error";
 import { parseExport } from "../storage/export-file";
 import { nameKey } from "../storage/players";
 import type { SharedExport } from "../sharing/shares";
@@ -108,12 +111,13 @@ export async function startLogin() {
     // through OAuth only to fail when saving the session.
     await db().select({ ok: sql<number>`1` }).from(users).limit(1);
   } catch (error) {
-    if (isDbLimitError(error)) {
+    const info = classifyServerError(error);
+    if (info && !info.retryable) {
       console.warn(
-        "Login blocked: database limit reached:",
-        dbErrorDetail(error),
+        `Login blocked (${info.code}):`,
+        serverErrorDetail(error),
       );
-      return redirect(to + "#db-limit");
+      return redirect(`${to}#server-error=${info.code}`);
     }
     console.error("Login unavailable: database check failed", error);
     return redirect(to + "#login-failed");
@@ -219,12 +223,13 @@ export async function finishLogin() {
     writeCookie("session", token, sessionSeconds);
     return redirect(to + "#logged-in");
   } catch (error) {
-    if (isDbLimitError(error)) {
+    const info = classifyServerError(error);
+    if (info && !info.retryable) {
       console.warn(
-        "Login failed: database limit reached:",
-        dbErrorDetail(error),
+        `Login failed (${info.code}):`,
+        serverErrorDetail(error),
       );
-      return redirect(to + "#db-limit");
+      return redirect(`${to}#server-error=${info.code}`);
     }
     console.error("Login failed", error);
     return redirect(to + "#login-failed");

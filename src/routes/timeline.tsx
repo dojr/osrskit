@@ -3,7 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { z } from "zod";
 import { useShallow } from "zustand/react/shallow";
-import { dbLimitNotice, useDbLimited } from "../shared/db-limit";
+import { useServiceError } from "../shared/server-error";
 import { optionalNonEmptyParam } from "../shared/schemas";
 import { Button } from "@/components/ui/button";
 import { showAccount, useAccount } from "../features/account/account";
@@ -104,7 +104,7 @@ function useShots(character?: TimelineCharacter) {
     () => sources?.flatMap(({ account }) => account ?? []) ?? [],
     [sources],
   );
-  const { rows, status, dbLimited } = useScreenshotRows(accounts);
+  const { rows, status } = useScreenshotRows(accounts);
   const all = useMemo((): TimelineShot[] => {
     const theirs = new Set(sources?.map(({ name }) => name));
     return [
@@ -117,7 +117,6 @@ function useShots(character?: TimelineCharacter) {
   return {
     shots: status === "loading" ? undefined : all,
     failed: status === "failed",
-    dbLimited,
     retry: () => accounts.forEach((id) => void loadScreenshots(id)),
   };
 }
@@ -145,7 +144,7 @@ function useMissing99s(
     );
     return skillsAt(new Date().toISOString()).some((skill) => !done.has(skill));
   }, [shots]);
-  const dbLimited = useDbLimited();
+  const serviceError = useServiceError();
   const { data: found } = useQuery({
     queryKey: ["timeline", "99s", name],
     queryFn: async () => {
@@ -154,7 +153,7 @@ function useMissing99s(
         looked99(skill, localTime(from), localTime(to)),
       );
     },
-    enabled: !!name && missing && !dbLimited,
+    enabled: !!name && missing && !serviceError,
     staleTime: Infinity,
   });
   return useMemo(
@@ -181,11 +180,11 @@ function useAskMaxed(
     taken && !asking && character?.sources[0].account
       ? latestName(character)
       : undefined;
-  const dbLimited = useDbLimited();
+  const serviceError = useServiceError();
   const { data: found, isError } = useQuery({
     queryKey: ["timeline", "maxed", name],
     queryFn: () => readWhenMaxed(name!),
-    enabled: !!name && !!taken && !dbLimited,
+    enabled: !!name && !!taken && !serviceError,
     staleTime: Infinity,
   });
   useEffect(() => {
@@ -202,11 +201,7 @@ function useAskMaxed(
 }
 
 function TimelinePage() {
-  const {
-    account,
-    failed: unreached,
-    dbLimited: accountDbLimited,
-  } = useAccount();
+  const { account, failed: unreached } = useAccount();
   const { characters, merged, saved, ...list } = useCharacters();
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
@@ -229,12 +224,11 @@ function TimelinePage() {
 
   const maybe = timeline?.maybeMaxed;
   const askMaxed = useAskMaxed(maybe, character);
-  const dbLimited =
-    useDbLimited() || accountDbLimited || list.dbLimited || rows.dbLimited;
+  const serviceError = useServiceError();
 
-  const failed = dbLimited ? (
+  const failed = serviceError ? (
     <div className="alert pile timeline-notice" role="alert">
-      <span className="open-problem">{dbLimitNotice}</span>
+      <span className="open-problem">{serviceError.notice}</span>
     </div>
   ) : !account && unreached ? (
     <div className="alert pile timeline-notice" role="alert">

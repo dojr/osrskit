@@ -4,7 +4,7 @@ import {
   SharedTimeline,
   timelineMeta,
 } from "../features/timeline/shared-timeline-page";
-import { dbLimitNotice, isDbLimitError } from "../shared/db-limit";
+import { serverErrorNotice } from "../shared/server-error";
 import { findPage } from "../features/timeline/timelines";
 import "../features/timeline/timeline.css";
 
@@ -24,9 +24,7 @@ export const Route = createFileRoute("/timeline_/$name")({
   ),
   errorComponent: ({ error }) => (
     <NoTimeline>
-      {isDbLimitError(error)
-        ? dbLimitNotice
-        : "Couldn't load this timeline."}
+      {serverErrorNotice(error, "Couldn't load this timeline.")}
     </NoTimeline>
   ),
 });

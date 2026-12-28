@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { z } from "zod";
-import { dbLimitNotice, useDbLimited } from "../shared/db-limit";
+import { useServiceError } from "../shared/server-error";
 import { optionalNonEmptyParam } from "../shared/schemas";
 import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
@@ -81,19 +81,9 @@ export const Route = createFileRoute("/screenshots")({
 function ScreenshotsPage() {
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
-  const {
-    account,
-    failed: unreached,
-    dbLimited: accountDbLimited,
-  } = useAccount();
-  const {
-    characters,
-    merged,
-    failed,
-    dbLimited: charsDbLimited,
-    reload,
-  } = useCharacters();
-  const dbLimited = accountDbLimited || charsDbLimited;
+  const { account, failed: unreached } = useAccount();
+  const { characters, merged, failed, reload } = useCharacters();
+  const serviceError = useServiceError();
   const character = usePicked(characters, search.character);
   if (account === undefined)
     return (
@@ -104,19 +94,15 @@ function ScreenshotsPage() {
   if (!characters) return <ScreenshotsWaiting />;
   if (!character)
     return failed ? (
-      <ScreenshotsFailed retry={reload} dbLimited={dbLimited} />
+      <ScreenshotsFailed retry={reload} />
     ) : (
-      <ScreenshotsWelcome
-        account={account}
-        unreached={unreached}
-        dbLimited={dbLimited}
-      />
+      <ScreenshotsWelcome account={account} unreached={unreached} />
     );
   return (
     <Gallery
       account={account}
       problem={
-        dbLimited ? undefined : unreached && !account ? (
+        serviceError ? undefined : unreached && !account ? (
           <span>
             Couldn't reach your account. Reload the page to try again.
           </span>
@@ -171,13 +157,8 @@ function Gallery({
   const [imageProblem, setImageProblem] = useState(false);
   const onImageFailure = useCallback(() => setImageProblem(true), []);
   const name = latestName(character);
-  const {
-    pictures: all,
-    status,
-    dbLimited: rowsDbLimited,
-    retry,
-  } = usePictures(character);
-  const dbLimited = useDbLimited() || rowsDbLimited;
+  const { pictures: all, status, retry } = usePictures(character);
+  const serviceError = useServiceError();
   // What was asked for may still be on its way.
   const loading = status === "loading";
 
@@ -333,9 +314,9 @@ function Gallery({
         <div className="empty">
           {loading ? (
             "Loading…"
-          ) : dbLimited ? (
+          ) : serviceError ? (
             <p className="open-problem" role="alert">
-              {dbLimitNotice}
+              {serviceError.notice}
             </p>
           ) : (
             <>
@@ -436,9 +417,9 @@ function Gallery({
                 </div>
               }
             />
-            {dbLimited ? (
+            {serviceError ? (
               <div className="shots-notice" role="alert">
-                <span className="open-problem">{dbLimitNotice}</span>
+                <span className="open-problem">{serviceError.notice}</span>
               </div>
             ) : (
               <>

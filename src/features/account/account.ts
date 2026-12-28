@@ -21,12 +21,13 @@ import {
   subscribe as subscribeFiles,
 } from "../storage/linked-file";
 import {
-  isDbLimited,
-  isDbLimitError,
-  markDbLimited,
-  recordDbError,
-  useDbLimited,
-} from "../../shared/db-limit";
+  isNonRetryableServerError,
+  isServerErrorCode,
+  isServiceUnavailable,
+  markServiceError,
+  recordServerError,
+  useServiceError,
+} from "../../shared/server-error";
 import { getQueryClient } from "../../shared/query-client";
 import {
   ianaTimeZoneSchema,
@@ -153,7 +154,7 @@ async function enqueueAccountMutation(request: () => Promise<Account | null>) {
 }
 
 export function useAccount() {
-  const dbLimited = useDbLimited();
+  const serviceError = useServiceError();
   const ui = useSyncExternalStore(
     subscribeUi,
     () => uiState,
@@ -162,27 +163,25 @@ export function useAccount() {
   const query = useQuery({
     queryKey: accountQueryKey,
     queryFn: () => runSerialized(() => fetchAccountFn()),
-    enabled: typeof window !== "undefined" && !dbLimited,
+    enabled: typeof window !== "undefined" && !serviceError,
     staleTime: 10_000,
     refetchInterval: (q) =>
-      !isDbLimited() &&
-      !isDbLimitError(q.state.error) &&
+      !isServiceUnavailable() &&
+      !isNonRetryableServerError(q.state.error) &&
       (q.state.data || q.state.status === "error")
         ? syncMs
         : false,
     refetchOnWindowFocus: (q) =>
-      !isDbLimited() &&
-      !isDbLimitError(q.state.error) &&
+      !isServiceUnavailable() &&
+      !isNonRetryableServerError(q.state.error) &&
       Boolean(q.state.data || q.state.status === "error"),
     retry: false,
   });
   return {
     /** Null when nobody is logged in, and undefined until that is known. */
-    account: query.isError || dbLimited ? (query.data ?? null) : query.data,
+    account: query.isError || serviceError ? (query.data ?? null) : query.data,
     /** Whether the account could not be reached the last time. */
-    failed: query.isError || ui.syncFailed || dbLimited,
-    /** Whether the database limit was hit when reaching the account. */
-    dbLimited: dbLimited || isDbLimitError(query.error),
+    failed: query.isError || ui.syncFailed || !!serviceError,
     open: ui.open,
     loginFailed: ui.loginFailed,
   };
@@ -191,12 +190,12 @@ export function useAccount() {
 export function showAccount(open: boolean) {
   updateUi({ open, loginFailed: false });
   // Dink may have sent something meanwhile.
-  if (open && getAccount() && !isDbLimited()) void refreshAccount();
+  if (open && getAccount() && !isServiceUnavailable()) void refreshAccount();
 }
 
 /** Makes what is open here and what is saved the same, newest exports first. */
 async function syncAccountWithLocalFiles() {
-  if (syncingLocalFiles || isDbLimited()) return;
+  if (syncingLocalFiles || isServiceUnavailable()) return;
   syncingLocalFiles = true;
   try {
     while (true) {
@@ -226,8 +225,8 @@ async function syncAccountWithLocalFiles() {
       else await enqueueAccountMutation(fetchAccountFn);
     }
   } catch (error) {
-    // The next sync tries again, unless the DB limit was hit.
-    recordDbError(error);
+    // The next sync tries again, unless a non-retryable server error occurred.
+    recordServerError(error);
     updateUi({ syncFailed: true });
   } finally {
     syncingLocalFiles = false;
@@ -246,7 +245,11 @@ async function refreshAccount() {
 /** How the login that led here went, which startLogin/finishLogin put in the hash. */
 function takeLoginResult() {
   const { hash, pathname, search } = location;
-  if (hash !== "#logged-in" && hash !== "#login-failed" && hash !== "#db-limit")
+  if (
+    hash !== "#logged-in" &&
+    hash !== "#login-failed" &&
+    !hash.startsWith("#server-error=")
+  )
     return;
   // So that it is not said again after a reload.
   history.replaceState(history.state, "", pathname + search);
@@ -260,8 +263,9 @@ export function startAccount() {
   if (started) return;
   started = true;
   const result = takeLoginResult();
-  if (result === "#db-limit") {
-    markDbLimited();
+  if (result?.startsWith("#server-error=")) {
+    const code = result.slice("#server-error=".length);
+    if (isServerErrorCode(code)) markServiceError(code);
     updateUi({ open: true, loginFailed: false });
   }
   if (result === "#login-failed") updateUi({ open: true, loginFailed: true });
@@ -305,7 +309,8 @@ async function runAccountAction(request: () => Promise<Account | null>) {
   try {
     await enqueueAccountMutation(request);
   } catch (error) {
-    if (!recordDbError(error)) void refreshAccount();
+    const info = recordServerError(error);
+    if (!info || info.retryable) void refreshAccount();
     throw error;
   }
   await closeOthers();
