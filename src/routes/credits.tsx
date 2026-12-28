@@ -1,8 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { jagexNotice, Shell } from "../shell";
-import "../text-page.css";
+import { jagexNotice, Shell } from "../shared/shell";
+import "../shared/text-page.css";
 
 export const Route = createFileRoute("/credits")({
   head: () => ({ meta: [{ title: "Credits | OSRSKit" }] }),

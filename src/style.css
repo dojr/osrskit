@@ -29,7 +29,7 @@
   --line: #1f1a14;
   background:
     linear-gradient(#0b090680, #0b0906a6),
-    url("./stone.svg") #181612;
+    url("./shared/stone.svg") #181612;
   background-attachment: fixed;
 }
 @media (min-width: 1440px) {

@@ -4,8 +4,8 @@ import {
   Scripts,
   Outlet,
 } from "@tanstack/react-router";
-import { AccountDialog } from "../account-dialog";
-import { FileDrop } from "../file-drop";
+import { AccountDialog } from "../features/account/account-dialog";
+import { FileDrop } from "../shared/file-drop";
 import bold12 from "../fonts/runescape-bold-12.woff2";
 import plain11 from "../fonts/runescape-plain-11.woff2";
 import plain12 from "../fonts/runescape-plain-12.woff2";

@@ -3,17 +3,17 @@ import { Sailboat } from "lucide-react";
 import { useState } from "react";
 import { ItemSlot } from "@/components/ui/item-slot";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import type { Item, Snapshot } from "../data";
-import { ExportPage } from "../export-page";
-import type { MissingPiece } from "../house-sets";
-import { loadPreview, shareMeta } from "../shares";
-import { shipIcon } from "../ship-icons";
-import { OptionSelect, PaneHeading, Panes, Shell } from "../shell";
-import { ItemMenu } from "../favourites";
-import { currentItem, fmt, ItemGrid, Sprite } from "../storage";
-import { age, useNow } from "../time";
-import "../storage-log.css";
-import "../ships.css";
+import type { Item, Snapshot } from "../features/storage/data";
+import { ExportPage } from "../features/storage/export-page";
+import type { MissingPiece } from "../features/storage/house-sets";
+import { loadPreview, shareMeta } from "../features/sharing/shares";
+import { shipIcon } from "../shared/ship-icons";
+import { OptionSelect, PaneHeading, Panes, Shell } from "../shared/shell";
+import { ItemMenu } from "../features/storage/favourites";
+import { currentItem, fmt, ItemGrid, Sprite } from "../features/storage/storage";
+import { age, useNow } from "../shared/time";
+import "../features/storage/storage-log.css";
+import "../shared/ships.css";
 
 export const Route = createFileRoute("/ships")({
   validateSearch: (
