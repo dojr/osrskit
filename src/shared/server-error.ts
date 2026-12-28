@@ -12,15 +12,17 @@ export type ServerErrorInfo = {
   /** User-facing message shown in the UI. */
   notice: string;
   /**
-   * Whether an immediate retry makes sense. Non-retryable errors (like a D1
-   * quota limit or 503 outage) trip the client circuit breaker so the app stops
-   * retrying and shows the outage notice everywhere.
+   * Whether an immediate retry makes sense. Only non-retryable errors (like a
+   * D1 quota limit) trip the permanent client circuit breaker.
    */
   retryable: boolean;
 };
 
 /** Response header identifying structured 5xx server errors on raw HTTP routes. */
 export const serverErrorHeader = "X-OSRSKit-Error";
+
+/** Legacy header kept alongside `X-OSRSKit-Error` so existing converters recognize D1 limits. */
+export const legacyDbLimitHeader = "X-OSRSKit-DB-Limit";
 
 export const serverErrors: Record<ServerErrorCode, ServerErrorInfo> = {
   "db-limit": {
@@ -35,8 +37,8 @@ export const serverErrors: Record<ServerErrorCode, ServerErrorInfo> = {
     code: "service-unavailable",
     status: 503,
     wireMessage: "Service temporarily unavailable",
-    notice: "The server is temporarily unavailable. Try again later.",
-    retryable: false,
+    notice: "The server is temporarily unavailable. Try again.",
+    retryable: true,
   },
   "server-error": {
     code: "server-error",
@@ -64,13 +66,21 @@ const unavailablePatterns = [
   /\bd1_error\b.*\b(?:overloaded|temporarily unavailable|service unavailable|starting up)\b/i,
 ];
 
+const databaseErrorPatterns = [
+  /^Failed query:/,
+  /\bd1_error\b/i,
+  /\bsqlite_[a-z_]+\b/i,
+];
+
 type ErrorMeta = {
+  names: string[];
   messages: string[];
   code?: ServerErrorCode;
   status?: number;
 };
 
 function inspectError(error: unknown): ErrorMeta {
+  const names: string[] = [];
   const messages: string[] = [];
   let code: ServerErrorCode | undefined;
   let status: number | undefined;
@@ -87,6 +97,9 @@ function inspectError(error: unknown): ErrorMeta {
       break;
     }
     if (typeof current === "object") {
+      if ("name" in current && typeof current.name === "string") {
+        names.push(current.name);
+      }
       if (
         !code &&
         "code" in current &&
@@ -110,7 +123,7 @@ function inspectError(error: unknown): ErrorMeta {
       break;
     }
   }
-  return { messages, code, status };
+  return { names, messages, code, status };
 }
 
 /**
@@ -120,7 +133,7 @@ function inspectError(error: unknown): ErrorMeta {
 export function classifyServerError(
   error: unknown,
 ): ServerErrorInfo | undefined {
-  const { messages, code, status } = inspectError(error);
+  const { names, messages, code, status } = inspectError(error);
   if (code) return serverErrors[code];
   for (const message of messages) {
     if (
@@ -138,17 +151,20 @@ export function classifyServerError(
       return serverErrors["service-unavailable"];
     }
   }
-  if (status === 503) return serverErrors["service-unavailable"];
   if (
     (status !== undefined && status >= 500) ||
-    messages.includes(serverErrors["server-error"].wireMessage)
+    messages.includes(serverErrors["server-error"].wireMessage) ||
+    names.some((name) => name === "DrizzleQueryError" || name === "DrizzleError") ||
+    messages.some((message) =>
+      databaseErrorPatterns.some((pattern) => pattern.test(message)),
+    )
   ) {
     return serverErrors["server-error"];
   }
   return undefined;
 }
 
-/** Whether `error` is a non-retryable service outage (e.g. D1 limit or 503). */
+/** Whether `error` is a non-retryable service outage (e.g. D1 quota limit). */
 export const isNonRetryableServerError = (error: unknown): boolean => {
   const info = classifyServerError(error);
   return info !== undefined && !info.retryable;
@@ -193,14 +209,13 @@ export function serverErrorResponse(
   code: ServerErrorCode = "server-error",
 ): Response {
   const info = serverErrors[code];
-  return new Response(info.wireMessage, {
-    status: info.status,
-    headers: {
-      "Content-Type": "text/plain; charset=utf-8",
-      "Cache-Control": "no-store",
-      [serverErrorHeader]: info.code,
-    },
-  });
+  const headers: Record<string, string> = {
+    "Content-Type": "text/plain; charset=utf-8",
+    "Cache-Control": "no-store",
+    [serverErrorHeader]: info.code,
+  };
+  if (info.code === "db-limit") headers[legacyDbLimitHeader] = "1";
+  return new Response(info.wireMessage, { status: info.status, headers });
 }
 
 /** Reads a 5xx server error classification from an HTTP Response, if any. */
@@ -209,7 +224,12 @@ export function readServerErrorResponse(
 ): ServerErrorInfo | undefined {
   const header = response.headers.get(serverErrorHeader);
   if (header && isServerErrorCode(header)) return serverErrors[header];
-  if (response.status === 503) return serverErrors["service-unavailable"];
+  if (
+    response.status === 503 &&
+    response.headers.get(legacyDbLimitHeader) === "1"
+  ) {
+    return serverErrors["db-limit"];
+  }
   if (response.status >= 500) return serverErrors["server-error"];
   return undefined;
 }

@@ -245,7 +245,8 @@ export function ScreenshotTimeline({
         return next;
       });
       void probeImageError(url).then((result) => {
-        if (result === "server-error") onImageFailure?.();
+        if (result === "server-error" || result === "service-unavailable")
+          onImageFailure?.();
       });
     },
     [onImageFailure],

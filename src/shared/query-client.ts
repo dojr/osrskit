@@ -252,7 +252,10 @@ export function probeImageError(
     },
     retry: false,
     staleTime: (query) =>
-      query.state.data === "server-error" ? serverErrorCooldownMs : 0,
+      query.state.data === "server-error" ||
+      query.state.data === "service-unavailable"
+        ? serverErrorCooldownMs
+        : 0,
     gcTime: serverErrorCooldownMs,
   });
 }

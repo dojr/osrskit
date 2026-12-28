@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { QueryObserver } from "@tanstack/react-query";
+import { runUploadBatch } from "../features/screenshots/upload-batch.ts";
 import {
   classifyServerError,
   createServerError,
   isNonRetryableServerError,
+  legacyDbLimitHeader,
   readServerErrorResponse,
   serverErrorDetail,
   serverErrorHeader,
@@ -26,7 +28,7 @@ import {
   shouldRetryServerQuery,
 } from "./query-client.ts";
 
-test("classifyServerError detects Cloudflare D1 limits, 503 outages, and 500s", () => {
+test("classifyServerError distinguishes permanent db-limit from retryable overload, 5xx, and domain errors", () => {
   const dbLimitSamples = [
     new Error(
       "D1_ERROR: You have exceeded your daily row read limit on D1's free tier",
@@ -52,20 +54,34 @@ test("classifyServerError detects Cloudflare D1 limits, 503 outages, and 500s", 
     assert.equal(isNonRetryableServerError(error), true);
   }
 
-  const unavailableSamples = [
+  // Transient D1 overloads are classified as retryable service-unavailable.
+  const overloadSamples = [
+    new Error("D1_ERROR: D1 DB is overloaded. Requests queued for too long."),
     new Error("D1_ERROR: database is temporarily unavailable"),
-    Object.assign(new Error("Service unavailable"), { status: 503 }),
     createServerError("service-unavailable"),
   ];
-  for (const error of unavailableSamples) {
+  for (const error of overloadSamples) {
     const info = classifyServerError(error);
     assert.equal(info?.code, "service-unavailable", String(error));
-    assert.equal(info?.retryable, false);
+    assert.equal(info?.retryable, true);
+    assert.equal(isNonRetryableServerError(error), false);
   }
 
+  // Bare 503s, generic 5xx, and unrecognized database errors are retryable server-errors.
+  const drizzleQueryError = Object.assign(
+    new Error("Failed query: select 1 from sessions where token = ?\nparams: secret"),
+    {
+      name: "DrizzleQueryError",
+      cause: new Error("D1_ERROR: Network connection lost"),
+    },
+  );
   const serverErrorSamples = [
+    Object.assign(new Error("Worker exceeded CPU limit"), { status: 503 }),
     Object.assign(new Error("Boom"), { status: 500 }),
     Object.assign(new Error("Bad gateway"), { status: 502 }),
+    new Error("D1_ERROR: Network connection lost"),
+    new Error("SQLITE_BUSY: database is locked"),
+    drizzleQueryError,
     createServerError("server-error"),
   ];
   for (const error of serverErrorSamples) {
@@ -75,12 +91,14 @@ test("classifyServerError detects Cloudflare D1 limits, 503 outages, and 500s", 
     assert.equal(isNonRetryableServerError(error), false);
   }
 
+  // Domain and 4xx errors pass through untouched.
   const domainSamples = [
     new Error("Not logged in"),
     new Error("Too many requests"),
     new Error("Too many characters"),
     new Error("No room"),
-    new Error("SQLITE_CONSTRAINT_UNIQUE"),
+    new Error("Too many today"),
+    new Error("Invalid request"),
     Object.assign(new Error("Bad request"), { status: 400 }),
     null,
     undefined,
@@ -99,7 +117,7 @@ test("classifyServerError handles cyclic cause chains safely", () => {
   assert.equal(serverErrorDetail(a), "inner");
 });
 
-test("serverErrorNotice prefers outage notices over fallbacks, and keeps fallbacks for retryable 500s", () => {
+test("serverErrorNotice prefers db-limit notice over fallbacks, and keeps fallbacks for retryable 5xx", () => {
   assert.equal(
     serverErrorNotice(createServerError("db-limit"), "Couldn't load."),
     serverErrors["db-limit"].notice,
@@ -109,7 +127,7 @@ test("serverErrorNotice prefers outage notices over fallbacks, and keeps fallbac
       createServerError("service-unavailable"),
       "Couldn't load.",
     ),
-    serverErrors["service-unavailable"].notice,
+    "Couldn't load.",
   );
   assert.equal(
     serverErrorNotice(createServerError("server-error"), "Couldn't load."),
@@ -122,14 +140,24 @@ test("serverErrorNotice prefers outage notices over fallbacks, and keeps fallbac
   assert.equal(serverErrorNotice(new Error("Not logged in")), undefined);
 });
 
-test("serverErrorResponse and readServerErrorResponse handle structured headers and bare 5xx", () => {
+test("serverErrorResponse sends both headers for db-limit, and bare 503 maps to retryable server-error", () => {
   const dbRes = serverErrorResponse("db-limit");
   assert.equal(dbRes.status, 503);
   assert.equal(dbRes.headers.get(serverErrorHeader), "db-limit");
+  assert.equal(dbRes.headers.get(legacyDbLimitHeader), "1");
   assert.equal(readServerErrorResponse(dbRes)?.code, "db-limit");
 
-  const bare503 = new Response("down", { status: 503 });
-  assert.equal(readServerErrorResponse(bare503)?.code, "service-unavailable");
+  const legacyOnly = new Response("Database limit reached", {
+    status: 503,
+    headers: { [legacyDbLimitHeader]: "1" },
+  });
+  assert.equal(readServerErrorResponse(legacyOnly)?.code, "db-limit");
+
+  // A bare 503 without our header is treated as retryable server-error, not a site-wide outage.
+  const bare503 = new Response("Worker exceeded CPU limit", { status: 503 });
+  const bare503Info = readServerErrorResponse(bare503);
+  assert.equal(bare503Info?.code, "server-error");
+  assert.equal(bare503Info?.retryable, true);
 
   const bare500 = new Response("err", { status: 500 });
   assert.equal(readServerErrorResponse(bare500)?.code, "server-error");
@@ -169,13 +197,17 @@ test("service error state lives in React Query cache and notifies observers", ()
   }
 });
 
-test("shouldRetryServerQuery retries transient 500s/network errors but latches non-retryable outages", () => {
+test("shouldRetryServerQuery retries D1 overloads and 500s, and latches only on db-limit", () => {
   const queryClient = createQueryClient({ trackServerErrors: true });
   try {
+    const overload = new Error(
+      "D1_ERROR: D1 DB is overloaded. Requests queued for too long.",
+    );
+    assert.equal(shouldRetryServerQuery(0, overload, 3, queryClient), true);
     assert.equal(
       shouldRetryServerQuery(
-        0,
-        new TypeError("Failed to fetch"),
+        1,
+        createServerError("service-unavailable"),
         3,
         queryClient,
       ),
@@ -183,7 +215,7 @@ test("shouldRetryServerQuery retries transient 500s/network errors but latches n
     );
     assert.equal(
       shouldRetryServerQuery(
-        1,
+        2,
         createServerError("server-error"),
         3,
         queryClient,
@@ -199,7 +231,7 @@ test("shouldRetryServerQuery retries transient 500s/network errors but latches n
       ),
       false,
     );
-    // Generic 500s do not latch the global circuit breaker.
+    // Transient overloads and 500s must not latch the circuit breaker.
     assert.equal(getServiceError(queryClient), null);
 
     assert.equal(
@@ -211,7 +243,7 @@ test("shouldRetryServerQuery retries transient 500s/network errors but latches n
       false,
     );
 
-    // Non-retryable outages stop retries immediately and latch in React Query.
+    // db-limit stops retries immediately and latches globally.
     assert.equal(
       shouldRetryServerQuery(0, createServerError("db-limit"), 3, queryClient),
       false,
@@ -233,7 +265,7 @@ test("shouldRetryServerQuery retries transient 500s/network errors but latches n
   }
 });
 
-test("createQueryClient QueryCache latches outages and cancels in-flight server queries only", async () => {
+test("createQueryClient QueryCache latches db-limit and cancels in-flight server queries only", async () => {
   const queryClient = createQueryClient({ trackServerErrors: true });
   try {
     let screenshotsAborted = false;
@@ -263,7 +295,15 @@ test("createQueryClient QueryCache latches outages and cancels in-flight server 
         }),
     });
 
-    // A generic 500 should not cancel unrelated queries or latch globally.
+    // Neither transient overloads nor generic 500s cancel unrelated queries or latch.
+    await assert.rejects(() =>
+      queryClient.fetchQuery({
+        queryKey: ["account"],
+        queryFn: async () => {
+          throw createServerError("service-unavailable");
+        },
+      }),
+    );
     await assert.rejects(() =>
       queryClient.fetchQuery({
         queryKey: ["account"],
@@ -275,7 +315,7 @@ test("createQueryClient QueryCache latches outages and cancels in-flight server 
     assert.equal(isServiceUnavailable(queryClient), false);
     assert.equal(screenshotsAborted, false);
 
-    // A non-retryable 503 outage latches and cancels in-flight server queries.
+    // db-limit latches and cancels in-flight server queries.
     await assert.rejects(() =>
       queryClient.fetchQuery({
         queryKey: ["account"],
@@ -296,7 +336,7 @@ test("createQueryClient QueryCache latches outages and cancels in-flight server 
   }
 });
 
-test("probeImageError deduplicates concurrent tile failures and latches outages", async () => {
+test("probeImageError deduplicates concurrent tile failures and latches db-limit", async () => {
   const queryClient = createQueryClient({ trackServerErrors: true });
   try {
     let calls = 0;
@@ -328,13 +368,13 @@ test("probeImageError deduplicates concurrent tile failures and latches outages"
   }
 });
 
-test("probeImageError caches generic 500 cooldowns without tripping global outage", async () => {
+test("probeImageError treats bare 503 and 500 as retryable cooldowns without stopping the app", async () => {
   const queryClient = createQueryClient({ trackServerErrors: true });
   try {
     let calls = 0;
     const fetchImpl: typeof fetch = async () => {
       calls++;
-      return new Response("Internal Server Error", { status: 500 });
+      return new Response("Worker exceeded CPU limit", { status: 503 });
     };
 
     const first = await probeImageError("/screenshot/a-thumb.webp", {
@@ -355,27 +395,30 @@ test("probeImageError caches generic 500 cooldowns without tripping global outag
   }
 });
 
-test("patiently stops immediately on outages, retries transient 500s, and pauses on rate limits", async () => {
+test("patiently recovers from transient D1 overload, retries 500s, and stops immediately on db-limit", async () => {
   const queryClient = createQueryClient({ trackServerErrors: true });
   try {
     const { signal } = new AbortController();
 
-    let outageAttempts = 0;
-    await assert.rejects(
-      () =>
-        patiently(
-          async () => {
-            outageAttempts++;
-            throw createServerError("service-unavailable");
-          },
-          { signal, minTimeout: 1, rateLimitMs: 1, queryClient },
-        ),
-      /Service temporarily unavailable/,
+    // D1 overload recovers on retry without latching the circuit breaker.
+    let overloadAttempts = 0;
+    const overloadRecovered = await patiently(
+      async () => {
+        overloadAttempts++;
+        if (overloadAttempts === 1) {
+          throw new Error(
+            "D1_ERROR: D1 DB is overloaded. Requests queued for too long.",
+          );
+        }
+        return "ok";
+      },
+      { signal, minTimeout: 1, rateLimitMs: 1, queryClient },
     );
-    assert.equal(outageAttempts, 1);
-    assert.equal(getServiceError(queryClient)?.code, "service-unavailable");
+    assert.equal(overloadRecovered, "ok");
+    assert.equal(overloadAttempts, 2);
+    assert.equal(isServiceUnavailable(queryClient), false);
 
-    resetServiceError(queryClient);
+    // Rate limits pause without consuming retries, and 500s retry twice.
     let transientAttempts = 0;
     const recovered = await patiently(
       async () => {
@@ -389,12 +432,94 @@ test("patiently stops immediately on outages, retries transient 500s, and pauses
     assert.equal(recovered, "saved");
     assert.equal(transientAttempts, 5);
     assert.equal(isServiceUnavailable(queryClient), false);
+
+    // db-limit stops on the first attempt and latches globally.
+    let dbLimitAttempts = 0;
+    await assert.rejects(
+      () =>
+        patiently(
+          async () => {
+            dbLimitAttempts++;
+            throw createServerError("db-limit");
+          },
+          { signal, minTimeout: 1, rateLimitMs: 1, queryClient },
+        ),
+      /Database limit reached/,
+    );
+    assert.equal(dbLimitAttempts, 1);
+    assert.equal(getServiceError(queryClient)?.code, "db-limit");
   } finally {
     queryClient.clear();
   }
 });
 
-test("recordServerError and recordServerResponse only latch on non-retryable outages", () => {
+test("runUploadBatch continues and allows retry after temporary overload, but stops on db-limit", async () => {
+  const queryClient = createQueryClient({ trackServerErrors: true });
+  try {
+    const { signal } = new AbortController();
+
+    // Case 1: shot "a" hits temporary D1 overload once then recovers.
+    const attempts = new Map<string, number>();
+    const recovered = await runUploadBatch(
+      ["a", "b"],
+      async (item) => {
+        const count = (attempts.get(item) ?? 0) + 1;
+        attempts.set(item, count);
+        if (item === "a" && count === 1) {
+          throw new Error(
+            "D1_ERROR: D1 DB is overloaded. Requests queued for too long.",
+          );
+        }
+        return "saved";
+      },
+      () => {},
+      signal,
+      { concurrency: 1, minTimeout: 1, rateLimitMs: 1, queryClient },
+    );
+    assert.equal(recovered.saved, 2);
+    assert.deepEqual(recovered.failed, []);
+    assert.equal(recovered.full, undefined);
+    assert.equal(isServiceUnavailable(queryClient), false);
+
+    // Case 2: shot "a" keeps failing with overload across retries; "b" still uploads and "a" stays retryable.
+    const partial = await runUploadBatch(
+      ["a", "b"],
+      async (item) => {
+        if (item === "a") throw createServerError("service-unavailable");
+        return "saved";
+      },
+      () => {},
+      signal,
+      { concurrency: 1, minTimeout: 1, rateLimitMs: 1, queryClient },
+    );
+    assert.equal(partial.saved, 1);
+    assert.deepEqual(partial.failed, ["a"]);
+    assert.equal(partial.full, undefined);
+    assert.equal(isServiceUnavailable(queryClient), false);
+
+    // Case 3: db-limit stops the batch immediately and latches.
+    const sent: string[] = [];
+    const stopped = await runUploadBatch(
+      ["a", "b"],
+      async (item) => {
+        sent.push(item);
+        throw createServerError("db-limit");
+      },
+      () => {},
+      signal,
+      { concurrency: 1, minTimeout: 1, rateLimitMs: 1, queryClient },
+    );
+    assert.deepEqual(sent, ["a"]);
+    assert.deepEqual(stopped.failed, ["a"]);
+    assert.equal(typeof stopped.full, "object");
+    assert.equal((stopped.full as ServerErrorInfo).code, "db-limit");
+    assert.equal(isServiceUnavailable(queryClient), true);
+  } finally {
+    queryClient.clear();
+  }
+});
+
+test("recordServerError and recordServerResponse latch only on db-limit", () => {
   const queryClient = createQueryClient({ trackServerErrors: true });
   try {
     assert.equal(
@@ -405,6 +530,18 @@ test("recordServerError and recordServerResponse only latch on non-retryable out
       recordServerResponse(new Response("err", { status: 500 }), queryClient)
         ?.code,
       "server-error",
+    );
+    assert.equal(
+      recordServerResponse(new Response("cpu limit", { status: 503 }), queryClient)
+        ?.code,
+      "server-error",
+    );
+    assert.equal(
+      recordServerResponse(
+        serverErrorResponse("service-unavailable"),
+        queryClient,
+      )?.code,
+      "service-unavailable",
     );
     assert.equal(isServiceUnavailable(queryClient), false);
 

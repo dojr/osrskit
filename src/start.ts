@@ -10,11 +10,20 @@ import {
   createServerError,
   serverErrorDetail,
   serverErrorResponse,
+  type ServerErrorInfo,
 } from "./shared/server-error";
 
 const csrfMiddleware = createCsrfMiddleware({
   filter: (ctx) => ctx.handlerType === "serverFn",
 });
+
+function logServerError(info: ServerErrorInfo, error: unknown) {
+  if (info.code === "server-error") {
+    console.error("Server error:", error);
+  } else {
+    console.warn(`Server error (${info.code}):`, serverErrorDetail(error));
+  }
+}
 
 /** Turns classified 5xx errors on server routes (images, webhooks, etc.) into clean responses. */
 const serverErrorRequestMiddleware = createMiddleware().server(
@@ -24,7 +33,7 @@ const serverErrorRequestMiddleware = createMiddleware().server(
     } catch (error) {
       const info = classifyServerError(error);
       if (info) {
-        console.warn(`Server error (${info.code}):`, serverErrorDetail(error));
+        logServerError(info, error);
         return serverErrorResponse(info.code);
       }
       throw error;
@@ -53,7 +62,7 @@ const serverErrorFunctionMiddleware = createMiddleware({ type: "function" })
     } catch (error) {
       const info = classifyServerError(error);
       if (info) {
-        console.warn(`Server error (${info.code}):`, serverErrorDetail(error));
+        logServerError(info, error);
         setResponseStatus(info.status);
         throw createServerError(info.code);
       }
