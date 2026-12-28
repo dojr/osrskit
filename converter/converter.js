@@ -31,9 +31,11 @@ async function ask(method, path, body) {
     const error = Error(
       `The site answered ${response.status} to ${method} ${path.split("/")[1]}`,
     );
+    const errorCode = response.headers.get("X-OSRSKit-Error");
     if (
-      response.status === 503 &&
-      response.headers.get("X-OSRSKit-DB-Limit") === "1"
+      errorCode === "db-limit" ||
+      (response.status === 503 &&
+        response.headers.get("X-OSRSKit-DB-Limit") === "1")
     )
       error.dbLimited = true;
     throw error;

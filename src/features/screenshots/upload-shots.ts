@@ -1,10 +1,7 @@
-import {
-  isDbLimited,
-  patiently,
-  recordDbError,
-} from "../../shared/db-limit";
+import { patiently } from "../../shared/query-client";
 import type { Shot } from "./runelite-screenshots";
 import { sendUpload } from "./screenshots";
+import { runUploadBatch, type UploadBatchProgress } from "./upload-batch";
 import type { UploadAbout } from "./uploads";
 
 export { patiently };
@@ -56,17 +53,7 @@ async function hashOf(file: File) {
     .join("");
 }
 
-const messageOf = (error: unknown) =>
-  error instanceof Error ? error.message : "";
-
-export type UploadProgress = {
-  saved: number;
-  /** Those that are not of the game, as far as the check can tell. */
-  rejected: Shot[];
-  failed: Shot[];
-  /** Why none of the others can be added either. */
-  full?: "No room" | "Too many today" | "Database limit";
-};
+export type UploadProgress = UploadBatchProgress<Shot>;
 
 /** Adds pictures to a character, and says after each how it is going. */
 export async function uploadShots(
@@ -75,20 +62,10 @@ export async function uploadShots(
   onProgress: (progress: UploadProgress) => void,
   signal: AbortSignal,
 ) {
-  let progress: UploadProgress = { saved: 0, rejected: [], failed: [] };
-  const report = (change: Partial<UploadProgress>) =>
-    onProgress((progress = { ...progress, ...change }));
-  if (isDbLimited()) {
-    report({ failed: [...shots], full: "Database limit" });
-    return progress;
-  }
-  const waiting = [...shots];
-  async function work() {
-    for (
-      let shot;
-      !signal.aborted && !progress.full && (shot = waiting.shift());
-    )
-      try {
+  return runUploadBatch(
+    shots,
+    {
+      prepare: async (shot) => {
         const file = await shot.read();
         if (!(await isPng(file))) throw Error("Not a PNG");
         const { kind, title, number, value, taken } = shot;
@@ -105,27 +82,11 @@ export async function uploadShots(
         form.set("about", JSON.stringify(about));
         for (const [name, blob] of Object.entries(await makePictures(file)))
           form.set(name, blob);
-        const result = await patiently(
-          () => sendUpload({ data: form, signal }),
-          signal,
-        );
-        if (result === "saved") report({ saved: progress.saved + 1 });
-        else report({ rejected: [...progress.rejected, shot] });
-      } catch (error) {
-        if (signal.aborted) return;
-        const dbLimit = recordDbError(error) || isDbLimited();
-        const message = messageOf(error);
-        report({
-          failed: [...progress.failed, shot],
-          full: dbLimit
-            ? "Database limit"
-            : message === "No room" || message === "Too many today"
-              ? message
-              : progress.full,
-        });
-      }
-  }
-  // Each spends most of its time waiting for the check.
-  await Promise.all([work(), work(), work()]);
-  return progress;
+        return form;
+      },
+      send: (form) => sendUpload({ data: form, signal }),
+    },
+    onProgress,
+    signal,
+  );
 }

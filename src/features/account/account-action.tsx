@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { dbLimitNotice, isDbLimitError } from "../../shared/db-limit";
+import { serverErrorNotice } from "../../shared/server-error";
 
 /** Does something with the account, and says so while it takes and if it fails. */
 export function useAction<T extends unknown[]>(
@@ -17,9 +17,7 @@ export function useAction<T extends unknown[]>(
         setFailed(
           error instanceof Error && error.message === "Too many characters"
             ? "Your account is full. Remove another character first."
-            : isDbLimitError(error)
-              ? dbLimitNotice
-              : problem,
+            : serverErrorNotice(error, problem),
         ),
       );
       setBusy(false);

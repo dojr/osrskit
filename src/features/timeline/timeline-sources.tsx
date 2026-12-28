@@ -183,7 +183,6 @@ export function useCharacters() {
     merged: all,
     saved,
     failed: !!account && found.failed,
-    dbLimited: !!account && found.dbLimited,
     reload: found.reload,
   };
 }

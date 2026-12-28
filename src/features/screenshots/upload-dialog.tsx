@@ -14,7 +14,7 @@ import { ChooseShots } from "./choose-shots";
 import { onPhone } from "../storage/linked-file";
 import { LocalPicture } from "./local-picture";
 import { nameKey } from "../storage/players";
-import { dbLimitNotice, useDbLimited } from "../../shared/db-limit";
+import { useServiceError } from "../../shared/query-client";
 import { useLookups } from "../../shared/prices";
 import {
   folderCharacter,
@@ -388,10 +388,10 @@ function Adding({
       )}
       {full ? (
         <p className="open-problem" role="alert">
-          {full === "No room"
-            ? `Your account has all ${maxUploads} it has room for. Delete some to add others.`
-            : full === "Database limit"
-              ? dbLimitNotice
+          {typeof full === "object"
+            ? full.notice
+            : full === "No room"
+              ? `Your account has all ${maxUploads} it has room for. Delete some to add others.`
               : "That's all you can add today. Try the rest tomorrow."}
         </p>
       ) : (
@@ -433,7 +433,7 @@ export function UploadDialogContent({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
-  const dbLimited = useDbLimited();
+  const serviceError = useServiceError();
   const [shots, setShots] = useState<Shot[] | undefined>(() => {
     const folder = useTimeline.getState();
     return folder.pictures === "yes" ? readable(folder.shots) : undefined;
@@ -493,10 +493,10 @@ export function UploadDialogContent({
               setAdding({ ...adding, shots, attempt: adding.attempt + 1 })
             }
           />
-        ) : dbLimited ? (
+        ) : serviceError ? (
           <div className="upload-choose">
             <DialogDescription className="open-problem" role="alert">
-              {dbLimitNotice}
+              {serviceError.notice}
             </DialogDescription>
           </div>
         ) : room <= 0 ? (
