@@ -25,15 +25,22 @@ export type UploadBatchOptions = {
   queryClient?: QueryClient;
 };
 
+export type UploadBatchSteps<T, P> = {
+  /** Reads and converts an item. Done once, as it is slow and fails for good. */
+  prepare: (item: T) => Promise<P>;
+  /** Sends what was prepared. Only this is tried again. */
+  send: (prepared: P) => Promise<"saved" | "rejected">;
+};
+
 /**
  * Runs a batch of screenshot uploads with bounded concurrency and retries.
  * Transient failures (including D1 overloads and generic 5xx) are retried per
  * item and leave only failed items in `failed` so the user can retry them;
  * non-retryable outages (like `db-limit`) and quota limits stop the batch.
  */
-export async function runUploadBatch<T>(
+export async function runUploadBatch<T, P>(
   items: T[],
-  sendItem: (item: T) => Promise<"saved" | "rejected">,
+  { prepare, send }: UploadBatchSteps<T, P>,
   onProgress: (progress: UploadBatchProgress<T>) => void,
   signal: AbortSignal,
   options: UploadBatchOptions = {},
@@ -60,7 +67,8 @@ export async function runUploadBatch<T>(
       !signal.aborted && !progress.full && (item = waiting.shift());
     )
       try {
-        const result = await patiently(() => sendItem(item), {
+        const prepared = await prepare(item);
+        const result = await patiently(() => send(prepared), {
           signal,
           minTimeout,
           rateLimitMs,

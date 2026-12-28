@@ -64,24 +64,27 @@ export async function uploadShots(
 ) {
   return runUploadBatch(
     shots,
-    async (shot) => {
-      const file = await shot.read();
-      if (!(await isPng(file))) throw Error("Not a PNG");
-      const { kind, title, number, value, taken } = shot;
-      const about: UploadAbout = {
-        character,
-        hash: await hashOf(file),
-        kind,
-        title,
-        number,
-        value,
-        taken,
-      };
-      const form = new FormData();
-      form.set("about", JSON.stringify(about));
-      for (const [name, blob] of Object.entries(await makePictures(file)))
-        form.set(name, blob);
-      return sendUpload({ data: form, signal });
+    {
+      prepare: async (shot) => {
+        const file = await shot.read();
+        if (!(await isPng(file))) throw Error("Not a PNG");
+        const { kind, title, number, value, taken } = shot;
+        const about: UploadAbout = {
+          character,
+          hash: await hashOf(file),
+          kind,
+          title,
+          number,
+          value,
+          taken,
+        };
+        const form = new FormData();
+        form.set("about", JSON.stringify(about));
+        for (const [name, blob] of Object.entries(await makePictures(file)))
+          form.set(name, blob);
+        return form;
+      },
+      send: (form) => sendUpload({ data: form, signal }),
     },
     onProgress,
     signal,

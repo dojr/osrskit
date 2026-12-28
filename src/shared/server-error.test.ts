@@ -462,15 +462,18 @@ test("runUploadBatch continues and allows retry after temporary overload, but st
     const attempts = new Map<string, number>();
     const recovered = await runUploadBatch(
       ["a", "b"],
-      async (item) => {
-        const count = (attempts.get(item) ?? 0) + 1;
-        attempts.set(item, count);
-        if (item === "a" && count === 1) {
-          throw new Error(
-            "D1_ERROR: D1 DB is overloaded. Requests queued for too long.",
-          );
-        }
-        return "saved";
+      {
+        prepare: async (item) => item,
+        send: async (item) => {
+          const count = (attempts.get(item) ?? 0) + 1;
+          attempts.set(item, count);
+          if (item === "a" && count === 1) {
+            throw new Error(
+              "D1_ERROR: D1 DB is overloaded. Requests queued for too long.",
+            );
+          }
+          return "saved";
+        },
       },
       () => {},
       signal,
@@ -484,9 +487,12 @@ test("runUploadBatch continues and allows retry after temporary overload, but st
     // Case 2: shot "a" keeps failing with overload across retries; "b" still uploads and "a" stays retryable.
     const partial = await runUploadBatch(
       ["a", "b"],
-      async (item) => {
-        if (item === "a") throw createServerError("service-unavailable");
-        return "saved";
+      {
+        prepare: async (item) => item,
+        send: async (item) => {
+          if (item === "a") throw createServerError("service-unavailable");
+          return "saved";
+        },
       },
       () => {},
       signal,
@@ -501,9 +507,12 @@ test("runUploadBatch continues and allows retry after temporary overload, but st
     const sent: string[] = [];
     const stopped = await runUploadBatch(
       ["a", "b"],
-      async (item) => {
-        sent.push(item);
-        throw createServerError("db-limit");
+      {
+        prepare: async (item) => item,
+        send: async (item) => {
+          sent.push(item);
+          throw createServerError("db-limit");
+        },
       },
       () => {},
       signal,
