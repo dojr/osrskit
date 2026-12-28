@@ -2,6 +2,13 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { z } from "zod";
 import { optionalNonEmptyParam } from "../shared/schemas";
 import {
+  formatUtcLongDateTime,
+  formatUtcLongMonthYear,
+  formatUtcMediumDate,
+  formatUtcShortDateTime,
+  parseWallClock,
+} from "../shared/time";
+import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -92,23 +99,14 @@ export const Route = createFileRoute("/screenshots")({
 });
 
 // The time is on the player's own clock, so it is shown as it is.
-const formatter = (options: Intl.DateTimeFormatOptions) => {
-  const format = new Intl.DateTimeFormat("en-US", {
-    ...options,
-    timeZone: "UTC",
-  });
-  return (taken: string) => format.format(new Date(taken + "Z"));
-};
-const dateLabel = formatter({ dateStyle: "medium" });
-const fullLabel = formatter({ dateStyle: "long", timeStyle: "short" });
-const shortLabel = formatter({
-  month: "short",
-  day: "numeric",
-  hour: "numeric",
-  minute: "numeric",
-});
-const longMonth = formatter({ month: "long", year: "numeric" });
-const monthLabel = (month: string) => longMonth(month + "-01T00:00:00");
+const dateLabel = (taken: string) =>
+  formatUtcMediumDate(parseWallClock(taken));
+const fullLabel = (taken: string) =>
+  formatUtcLongDateTime(parseWallClock(taken));
+const shortLabel = (taken: string) =>
+  formatUtcShortDateTime(parseWallClock(taken));
+const monthLabel = (month: string) =>
+  formatUtcLongMonthYear(parseWallClock(month + "-01T00:00:00"));
 
 /** Everything it was taken for, such as "Attack, Strength". */
 const joined = ({ events }: Screenshot, part: "title" | "detail") =>

@@ -14,6 +14,11 @@ import {
 } from "@/components/ui/tooltip";
 import { LocalPicture } from "../screenshots/local-picture";
 import { shootConfetti } from "../../shared/confetti";
+import {
+  formatUtcLongMonthYear,
+  formatUtcShortDay,
+  utcShortDayFormat,
+} from "../../shared/time";
 import { fmt, Sprite } from "../storage/storage";
 import { between, IconIds, ItemIcon, Named, Pointable } from "./timeline-item";
 import {
@@ -26,21 +31,8 @@ import {
   type Timeline,
 } from "./timeline";
 
-const format = (options: Intl.DateTimeFormatOptions) => {
-  const formatter = new Intl.DateTimeFormat("en-US", {
-    ...options,
-    timeZone: "UTC",
-  });
-  return (date: string) => formatter.format(new Date(date));
-};
-const monthName = format({ month: "long", year: "numeric" });
-const dayName = format({ month: "short", day: "numeric" });
-
-const shortDay = new Intl.DateTimeFormat("en-US", {
-  month: "short",
-  day: "numeric",
-  timeZone: "UTC",
-});
+const monthName = (date: string) => formatUtcLongMonthYear(new Date(date));
+const dayName = (date: string) => formatUtcShortDay(new Date(date));
 
 const titles = (highlights: Highlight[]) =>
   highlights.map(({ title }) => title);
@@ -293,7 +285,7 @@ function Stop({
                   <Named of={highlight} />
                 </Pointable>
                 {highlight.since && (
-                  <small>{between(highlight, shortDay)}</small>
+                  <small>{between(highlight, utcShortDayFormat)}</small>
                 )}
               </li>
             ))}

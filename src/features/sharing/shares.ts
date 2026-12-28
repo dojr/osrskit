@@ -40,7 +40,7 @@ const shareSecretSchema = z.object({
   id: nonEmptyStringSchema,
   secret: nonEmptyStringSchema,
 });
-const upload = createServerFn({ method: "POST" })
+const createShareFn = createServerFn({ method: "POST" })
   .validator(
     sharedExportSchema.extend({
       minutes: z.number(),
@@ -48,13 +48,13 @@ const upload = createServerFn({ method: "POST" })
     }),
   )
   .handler(({ data }) => createShare(data));
-const download = createServerFn({ method: "GET" })
+const readShareFn = createServerFn({ method: "GET" })
   .validator(shareIdSchema)
   .handler(({ data }) => readShare(data.id));
-const remove = createServerFn({ method: "POST" })
+const deleteShareFn = createServerFn({ method: "POST" })
   .validator(shareSecretSchema)
   .handler(({ data }) => deleteShare(data));
-const removeTimeline = createServerFn({ method: "POST" })
+const deleteTimelineLinkFn = createServerFn({ method: "POST" })
   .validator(shareSecretSchema)
   .handler(({ data }) => deleteLink(data));
 
@@ -70,31 +70,31 @@ export type OwnShare = NewShare & {
 };
 
 const storageKey = "osrskit:shares";
-const listeners = new Set<() => void>();
-function read() {
+const ownSharesListeners = new Set<() => void>();
+function readOwnSharesStorage() {
   try {
     return localStorage.getItem(storageKey) ?? "[]";
   } catch {
     return "[]";
   }
 }
-function parse(text: string): OwnShare[] {
+function parseOwnShares(text: string): OwnShare[] {
   try {
     return JSON.parse(text) ?? [];
   } catch {
     return [];
   }
 }
-function write(shares: OwnShare[]) {
+function writeOwnSharesStorage(shares: OwnShare[]) {
   localStorage.setItem(storageKey, JSON.stringify(shares));
-  listeners.forEach((listener) => listener());
+  ownSharesListeners.forEach((listener) => listener());
 }
-function subscribe(listener: () => void) {
-  listeners.add(listener);
+function subscribeOwnShares(listener: () => void) {
+  ownSharesListeners.add(listener);
   // Fired for changes made in other tabs.
   addEventListener("storage", listener);
   return () => {
-    listeners.delete(listener);
+    ownSharesListeners.delete(listener);
     removeEventListener("storage", listener);
   };
 }
@@ -104,10 +104,14 @@ function subscribe(listener: () => void) {
  * to timelines or those to exports.
  */
 export function useOwnShares(now: number, timelines = false) {
-  const text = useSyncExternalStore(subscribe, read, () => "[]");
+  const text = useSyncExternalStore(
+    subscribeOwnShares,
+    readOwnSharesStorage,
+    () => "[]",
+  );
   return useMemo(
     () =>
-      parse(text).filter(
+      parseOwnShares(text).filter(
         ({ expires, timeline }) => expires > now && !!timeline === timelines,
       ),
     [text, now, timelines],
@@ -116,10 +120,12 @@ export function useOwnShares(now: number, timelines = false) {
 
 /** Remembers a new link, so that it can be deleted here. */
 export const keepShare = (share: OwnShare) =>
-  write([
+  writeOwnSharesStorage([
     share,
     // Expired ones are only needed until here.
-    ...parse(read()).filter(({ expires }) => expires > Date.now()),
+    ...parseOwnShares(readOwnSharesStorage()).filter(
+      ({ expires }) => expires > Date.now(),
+    ),
   ]);
 
 /** Uploads a copy of the export, or of one location in it. */
@@ -135,7 +141,7 @@ export async function shareExport(
     named: character !== undefined,
     place,
   });
-  const share = await upload({
+  const share = await createShareFn({
     data: {
       text: shared,
       modified,
@@ -152,8 +158,12 @@ export async function shareExport(
 
 /** Deletes the shared copy, so that its link stops working. */
 export async function unshare({ id, secret, timeline }: OwnShare) {
-  await (timeline ? removeTimeline : remove)({ data: { id, secret } });
-  write(parse(read()).filter((share) => share.id !== id));
+  await (timeline ? deleteTimelineLinkFn : deleteShareFn)({
+    data: { id, secret },
+  });
+  writeOwnSharesStorage(
+    parseOwnShares(readOwnSharesStorage()).filter((share) => share.id !== id),
+  );
 }
 
 export const shareUrl = ({ id, timeline }: OwnShare) =>
@@ -217,7 +227,7 @@ type Viewed = {
 export function useShare(id: string): Viewed {
   const share = useQuery({
     queryKey: ["share", id],
-    queryFn: () => download({ data: { id } }),
+    queryFn: () => readShareFn({ data: { id } }),
     staleTime: Infinity,
     retry: false,
   });

@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeftRight, ChevronDown } from "lucide-react";
 import { z } from "zod";
 import { optionalAlchParam, optionalNonEmptyParam } from "../shared/schemas";
+import { formatLocalMediumDate, formatLocalShortTime } from "../shared/time";
 import {
   memo,
   useCallback,
@@ -105,9 +106,6 @@ const itemSorts = [
   { value: "quantity", label: "Quantity" },
   { value: "name", label: "Name" },
 ] as const;
-
-const dateLabel = new Intl.DateTimeFormat("en-US", { dateStyle: "medium" });
-const timeLabel = new Intl.DateTimeFormat("en-US", { timeStyle: "short" });
 
 /** Splits "hash-Game Mode". Hashes can start with a minus. */
 function splitCharacter(key: string) {
@@ -286,7 +284,7 @@ const SourceTable = memo(function SourceTable({
             </td>
             <td>{fmt(entry.kills)}</td>
             <td>{fmt(totalValue(entry.items, by))}</td>
-            <td>{entry.last ? dateLabel.format(entry.last) : ""}</td>
+            <td>{entry.last ? formatLocalMediumDate(entry.last) : ""}</td>
           </tr>
         ))}
       </tbody>
@@ -375,8 +373,8 @@ function LatestKills({
         const { time, kc, items } = decodeKill(text);
         const at = time && logTime(time);
         return {
-          date: at ? dateLabel.format(at) : "No date",
-          time: at ? timeLabel.format(at) : "",
+          date: at ? formatLocalMediumDate(at) : "No date",
+          time: at ? formatLocalShortTime(at) : "",
           kc,
           items: sortItems(lootItems(items, entry.name, find), "value", by),
         };
@@ -650,9 +648,9 @@ function LootPage() {
           ? ([
               [
                 "Looted",
-                dateLabel.format(entry.first) +
+                formatLocalMediumDate(entry.first) +
                   " to " +
-                  dateLabel.format(entry.last),
+                  formatLocalMediumDate(entry.last),
               ],
             ] as [string, ReactNode][])
           : []),

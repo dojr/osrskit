@@ -5,6 +5,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { Sprite } from "../storage/storage";
+import { parseWallClock, utcLongDateFormat } from "../../shared/time";
 import { coins, itemTier, type Highlight } from "./timeline";
 
 /** Finds the ID of an item's icon by its name, once they are known. */
@@ -35,17 +36,12 @@ export function Named({ of: { title, item, value } }: { of: Highlight }) {
   );
 }
 
-const fullDay = new Intl.DateTimeFormat("en-US", {
-  dateStyle: "long",
-  timeZone: "UTC",
-});
-
 /** Such as "February 7 to 28, 2026", or one day if it was within that. */
 export const between = (
   { shot, since }: Highlight,
   format: Intl.DateTimeFormat,
 ) => {
-  const to = new Date(shot.taken + "Z");
+  const to = parseWallClock(shot.taken);
   return (
     format
       .formatRange(since ? new Date(since) : to, to)
@@ -71,7 +67,7 @@ export function Pointable({
 }) {
   const { shot, title, value } = of;
   const worth = value && coins(value);
-  const date = between(of, fullDay);
+  const date = between(of, utcLongDateFormat);
   return (
     <Tooltip>
       <TooltipTrigger

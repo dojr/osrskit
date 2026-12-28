@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useSyncExternalStore } from "react";
 import { createServerFn } from "@tanstack/react-start";
+import pLimit from "p-limit";
 import { z } from "zod";
 import {
   endSession,
@@ -53,30 +54,34 @@ export type SavedCharacter = SavedExport & {
 };
 
 // What the server is sent can be anything, whatever its type says.
-const fetchAccount = createServerFn({ method: "GET" }).handler(() =>
+const fetchAccountFn = createServerFn({ method: "GET" }).handler(() =>
   readAccount(),
 );
 const characterSchema = z.object({ character: z.string() });
-const upload = createServerFn({ method: "POST" })
+const saveExportFn = createServerFn({ method: "POST" })
   .validator(sharedExportSchema.extend({ add: z.boolean() }))
   .handler(({ data }) => saveExport(data));
-const uploadRenamed = createServerFn({ method: "POST" })
+const renameCharacterFn = createServerFn({ method: "POST" })
   .validator(sharedExportSchema.extend({ from: z.string() }))
   .handler(({ data }) => rename(data));
-const download = createServerFn({ method: "GET" })
+const readExportFn = createServerFn({ method: "GET" })
   .validator(characterSchema)
   .handler(({ data }) => readExport(data.character));
-const remove = createServerFn({ method: "POST" })
+const removeExportFn = createServerFn({ method: "POST" })
   .validator(characterSchema)
   .handler(({ data }) => removeExport(data.character));
-const connect = createServerFn({ method: "POST" })
+const addWebhookFn = createServerFn({ method: "POST" })
   .validator(z.object({ name: playerNameSchema, zone: ianaTimeZoneSchema }))
   .handler(({ data }) => addWebhook(data));
-const disconnect = createServerFn({ method: "POST" })
+const removeWebhookFn = createServerFn({ method: "POST" })
   .validator(z.object({ id: z.string() }))
   .handler(({ data }) => removeWebhook(data.id));
-const leave = createServerFn({ method: "POST" }).handler(() => endSession());
-const erase = createServerFn({ method: "POST" }).handler(() => removeAccount());
+const endSessionFn = createServerFn({ method: "POST" }).handler(() =>
+  endSession(),
+);
+const removeAccountFn = createServerFn({ method: "POST" }).handler(() =>
+  removeAccount(),
+);
 
 const accountQueryKey = ["account"] as const;
 // Another device's exports show up after this long, or on coming back to the
@@ -121,22 +126,20 @@ const getAccount = () =>
 
 /** Goes up whenever the account is known again, as a download may be too late. */
 let version = 0;
-let matching = false;
-let queue: Promise<unknown> = Promise.resolve();
+let syncingLocalFiles = false;
+const accountQueue = pLimit(1);
 
 /**
  * Asks something that is answered with the account as it is after it. One at a
  * time, so that the last answer is the latest.
  */
 async function runSerialized(request: () => Promise<Account | null>) {
-  const asked = queue.then(request);
-  queue = asked.catch(() => {});
-  const account = await asked;
+  const account = await accountQueue(request);
   version++;
   return account;
 }
 
-async function change(request: () => Promise<Account | null>) {
+async function enqueueAccountMutation(request: () => Promise<Account | null>) {
   const account = await runSerialized(request);
   getQueryClient().setQueryData(accountQueryKey, account);
   updateUi({ syncFailed: false });
@@ -150,7 +153,7 @@ export function useAccount() {
   );
   const query = useQuery({
     queryKey: accountQueryKey,
-    queryFn: () => runSerialized(() => fetchAccount()),
+    queryFn: () => runSerialized(() => fetchAccountFn()),
     enabled: typeof window !== "undefined",
     staleTime: 10_000,
     refetchInterval: (q) =>
@@ -172,13 +175,13 @@ export function useAccount() {
 export function showAccount(open: boolean) {
   updateUi({ open, loginFailed: false });
   // Dink may have sent something meanwhile.
-  if (open && getAccount()) void sync();
+  if (open && getAccount()) void refreshAccount();
 }
 
 /** Makes what is open here and what is saved the same, newest exports first. */
-async function match() {
-  if (matching) return;
-  matching = true;
+async function syncAccountWithLocalFiles() {
+  if (syncingLocalFiles) return;
+  syncingLocalFiles = true;
   try {
     while (true) {
       const account = getAccount();
@@ -193,22 +196,24 @@ async function match() {
       if (!next) break;
       if ("save" in next) {
         const { text, modified } = next.save;
-        await change(() => upload({ data: { text, modified, add: false } }));
+        await enqueueAccountMutation(() =>
+          saveExportFn({ data: { text, modified, add: false } }),
+        );
         continue;
       }
       const id = version;
-      const saved = await download({ data: next.open });
+      const saved = await readExportFn({ data: next.open });
       // It may not be theirs to see anymore.
       if (id !== version) continue;
       if (saved) await openOnline(saved);
       // Another device removed it.
-      else await change(fetchAccount);
+      else await enqueueAccountMutation(fetchAccountFn);
     }
   } catch {
     // The next sync tries again.
     updateUi({ syncFailed: true });
   } finally {
-    matching = false;
+    syncingLocalFiles = false;
   }
 }
 
@@ -217,7 +222,7 @@ const closeOthers = () =>
   closeOnline(getAccount()?.characters.map(({ character }) => character));
 
 /** Looks up what is saved, and brings both sides up to date. */
-async function sync() {
+async function refreshAccount() {
   await getQueryClient().refetchQueries({ queryKey: accountQueryKey });
 }
 
@@ -248,7 +253,7 @@ export function startAccount() {
       // Nothing is saved until they choose what, so this asks.
       if (account?.characters.length === 0) updateUi({ open: true });
     }
-    void closeOthers().then(match);
+    void closeOthers().then(syncAccountWithLocalFiles);
   };
 
   queryClient.getQueryCache().subscribe((event) => {
@@ -268,17 +273,17 @@ export function startAccount() {
   subscribeFiles(() => {
     const state = queryClient.getQueryState<Account | null>(accountQueryKey);
     if (state?.data && state.status !== "error" && !uiState.syncFailed) {
-      void match();
+      void syncAccountWithLocalFiles();
     }
   });
 }
 
 /** Does what the visitor asked. If it fails, they may not be logged in anymore. */
-async function act(request: () => Promise<Account | null>) {
+async function runAccountAction(request: () => Promise<Account | null>) {
   try {
-    await change(request);
+    await enqueueAccountMutation(request);
   } catch (error) {
-    void sync();
+    void refreshAccount();
     throw error;
   }
   await closeOthers();
@@ -289,8 +294,10 @@ export async function saveCharacter(id: string) {
   const player = (await openPlayers()).find((player) => player.id === id);
   if (!player) return;
   const { text, modified } = player;
-  await act(() => upload({ data: { text, modified, add: true } }));
-  await match();
+  await runAccountAction(() =>
+    saveExportFn({ data: { text, modified, add: true } }),
+  );
+  await syncAccountWithLocalFiles();
 }
 
 /** Saves a character as the new name of one that is saved already. */
@@ -298,21 +305,23 @@ export async function renameCharacter(id: string, from: string) {
   const player = (await openPlayers()).find((player) => player.id === id);
   if (!player) return;
   const { text, modified } = player;
-  await act(() => uploadRenamed({ data: { text, modified, from } }));
-  await match();
+  await runAccountAction(() =>
+    renameCharacterFn({ data: { text, modified, from } }),
+  );
+  await syncAccountWithLocalFiles();
 }
 
 /** Deletes a character from the account. An open file of theirs stays open. */
 export const removeCharacter = (character: string) =>
-  act(() => remove({ data: { character } }));
+  runAccountAction(() => removeExportFn({ data: { character } }));
 
 /** Asks again what is in the account, such as after adding screenshots. */
-export const reloadAccount = () => sync();
+export const reloadAccount = () => refreshAccount();
 
 /** Creates a link that Dink can send a character's screenshots to. */
 export const createWebhook = (name: string) =>
-  act(() =>
-    connect({
+  runAccountAction(() =>
+    addWebhookFn({
       data: {
         name,
         zone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
@@ -320,17 +329,18 @@ export const createWebhook = (name: string) =>
     }),
   );
 export const deleteWebhook = (id: string) =>
-  act(() => disconnect({ data: { id } }));
+  runAccountAction(() => removeWebhookFn({ data: { id } }));
 export const webhookUrl = ({ token }: Webhook) =>
   location.origin + "/dink/" + token;
 
 /** Logs out this browser, which then no longer has what is only saved online. */
-export const logOut = () => act(async () => (await leave(), null));
+export const logOut = () =>
+  runAccountAction(async () => (await endSessionFn(), null));
 
 /** Deletes the account and everything saved to it. Open files stay open. */
 export const deleteAccount = () =>
-  act(async () => {
-    while (!(await erase()));
+  runAccountAction(async () => {
+    while (!(await removeAccountFn()));
     return null;
   });
 

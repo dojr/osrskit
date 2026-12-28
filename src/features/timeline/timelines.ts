@@ -71,7 +71,7 @@ const copyAboutSchema = z.object({
   hash: sha256Schema,
   edits: z.string().max(5000),
 });
-const makeLink = createServerFn({ method: "POST" })
+const createTimelineLinkFn = createServerFn({ method: "POST" })
   .validator(
     sharedTimelineSchema.extend({
       // It can also be the name of a special world.
@@ -80,29 +80,31 @@ const makeLink = createServerFn({ method: "POST" })
     }),
   )
   .handler(({ data }) => createLink(data));
-const put = createServerFn({ method: "POST" })
+const publishTimelineFn = createServerFn({ method: "POST" })
   .validator(sharedTimelineSchema.extend({ name: playerNameSchema }))
   .handler(({ data }) => publish(data));
-const take = createServerFn({ method: "POST" })
+const unpublishTimelineFn = createServerFn({ method: "POST" })
   .validator(namedSchema)
   .handler(({ data }) => unpublish(data.name));
-const own = createServerFn({ method: "GET" })
+const readOwnTimelineFn = createServerFn({ method: "GET" })
   .validator(namedSchema)
   .handler(({ data }) => readOwnPage(data.name));
-const start = createServerFn({ method: "POST" })
+const startNameCheckFn = createServerFn({ method: "POST" })
   .validator(namedSchema)
   .handler(({ data }) => startCheck(data.name));
-const finish = createServerFn({ method: "POST" })
+const finishNameCheckFn = createServerFn({ method: "POST" })
   .validator(namedSchema)
   .handler(({ data }) => finishCheck(data.name));
-const maxed = createServerFn({ method: "GET" })
+const lookupMaxedFn = createServerFn({ method: "GET" })
   .validator(namedSchema)
   .handler(({ data }) => lookUpMaxed(data.name));
-const nines = createServerFn({ method: "GET" })
+const lookup99sFn = createServerFn({ method: "GET" })
   .validator(namedSchema)
   .handler(({ data }) => lookUp99s(data.name));
-const copies = createServerFn({ method: "GET" }).handler(() => listCopies());
-const add = createServerFn({ method: "POST" })
+const listCopiesFn = createServerFn({ method: "GET" }).handler(() =>
+  listCopies(),
+);
+const addCopyFn = createServerFn({ method: "POST" })
   .validator((data: FormData) => {
     if (!(data instanceof FormData)) throw Error("Invalid request");
     const about = copyAboutSchema.parse({
@@ -120,37 +122,41 @@ const add = createServerFn({ method: "POST" })
     throw Error("Invalid request");
   })
   .handler(({ data }) => addCopy(data.about, data.files));
-const find = createServerFn({ method: "GET" })
+const findTimelineFn = createServerFn({ method: "GET" })
   .validator(z.union([z.object({ id: z.string() }), namedSchema]))
   .handler(({ data }) => findTimeline(data));
 
 /** The page of a name, or null if there is none. */
 export const findPage = async (name: string) =>
-  isPlayerName(name) ? find({ data: { name } }) : null;
+  isPlayerName(name) ? findTimelineFn({ data: { name } }) : null;
 /** What a link shows, or null once it does not work anymore. */
-export const findLink = (id: string) => find({ data: { id } });
+export const findLink = (id: string) => findTimelineFn({ data: { id } });
 
-export const readPage = (name: string) => own({ data: { name } });
-export const publishPage = (data: Shared & { name: string }) => put({ data });
-export const takeDownPage = (name: string) => take({ data: { name } });
-export const beginCheck = (name: string) => start({ data: { name } });
+export const readPage = (name: string) => readOwnTimelineFn({ data: { name } });
+export const publishPage = (data: Shared & { name: string }) =>
+  publishTimelineFn({ data });
+export const takeDownPage = (name: string) =>
+  unpublishTimelineFn({ data: { name } });
+export const beginCheck = (name: string) =>
+  startNameCheckFn({ data: { name } });
 export const readWhenMaxed = async (name: string) =>
-  isPlayerName(name) ? maxed({ data: { name } }) : null;
+  isPlayerName(name) ? lookupMaxedFn({ data: { name } }) : null;
 export const read99s = async (name: string) =>
-  isPlayerName(name) ? nines({ data: { name } }) : [];
-export const endCheck = (name: string) => finish({ data: { name } });
+  isPlayerName(name) ? lookup99sFn({ data: { name } }) : [];
+export const endCheck = (name: string) =>
+  finishNameCheckFn({ data: { name } });
 
 /** Creates a link, which this browser can then delete again. */
 export async function shareTimeline(
   data: Shared & { name?: string; minutes: number },
 ) {
-  const share = await makeLink({ data });
+  const share = await createTimelineLinkFn({ data });
   keepShare({ ...share, character: data.name, timeline: true });
 }
 
-export const readCopies = () => copies();
+export const readCopies = () => listCopiesFn();
 export const sendCopy = (form: FormData, signal: AbortSignal) =>
-  add({ data: form, signal });
+  addCopyFn({ data: form, signal });
 
 export const pagePath = (name: string) =>
   "/timeline/" + encodeURIComponent(name.replaceAll(" ", "_"));

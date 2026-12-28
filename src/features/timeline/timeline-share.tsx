@@ -22,7 +22,12 @@ import { writeTimeline } from "./shared-timeline";
 import { lifetimes, useOwnShares } from "../sharing/shares";
 import { OptionSelect } from "../../shared/shell";
 import { fmt } from "../storage/storage";
-import { duration, timeLeft, useNow } from "../../shared/time";
+import {
+  duration,
+  formatLocalLongDate,
+  timeLeft,
+  useNow,
+} from "../../shared/time";
 import type { Highlight, Timeline } from "./timeline";
 import {
   beginCheck,
@@ -38,7 +43,6 @@ import {
   type OwnPage,
 } from "./timelines";
 
-const day = new Intl.DateTimeFormat("en-US", { dateStyle: "long" });
 const list = new Intl.ListFormat("en");
 
 /** The pictures on the map that are in the account, each once. */
@@ -345,7 +349,7 @@ function OwnPageSection({ name, sharing }: { name: string; sharing: Sharing }) {
             <>
               <p>
                 {page.published
-                  ? `Published ${day.format(page.published)}. What came after isn't on it until you update it.`
+                  ? `Published ${formatLocalLongDate(page.published)}. What came after isn't on it until you update it.`
                   : `You've shown that ${name} is yours. Anyone can see the page once you publish it.`}
               </p>
               <div className="share-actions">
