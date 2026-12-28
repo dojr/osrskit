@@ -8,7 +8,7 @@ const isPng = async (file: File) => {
 };
 
 /** Draws a picture, at most as wide as asked for. */
-function draw(bitmap: ImageBitmap, maxWidth = bitmap.width) {
+function draw(bitmap: Drawn, maxWidth = bitmap.width) {
   const scale = Math.min(1, maxWidth / bitmap.width);
   const canvas = new OffscreenCanvas(
     Math.round(bitmap.width * scale),
@@ -20,18 +20,20 @@ function draw(bitmap: ImageBitmap, maxWidth = bitmap.width) {
   return canvas;
 }
 
-/** The picture and thumbnail that are kept, or the file if this one cannot. */
+type Drawn = ImageBitmap | OffscreenCanvas;
+/** The picture and thumbnail that are kept, or nothing if this browser cannot. */
+export async function encodePictures(drawn: Drawn) {
+  const [picture, thumbnail] = await Promise.all([
+    draw(drawn).convertToBlob({ type: "image/webp", quality: 0.9 }),
+    draw(drawn, 480).convertToBlob({ type: "image/webp", quality: 0.8 }),
+  ]);
+  // Browsers make a PNG instead of what they do not know.
+  return picture.type === "image/webp" ? { picture, thumbnail } : undefined;
+}
 async function makePictures(file: File): Promise<Record<string, Blob>> {
   const bitmap = await createImageBitmap(file);
   try {
-    const [picture, thumbnail] = await Promise.all([
-      draw(bitmap).convertToBlob({ type: "image/webp", quality: 0.9 }),
-      draw(bitmap, 480).convertToBlob({ type: "image/webp", quality: 0.8 }),
-    ]);
-    // Browsers make a PNG instead of what they do not know.
-    return picture.type === "image/webp"
-      ? { picture, thumbnail }
-      : { original: file };
+    return (await encodePictures(bitmap)) ?? { original: file };
   } finally {
     bitmap.close();
   }
@@ -58,10 +60,14 @@ const pause = (ms: number, signal: AbortSignal) =>
     });
   });
 
-async function send(form: FormData, signal: AbortSignal) {
+/** Asks for something until it works, unless it never will. */
+export async function patiently<T>(
+  request: () => Promise<T>,
+  signal: AbortSignal,
+) {
   for (let failed = 0; ;)
     try {
-      return await sendUpload({ data: form, signal });
+      return await request();
     } catch (error) {
       if (signal.aborted) throw error;
       // It is only so many a minute, so the rest wait for the next one.
@@ -120,8 +126,11 @@ export async function uploadShots(
         form.set("about", JSON.stringify(about));
         for (const [name, blob] of Object.entries(await makePictures(file)))
           form.set(name, blob);
-        if ((await send(form, signal)) === "saved")
-          report({ saved: progress.saved + 1 });
+        const result = await patiently(
+          () => sendUpload({ data: form, signal }),
+          signal,
+        );
+        if (result === "saved") report({ saved: progress.saved + 1 });
         else report({ rejected: [...progress.rejected, shot] });
       } catch (error) {
         if (signal.aborted) return;

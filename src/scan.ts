@@ -55,6 +55,27 @@ export const scanQuestions = {
   },
 };
 
+/**
+ * For copies made to share, where the browser covered the chat and names. The
+ * covers are not taken for something pasted then. Numbers are in the README.
+ */
+export const copyQuestions = {
+  ...scanQuestions,
+  questions: {
+    ...scanQuestions.questions,
+    pasted: {
+      ...scanQuestions.questions.pasted,
+      instructions:
+        "Apart from plain dark rectangles that hide something, has a photo, drawing, website or other unrelated picture been pasted on top of part of the first image?",
+      criteria: {
+        ...scanQuestions.questions.pasted.criteria,
+        false:
+          "Everything visible belongs to one game client, including its panels, item icons and plugin overlays, or is a plain dark rectangle without anything on it",
+      },
+    },
+  },
+};
+
 const parts = ["pasted", "real", "sexual", "gore", "match"] as const;
 /** Each from 0 to 1. */
 export type Scores = Record<"osrs" | (typeof parts)[number], number>;

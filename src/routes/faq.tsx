@@ -399,6 +399,56 @@ const sections: { title: string; questions: [string, ReactNode][] }[] = [
         </>,
       ],
       [
+        "Does the timeline upload my screenshots?",
+        <>
+          <p>
+            No. If you choose RuneLite's folder, the{" "}
+            <Link to="/timeline">Timeline</Link> goes by the names of your
+            screenshots, which say what happened and when. Your browser reads
+            those names, keeps them, and shows the pictures from your own
+            computer. You don't need to log in for it.
+          </p>
+          <p>
+            If you are logged in, it also uses the screenshots in your account,
+            so you can see it on your phone as well. Only you can see it, unless
+            you share it. What is in both counts once.
+          </p>
+          <p>
+            It only knows what there is a screenshot of, so a level or death
+            without one is missing. If you changed your name, press{" "}
+            <b>Sources</b> and tick your old ones. <b>Remove folder</b> is there
+            as well.
+          </p>
+        </>,
+      ],
+      [
+        "How do I show others my timeline?",
+        <>
+          <p>
+            Press <b>Share</b> on the <Link to="/timeline">Timeline</Link>. A
+            link works for up to 24 hours and needs no account. If you log in,
+            your character can also have a page that stays, with their name in
+            its address.
+          </p>
+          <p>
+            For that page, you first show that the character is yours. We pick
+            two skills, you gain a little XP in both and log out, and we look
+            for it on the hiscores. We never ask for your password or anything
+            else of your game account.
+          </p>
+          <p>
+            Your pictures are only shown if you choose to. Others get copies
+            with the chat, title bar and side panel hidden. Press a picture to
+            hide more or less of it, or to leave it out. Look through them
+            first, as names can be elsewhere too.
+          </p>
+          <p>
+            Press <b>Update page</b> to add what happened since, or{" "}
+            <b>Take down</b> to remove it.
+          </p>
+        </>,
+      ],
+      [
         "Can my screenshots be added by themselves?",
         <>
           <p>

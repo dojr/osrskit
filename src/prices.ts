@@ -44,12 +44,16 @@ async function loadPrices() {
   return { prices, alchs };
 }
 
+/** The game does not always agree with itself, such as on "Blue moon spear" and "Blue Moon spear". */
+const sameCase = (name: string) => name.toLowerCase();
+
 function lookup(prices: Price[]) {
   const byId = new Map<string, number>();
   const byName = new Map<string, number | undefined>();
   const ids = new Map<string, string>();
-  for (const { id, name, price } of prices) {
+  for (const { id, name: written, price } of prices) {
     const idStr = String(id);
+    const name = sameCase(written);
     // Items sharing a name (e.g. charged/uncharged variants) still share a usable icon.
     if (!ids.has(name)) ids.set(name, idStr);
     if (!Number.isFinite(price) || price <= 0) continue;
@@ -59,13 +63,17 @@ function lookup(prices: Price[]) {
   }
   return {
     price: (id: string, name: string) =>
-      faceValue(id) ?? byId.get(id) ?? byName.get(name),
+      faceValue(id) ?? byId.get(id) ?? byName.get(sameCase(name)),
     /** An icon ID for this item name, falling back to uncharged/empty tradeable variants. */
-    id: (name: string) =>
-      ids.get(name) ??
-      ids.get(name + " (u)") ??
-      ids.get(name + " (uncharged)") ??
-      ids.get(name + " (empty)"),
+    id: (written: string) => {
+      const name = sameCase(written);
+      return (
+        ids.get(name) ??
+        ids.get(name + " (u)") ??
+        ids.get(name + " (uncharged)") ??
+        ids.get(name + " (empty)")
+      );
+    },
   };
 }
 
@@ -132,6 +140,17 @@ const getNames = () =>
       if (!("995" in all)) names = undefined;
       return all;
     }));
+
+/** Finds an item's ID by its name, also for those that cannot be traded. */
+export async function loadIds() {
+  const ids = new Map<string, string>();
+  // From the lowest. Later ones are mostly notes, recolors and other variants.
+  for (const [id, written] of Object.entries(await getNames())) {
+    const name = sameCase(written);
+    if (!ids.has(name)) ids.set(name, id);
+  }
+  return (name: string) => ids.get(sameCase(name));
+}
 
 /** Every item by ID, for loot, which does not come with values. */
 export async function loadItems(): Promise<ItemList> {

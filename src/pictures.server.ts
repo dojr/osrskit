@@ -13,6 +13,12 @@ export const pictureKeys = (user: string, hash: string) => [
   originalKey(user, hash),
 ];
 
+/** Where a copy that others may see is, and its thumbnail. */
+export const copyKeys = (user: string, id: string) => [
+  `${user}/shared/${id}.webp`,
+  `${user}/shared/${id}-thumb.webp`,
+];
+
 /** Turns a PNG or JPEG into the picture and thumbnail that are kept. */
 export async function convertPicture(file: Blob) {
   const [info, ...pictures] = await Promise.all([

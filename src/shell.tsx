@@ -27,6 +27,7 @@ const pages = [
   { to: "/storage-log", label: "Storage Log" },
   { to: "/ships", label: "Ships" },
   { to: "/loot", label: "Loot" },
+  { to: "/timeline", label: "Timeline" },
 ] as const;
 const screenshotsPage = { to: "/screenshots", label: "Screenshots" } as const;
 const aboutPages = [
@@ -47,6 +48,7 @@ export function Shell({
   fromExport,
   footer,
   closable,
+  windowless,
   className,
   children,
 }: {
@@ -61,6 +63,8 @@ export function Shell({
   /** Shown under the window, on pages that are not from the export. */
   footer?: ReactNode;
   closable?: boolean;
+  /** Leaves out the window, for pages with a look of their own. */
+  windowless?: boolean;
   className?: string;
   children: ReactNode;
 }) {
@@ -106,23 +110,27 @@ export function Shell({
       </header>
       {fromExport && (share ? <ShareNotice /> : <FileNotice />)}
       <main>
-        <Window className="page-window">
-          <WindowHeader
-            start={search}
-            end={
-              closable && (
-                <WindowClose
-                  onClick={() =>
-                    navigate({ to: "/storage-log", search: { share } })
-                  }
-                />
-              )
-            }
-          >
-            {title}
-          </WindowHeader>
-          <div className="window-content">{children}</div>
-        </Window>
+        {windowless ? (
+          children
+        ) : (
+          <Window className="page-window">
+            <WindowHeader
+              start={search}
+              end={
+                closable && (
+                  <WindowClose
+                    onClick={() =>
+                      navigate({ to: "/storage-log", search: { share } })
+                    }
+                  />
+                )
+              }
+            >
+              {title}
+            </WindowHeader>
+            <div className="window-content">{children}</div>
+          </Window>
+        )}
       </main>
       {fromExport && (share ? <ShareStatus id={share} /> : <FileStatus />)}
       {footer && <footer>{footer}</footer>}

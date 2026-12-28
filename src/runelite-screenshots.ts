@@ -159,7 +159,10 @@ const millions = (value: number) =>
   value >= 1_000_000 ? Math.min(95, 50 + 20 * Math.log10(value / 1e6)) : 0;
 
 /** How much someone would want to keep it, up to 100. */
-function worth({ kind, title, number, value }: Shot, price: PriceOf) {
+export function worth(
+  { kind, title, number, value }: ShotEvent,
+  price: PriceOf,
+) {
   switch (kind) {
     case "pet":
       return 100;
@@ -183,7 +186,7 @@ function worth({ kind, title, number, value }: Shot, price: PriceOf) {
 }
 
 /** What one of an item is worth, if that is known. */
-type PriceOf = (name: string) => number | undefined;
+export type PriceOf = (name: string) => number | undefined;
 
 /** The ones most worth keeping, the best first, without near duplicates. */
 export function suggestShots(shots: Shot[], price: PriceOf) {
