@@ -111,7 +111,10 @@ const safeMessages: [RegExp, (...found: string[]) => string][] = [
     /^(Discord|The hiscores) answered (\d{3})\b/,
     (_, who, status) => `${who} answered ${status}`,
   ],
-  [/^List unavailable:/, () => "List unavailable"],
+  [
+    /^List unavailable \((\d{3})\):/,
+    (_, status) => `List unavailable (${status})`,
+  ],
   [
     /^(The picture has no size|The scan gave no scores|Network connection lost)\.?$/,
     (_, what) => what,

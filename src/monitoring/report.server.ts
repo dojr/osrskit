@@ -8,8 +8,14 @@ import {
 import { nodeStackLineParser, ServerRuntimeClient } from "@sentry/core/server";
 import { getRequest } from "@tanstack/react-start/server";
 import { classifyServerError } from "../shared/server-error";
-import { eventFilter, routeOf, sdkOptions, type Context } from "./event";
-import { isBadCall, isUnsettled, settle } from "./faults";
+import {
+  eventFilter,
+  routeOf,
+  safeMessage,
+  sdkOptions,
+  type Context,
+} from "./event";
+import { isBadCall, isCall, isUnsettled, settle } from "./faults";
 import { limitReached, Outages } from "./outages";
 
 /** Filled in by `vite.config.ts`, and empty in a build without reporting. */
@@ -95,8 +101,13 @@ const outages = new Outages(async (key, seconds) => {
 export function reportOutage(outage: string, error: unknown, context: Context) {
   settle(error);
   if (!isOn()) return;
+  // The same thing can fail in several ways, and one must not hide another.
+  const kind =
+    outage.startsWith("d1-") || !(error instanceof Error)
+      ? ""
+      : `/${error.name}/${encodeURIComponent(safeMessage(error.message))}`;
   inBackground(
-    outages.failed(outage).then((news) => {
+    outages.failed(outage + kind).then((news) => {
       if (news) send(error, { ...context, outage });
     }),
   );
@@ -127,7 +138,9 @@ export function reportLoggedErrors() {
     const error = parts.find(isUnsettled);
     if (!error) return;
     const request = currentRequest();
-    if (request && isBadCall(request)) settle(error);
+    if (request && isBadCall(request, error)) return;
+    if (request && isCall(request))
+      return reportServerError(error, { surface: "server-function" });
     const route = request && routeOf(new URL(request.url).pathname);
     reportServerError(error, { surface: "ssr", route });
   };

@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { onBroken } from "../on-broken";
 import { refusal } from "../monitoring/faults";
 
 /** As bad as errors come, with what must not be sent all over it. */
@@ -47,6 +48,7 @@ function Fault() {
       );
     if (how === "function" || how === "refusal")
       void onServer({ data: { how } });
+    if (how === "broken") void onBroken();
     if (how === "offline") void fetch("http://127.0.0.1:1/s3cretMarker");
   }, [how]);
   return (

@@ -50,7 +50,9 @@ test("a daily limit is reported once a day, by one copy", async () => {
   state.now = Date.UTC(2026, 11, 28, 23, 59);
   assert.equal(await one.failed("d1-reads"), false);
   assert.equal(await copy().failed("d1-reads"), false, "a new copy");
-  state.now = Date.UTC(2026, 11, 29);
+  state.now = Date.UTC(2026, 11, 29, 0, 1);
+  assert.equal(await one.failed("d1-reads"), false, "still the day before");
+  state.now = Date.UTC(2026, 11, 29, 0, 5);
   assert.equal(await two.failed("d1-reads"), true, "the next day");
   assert.equal(await one.failed("d1-reads"), false);
 });

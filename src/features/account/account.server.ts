@@ -173,7 +173,7 @@ async function askDiscord<T>(path: string, init: RequestInit): Promise<T> {
     const error = Error(`Discord answered ${response.status} to ${path}`);
     // It answers 400 to a code that is not from this login or was used before.
     if (response.status === 400) throw settle(error);
-    reportOutage(`discord-${response.status}`, error, {
+    reportOutage("discord", error, {
       surface: "handled",
       operation: "askDiscord",
     });

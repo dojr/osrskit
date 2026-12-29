@@ -17,7 +17,7 @@ async function fetchList(
   } as RequestInit);
   if (!response.ok) {
     const outage = "list-" + name;
-    const error = new Error("List unavailable: " + url);
+    const error = new Error(`List unavailable (${response.status}): ${url}`);
     reportOutage(outage, error, { surface: "handled", operation: outage });
     throw error;
   }

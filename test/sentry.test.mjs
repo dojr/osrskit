@@ -48,6 +48,23 @@ export function makeSite() {
     join(root, "test/fixtures/sentry-fault.tsx"),
     join(site, "src/routes/fault.tsx"),
   );
+  // Fails as soon as the server function that uses it is loaded, which has a file
+  // of its own as it takes all others in there down with it.
+  writeFileSync(
+    join(site, "src/on-broken.ts"),
+    `import { createServerFn } from "@tanstack/react-start";
+import { broken } from "./broken";
+
+export const onBroken = createServerFn({ method: "POST" }).handler(() => broken);
+`,
+  );
+  writeFileSync(
+    join(site, "src/broken.ts"),
+    `export const broken: string = (() => {
+  throw new TypeError("${secret} of broken"); // fault: broken
+})();
+`,
+  );
   const edit = (file, from, to) => {
     const text = readFileSync(join(site, file), "utf8");
     assert(text.includes(from), `${file} has no ${from}`);
@@ -74,6 +91,9 @@ function original(site, part, { filename, lineno, colno }) {
   const lines = readFileSync(join(site, source), "utf8").split("\n");
   return { source, line: lines[found.originalLine] };
 }
+
+/** As the site's own calls are, which all others are refused for. */
+const sameOrigin = { headers: { "Sec-Fetch-Site": "same-origin" } };
 
 const settings = (enabled, dsn) => ({
   ...process.env,
@@ -247,6 +267,8 @@ test("what is reported to Sentry", { timeout: 400_000 }, async (t) => {
         ["/%E0%A4%A"],
         ["/_serverFn/"],
         ["/_serverFn/" + secret],
+        ["/_serverFn/__proto__", sameOrigin],
+        ["/_serverFn/" + "a".repeat(64), sameOrigin],
         ["/_serverFn/x?payload={"],
         ["/dink/" + secret, { method: "POST", body: "{" }],
         ["/convert", { method: "POST" }],
@@ -273,11 +295,11 @@ test("what is reported to Sentry", { timeout: 400_000 }, async (t) => {
       const { result, events } = await reports(async () => {
         const answers = [];
         for (const id of ids) {
-          const send = async (query, init) => {
+          const send = async (query, { type, ...init } = {}) => {
             const headers = {
               "Sec-Fetch-Site": "same-origin",
               "x-tsr-serverfn": "true",
-              "Content-Type": "application/json",
+              "Content-Type": type ?? "application/json",
             };
             const path = `/_serverFn/${id}${query}`;
             const response = await ask(path, { ...init, headers });
@@ -285,8 +307,12 @@ test("what is reported to Sentry", { timeout: 400_000 }, async (t) => {
             await response.text();
           };
           const wrong = JSON.stringify({ data: { id: secret } });
-          for (const body of ["", "{", "{}", "[]", "null", wrong])
+          const unknown = JSON.stringify({ t: { t: 10 }, f: 127, m: [] });
+          for (const body of ["", "{", "{}", "[]", "null", wrong, unknown])
             await send("", { method: "POST", body });
+          const form = "multipart/form-data";
+          for (const type of [form, form + "; boundary=a"])
+            await send("", { method: "POST", body: "x", type });
           await send("");
           for (const payload of ["{", "{}", "[]", wrong])
             await send("?payload=" + encodeURIComponent(payload));
@@ -294,7 +320,12 @@ test("what is reported to Sentry", { timeout: 400_000 }, async (t) => {
         return answers;
       });
       assert(result.includes(500), "some of it is refused");
-      assert.deepEqual(events, []);
+      // Except for the one that does not load, whatever it is sent.
+      assert.equal(events.length, 1, JSON.stringify(events, null, 1));
+      assert.equal(events[0].tags.surface, "server-function");
+      const { frames } = events[0].exception.values.at(-1).stacktrace;
+      const { source } = original(site, "bundle", frames.at(-1));
+      assert.equal(source, "src/broken.ts");
     },
   );
 
@@ -409,6 +440,7 @@ test("what is reported to Sentry", { timeout: 400_000 }, async (t) => {
         ["query", "browser", "query"],
         ["rejection", "browser", "window"],
         ["function", "server", "server-function"],
+        ["broken", "server", "server-function"],
         ["render", "server", "ssr"],
         ["late", "server", "ssr"],
         // The browser fails these again.
@@ -437,8 +469,7 @@ test("what is reported to Sentry", { timeout: 400_000 }, async (t) => {
         if (!from) continue;
         const { frames } = events[0].exception.values.at(-1).stacktrace;
         const part = from === "browser" ? "assets" : "bundle";
-        const { source, line } = original(site, part, frames.at(-1));
-        assert.equal(source, "src/routes/fault.tsx");
+        const { line } = original(site, part, frames.at(-1));
         assert.match(line, new RegExp(`fault: ${how}$`));
       }
       await t.test("an SDK that did not load is tried again", async () => {

@@ -31,7 +31,11 @@ export default createServerEntry({
     } catch (error) {
       const route = routeOf(new URL(request.url).pathname);
       // The visitor left, or asked for a server function that there is not.
-      if (request.signal.aborted || isBadCall(request)) settle(error);
+      if (
+        request.signal.aborted ||
+        (error instanceof Error && isBadCall(request, error))
+      )
+        settle(error);
       reportServerError(error, {
         surface: "worker",
         route,

@@ -119,7 +119,7 @@ test("messages are only kept as far as they cannot quote anything", () => {
     [`Minified React error #418; visit https://react.dev/${secret}`]:
       "React error #418",
     [`Discord answered 503 to /${secret}`]: "Discord answered 503",
-    [`List unavailable: https://${secret}`]: "List unavailable",
+    [`List unavailable (503): https://${secret}`]: "List unavailable (503)",
   };
   for (const [message, expected] of Object.entries(says)) {
     assert.equal(safeMessage(message), expected);

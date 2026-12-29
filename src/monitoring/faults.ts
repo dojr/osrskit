@@ -50,13 +50,27 @@ const called = new WeakSet<Request>();
 /** Notes that a request got as far as the server function that it is for. */
 export const calledFunction = (request: Request) => void called.add(request);
 
+export const isCall = (request: Request) =>
+  new URL(request.url).pathname.startsWith("/_serverFn/");
+
 /**
- * Whether a request is for a server function and did not get that far, so that
- * what went wrong is what it asked or sent.
+ * Whether a server function was not reached because of what was asked or sent, and
+ * not because its own files do not load.
  */
-export const isBadCall = (request: Request) =>
-  new URL(request.url).pathname.startsWith("/_serverFn/") &&
-  !called.has(request);
+export function isBadCall(request: Request, { name, message }: Error) {
+  if (!isCall(request) || called.has(request)) return false;
+  return (
+    // Every function has such an ID, though it can be of an earlier version.
+    !/^\/_serverFn\/[a-f\d]{64}(\/|$)/.test(new URL(request.url).pathname) ||
+    message.startsWith("Server function info not found") ||
+    // What JSON, Seroval and forms say of something that they cannot read.
+    /^(SyntaxError$|Seroval)/.test(name) ||
+    /\bboundary\b|FormData|multipart|^Payload too large$/i.test(message) ||
+    // They left before all of it was there.
+    request.signal.aborted ||
+    /^Network connection lost/.test(message)
+  );
+}
 
 /** Reads what a visitor sent, so that all it throws is about that. */
 export function readSent<T>(read: () => T): T {

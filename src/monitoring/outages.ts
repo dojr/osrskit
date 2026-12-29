@@ -18,6 +18,8 @@ export function limitReached(error: unknown) {
 const daily = ["d1-reads", "d1-writes"];
 const minute = 60_000;
 const day = 24 * 60 * minute;
+/** How long the limit of the day before may still be what is answered. */
+const late = 5 * minute;
 /** How long something has to be fine before failing again is news. */
 const quietFor = 60 * minute;
 /** How often what is still failing is told to the other copies of the site. */
@@ -48,7 +50,7 @@ export class Outages {
   async failed(key: string) {
     const now = this.#now();
     const until = daily.includes(key)
-      ? (Math.floor(now / day) + 1) * day
+      ? (Math.floor((now - late) / day) + 1) * day + late
       : now + quietFor;
     const last = this.#known.get(key);
     const known = !!last && now < last.until;
