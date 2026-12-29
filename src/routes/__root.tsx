@@ -34,6 +34,9 @@ function RootComponent() {
 }
 
 export const Route = createRootRoute({
+  // Pages have characters, searches and links to shared exports in their address,
+  // which browsers otherwise send along with every request and Cloudflare logs.
+  headers: () => ({ "Referrer-Policy": "strict-origin" }),
   head: () => ({
     links: [
       { rel: "icon", href: "/vault.svg" },
