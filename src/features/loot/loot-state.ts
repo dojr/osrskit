@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { reportBrowserError } from "../../monitoring/report.browser";
 import { writeBackup } from "./loot-backup";
 import type { LootFile } from "./loot-files";
 import {
@@ -56,6 +57,7 @@ function resultText(result: ImportResult) {
 
 function failed(error: unknown) {
   console.error(error);
+  reportBrowserError(error, { surface: "handled", operation: "loot" });
   update({
     loot: useLoot.getState().loot ?? { sources: [], characters: {}, items: {} },
     status: { text: "This browser could not open or save your loot." },

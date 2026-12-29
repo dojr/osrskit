@@ -12,6 +12,7 @@ import {
   verifiedNames,
   type Database,
 } from "../../db";
+import { readSent, refusal } from "../../monitoring/faults";
 import { requireUser, sessionUser } from "../account/account.server";
 import {
   compareXp,
@@ -106,15 +107,15 @@ export async function addCopy(
     .from(screenshots)
     .where(and(eq(screenshots.userId, user), eq(screenshots.hash, hash)))
     .limit(1);
-  if (!saved) throw Error("Invalid request");
+  if (!saved) throw refusal("Invalid request");
   const pictures = await readPictures(files);
-  if (!(await takeScan(user))) throw Error("Too many today");
+  if (!(await takeScan(user))) throw refusal("Too many today");
   const scores = await scan(
     [pictures.picture, pictures.thumbnail],
     copyQuestions,
   );
   // Not the picture's fault, so it can be tried again.
-  if (!scores) throw Error("Not checked");
+  if (!scores) throw refusal("Not checked");
   if (judge(scores) !== "pass") return null;
   const id = newId();
   await storePictures(copyKeys(user, id), pictures);
@@ -149,7 +150,7 @@ function keep(
   { id, user, key, link, name, text, cover }: Kept,
 ) {
   // Throws, so that nothing else can be kept here.
-  const { shots } = readTimeline(text);
+  const { shots } = readSent(() => readTimeline(text));
   const taken = shots.filter(([, kind]) => !isLookedUp({ kind }));
   const pictures = new Set(
     shots.flatMap(([, , , , , , picture]) => picture ?? []),
@@ -181,11 +182,11 @@ export async function createLink({
 }: Pick<Kept, "text" | "name" | "cover"> & {
   minutes: number;
 }): Promise<NewShare> {
-  if (!lifetimes.includes(minutes)) throw Error("Invalid request");
+  if (!lifetimes.includes(minutes)) throw refusal("Invalid request");
   const { success } = await env.SHARE_LIMIT.limit({
     key: getRequestHeader("CF-Connecting-IP") ?? "",
   });
-  if (!success) throw Error("Too many links");
+  if (!success) throw refusal("Too many links");
   const user = await sessionUser();
   const link = {
     id: newId(),
@@ -202,7 +203,7 @@ export async function createLink({
       link,
     }),
   ]);
-  if (!meta.changes) throw Error("Too many links");
+  if (!meta.changes) throw refusal("Too many links");
   return link;
 }
 
@@ -227,7 +228,7 @@ export async function publish({
     .from(verifiedNames)
     .where(and(eq(verifiedNames.key, key), eq(verifiedNames.userId, user)))
     .limit(1);
-  if (!proved) throw Error("Not verified");
+  if (!proved) throw refusal("Not verified");
   await database.batch([
     database.delete(timelines).where(eq(timelines.key, key)),
     // A new ID, so that no browser has anything left of the one before.
@@ -410,7 +411,7 @@ async function askHiscores(name: string) {
     await response.body?.cancel();
     if (response.status === 404) return null;
     if (response.status < 500 || asked === maxAsks)
-      throw Error(`The hiscores answered ${response.status}`);
+      throw refusal(`The hiscores answered ${response.status}`);
     await new Promise((done) => setTimeout(done, 1_000));
   }
 }
@@ -424,7 +425,7 @@ async function askSite(url: string) {
   if (response.ok) return response.json();
   await response.body?.cancel();
   if (response.status === 404) return null;
-  throw Error(`${new URL(url).hostname} answered ${response.status}`);
+  throw refusal(`${new URL(url).hostname} answered ${response.status}`);
 }
 
 /** When RuneProfile's plugin saw someone max, as again after Sailing came out. */
@@ -443,7 +444,7 @@ async function requireTheirs(name: string) {
     .from(characters)
     .where(and(eq(characters.userId, id), eq(characters.key, nameKey(name))))
     .limit(1);
-  if (!theirs) throw Error("Not in the account");
+  if (!theirs) throw refusal("Not in the account");
 }
 
 /**

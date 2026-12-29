@@ -1,6 +1,7 @@
 import { queryOptions, useQueries, useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { createServerFn } from "@tanstack/react-start";
+import { readSent, refusal } from "../../monitoring/faults";
 import { z } from "zod";
 import {
   getQueryClient,
@@ -52,8 +53,8 @@ const remove = createServerFn({ method: "POST" })
 /** Adds a picture from this computer, as made by `src/upload-shots.ts`. */
 export const sendUpload = createServerFn({ method: "POST" })
   .validator((data: FormData) => {
-    if (!(data instanceof FormData)) throw Error("Invalid request");
-    const about = readAbout(data.get("about"));
+    if (!(data instanceof FormData)) throw refusal("Invalid request");
+    const about = readSent(() => readAbout(data.get("about")));
     const [picture, thumbnail, original] = [
       data.get("picture"),
       data.get("thumbnail"),
@@ -62,7 +63,7 @@ export const sendUpload = createServerFn({ method: "POST" })
     if (picture instanceof Blob && thumbnail instanceof Blob)
       return { about, files: { picture, thumbnail } };
     if (original instanceof Blob) return { about, files: { original } };
-    throw Error("Invalid request");
+    throw refusal("Invalid request");
   })
   .handler(({ data }) => addUpload(data.about, data.files));
 

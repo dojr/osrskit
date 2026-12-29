@@ -8,6 +8,8 @@ import {
   screenshots,
   webhooks,
 } from "../../db";
+import { refusal } from "../../monitoring/faults";
+import { reportOutage } from "../../monitoring/report.server";
 import { describe, newSecret, requireUser, unused } from "./account.server";
 import { maxSent, maxWebhooks, readDink, timeIn } from "./dink";
 import { nameKey } from "../storage/players";
@@ -54,7 +56,7 @@ export async function addWebhook({
   ]);
   const account = await describe(user);
   if (!account.webhooks.some((webhook) => nameKey(webhook.name) === key))
-    throw Error("Too many webhooks");
+    throw refusal("Too many webhooks");
   return account;
 }
 
@@ -168,6 +170,10 @@ export async function receiveDink(token: string, request: Request) {
     if (known && known.sent >= maxSent) return answer(204);
     const pictures = await convertPicture(file).catch((error) => {
       // Such as when this month's free ones are used up.
+      reportOutage("picture-conversion", error, {
+        surface: "handled",
+        operation: "convertPicture",
+      });
       console.error("Could not convert a picture", error);
     });
     // Dink soon gives up, so it is kept as it came for a converter to do later.

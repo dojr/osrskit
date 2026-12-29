@@ -1,3 +1,4 @@
+import { dirname, relative, resolve } from "node:path";
 import { defineConfig, type Plugin } from "vite";
 import { cloudflare } from "@cloudflare/vite-plugin";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
@@ -29,7 +30,27 @@ const dropEmbeddedFonts = (): Plugin => ({
   },
 });
 
+/** How the browser reports errors, which scripts/build.mjs turns on. */
+const sentry = process.env.SENTRY_ENABLED === "true" && {
+  dsn: process.env.SENTRY_BROWSER_DSN,
+  environment: process.env.SENTRY_ENVIRONMENT,
+  release: process.env.SENTRY_RELEASE,
+  dist: process.env.SENTRY_DIST,
+};
+
+/** Names a file as in the repository, without the folder that is in. */
+const sourceName = (source: string, map: string) =>
+  relative(import.meta.dirname, resolve(dirname(map), source))
+    // Worktrees and tests can have their packages elsewhere.
+    .replace(/^.*(?=\bnode_modules\/)/, "")
+    .replace(/^(\.\.\/)+.*\//, "");
+
 export default defineConfig({
+  define: {
+    __SENTRY__: JSON.stringify(sentry || null),
+    // Only in the Worker's files, as nothing else mentions it.
+    __SENTRY_DSN__: JSON.stringify((sentry && process.env.SENTRY_DSN) || ""),
+  },
   plugins: [
     cloudflare(),
     tailwindcss(),
@@ -41,6 +62,8 @@ export default defineConfig({
   resolve: { tsconfigPaths: true },
   server: { port: 5174 },
   build: {
+    // For scripts/build.mjs, which sends them to Sentry and takes them out.
+    sourcemap: sentry ? "hidden" : undefined,
     // The Credits page links to it.
     license: { fileName: "package-licenses.txt" },
     // Small ones too, so that they can be preloaded.
@@ -48,6 +71,7 @@ export default defineConfig({
     // Leaves out OSRS UI's sprites that are not used, which is most of them.
     rolldownOptions: {
       treeshake: { manualPureFunctions: ["createSprite"] },
+      output: { sourcemapPathTransform: sourceName },
     },
   },
 });

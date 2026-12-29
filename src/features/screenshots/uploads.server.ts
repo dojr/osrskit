@@ -1,13 +1,9 @@
 import { env } from "cloudflare:workers";
 import { and, eq, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
-import {
-  characters,
-  db,
-  screenshotEvents,
-  screenshots,
-  users,
-} from "../../db";
+import { characters, db, screenshotEvents, screenshots, users } from "../../db";
+import { refusal } from "../../monitoring/faults";
+import { reportOutage } from "../../monitoring/report.server";
 import { requireUser } from "../account/account.server";
 import { nameKey } from "../storage/players";
 import {
@@ -51,10 +47,14 @@ export async function scan(pictures: Uint8Array[], questions = scanQuestions) {
         ...questions,
       }),
     );
-    if (!scores) console.error("The scan gave no scores");
+    if (!scores) throw Error("The scan gave no scores");
     return scores;
   } catch (error) {
     // Such as when the free allowance is used up. Someone has to look instead.
+    reportOutage("picture-scan", error, {
+      surface: "handled",
+      operation: "scan",
+    });
     console.error("The scan failed", error);
   }
 }
@@ -87,17 +87,17 @@ export async function readPictures(files: UploadFiles) {
       original.size > maxOriginal ||
       !isPicture(await bytesOf(original.slice(0, 8)))
     )
-      throw Error("Invalid picture");
+      throw refusal("Invalid picture");
     return convertPicture(original);
   }
   if (files.picture.size > maxPicture || files.thumbnail.size > maxThumbnail)
-    throw Error("Invalid picture");
+    throw refusal("Invalid picture");
   const [picture, thumbnail] = await Promise.all([
     bytesOf(files.picture),
     bytesOf(files.thumbnail),
   ]);
   const size = webpSize(picture);
-  if (!size || !webpSize(thumbnail)) throw Error("Invalid picture");
+  if (!size || !webpSize(thumbnail)) throw refusal("Invalid picture");
   return { ...size, picture, thumbnail };
 }
 
@@ -130,9 +130,9 @@ export async function addUpload(
   const statements: BatchItem<"sqlite">[] = [];
   // The same one can be of several things.
   if (!known?.saved) {
-    if (known && known.uploaded >= maxUploads) throw Error("No room");
+    if (known && known.uploaded >= maxUploads) throw refusal("No room");
     const pictures = await readPictures(files);
-    if (!(await takeScan(user))) throw Error("Too many today");
+    if (!(await takeScan(user))) throw refusal("Too many today");
     const scores = await scan([pictures.picture, pictures.thumbnail]);
     const verdict = judge(scores);
     if (verdict === "reject") return "rejected";
@@ -177,7 +177,7 @@ export async function addUpload(
   if (!check?.saved) {
     // Nothing lists it, so nothing could delete it later.
     await env.SCREENSHOTS.delete(keys);
-    throw Error("No room");
+    throw refusal("No room");
   }
   return "saved";
 }
