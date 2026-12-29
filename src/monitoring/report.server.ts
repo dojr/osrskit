@@ -6,10 +6,10 @@ import {
   Scope,
 } from "@sentry/core";
 import { nodeStackLineParser, ServerRuntimeClient } from "@sentry/core/server";
-import { getRequestUrl } from "@tanstack/react-start/server";
+import { getRequest } from "@tanstack/react-start/server";
 import { classifyServerError } from "../shared/server-error";
 import { eventFilter, routeOf, sdkOptions, type Context } from "./event";
-import { isUnsettled, settle } from "./faults";
+import { isBadCall, isUnsettled, settle } from "./faults";
 import { limitReached, Outages } from "./outages";
 
 /** Filled in by `vite.config.ts`, and empty in a build without reporting. */
@@ -75,45 +75,31 @@ function send(error: unknown, context: Context) {
 }
 
 /**
- * Where Cloudflare's data center remembers which outages were reported, as the
- * site runs as many copies that come and go. It is forgotten at midnight UTC,
- * when the daily allowances start over.
+ * Cloudflare's data center remembers what is failing, as the site runs as many
+ * copies that come and go. Its cache wants the site's own address, though nothing
+ * answers there.
  */
-const cache = (caches as unknown as { default: Cache }).default;
-const marker = (key: string) => "https://outages.osrskit.invalid/" + key;
-const outages = new Outages({
-  async claim(key) {
-    if (await cache.match(marker(key))) return false;
-    const day = 24 * 60 * 60;
-    const left = day - (Math.floor(Date.now() / 1000) % day);
-    await cache.put(
-      marker(key),
-      new Response("reported", {
-        headers: { "Cache-Control": "max-age=" + left },
-      }),
-    );
-    return true;
-  },
-  release: (key) => cache.delete(marker(key)),
+const outages = new Outages(async (key, seconds) => {
+  const cache = (caches as unknown as { default: Cache }).default;
+  const mark = "https://osrskit.diarrhea.dev/outage/" + key;
+  const told = !!(await cache.match(mark));
+  const headers = { "Cache-Control": "max-age=" + seconds };
+  await cache.put(mark, new Response("failing", { headers }));
+  return told;
 });
 
 /**
  * Reports something that is likely to keep failing for a while, only the first
- * time until `recovered` is called with the same key.
+ * time of each outage.
  */
 export function reportOutage(outage: string, error: unknown, context: Context) {
   settle(error);
   if (!isOn()) return;
   inBackground(
-    outages.begin(outage).then((first) => {
-      if (first) send(error, { ...context, outage });
+    outages.failed(outage).then((news) => {
+      if (news) send(error, { ...context, outage });
     }),
   );
-}
-
-/** Says that something works, after which it is reported again if it fails. */
-export function recovered(outage: string) {
-  if (outages.has(outage)) inBackground(outages.end(outage));
 }
 
 /**
@@ -129,10 +115,6 @@ export function reportServerError(error: unknown, context: Context) {
   else send(error, context);
 }
 
-/** Notices when D1 works again, which only matters after reaching a limit. */
-export const watchDatabase = (database: D1Database) =>
-  outages.watch(database, recovered);
-
 /**
  * TanStack Start only logs the errors of a page that it can partly show, so this
  * reports what is logged and was not reported yet.
@@ -142,16 +124,19 @@ export function reportLoggedErrors() {
   const log = console.error;
   console.error = (...parts: unknown[]) => {
     log(...parts);
-    for (const part of parts)
-      if (isUnsettled(part))
-        reportServerError(part, { surface: "ssr", route: currentRoute() });
+    const error = parts.find(isUnsettled);
+    if (!error) return;
+    const request = currentRequest();
+    if (request && isBadCall(request)) settle(error);
+    const route = request && routeOf(new URL(request.url).pathname);
+    reportServerError(error, { surface: "ssr", route });
   };
 }
 
-function currentRoute() {
+function currentRequest() {
   try {
-    return routeOf(getRequestUrl().pathname);
+    return getRequest();
   } catch {
-    // Not while answering a request.
+    // Not while answering one.
   }
 }

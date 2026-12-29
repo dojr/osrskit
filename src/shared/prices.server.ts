@@ -1,4 +1,4 @@
-import { recovered, reportOutage } from "../monitoring/report.server";
+import { reportOutage } from "../monitoring/report.server";
 
 // Connecting sometimes stalls for 5 seconds before it succeeds.
 const timeoutMs = 8000;
@@ -15,13 +15,12 @@ async function fetchList(
     headers: { "User-Agent": "item-value-lookup" },
     cf: { cacheTtlByStatus: { "200-299": 60 * 60, "300-599": -1 } },
   } as RequestInit);
-  const outage = "list-" + name;
   if (!response.ok) {
+    const outage = "list-" + name;
     const error = new Error("List unavailable: " + url);
     reportOutage(outage, error, { surface: "handled", operation: outage });
     throw error;
   }
-  recovered(outage);
   return response;
 }
 

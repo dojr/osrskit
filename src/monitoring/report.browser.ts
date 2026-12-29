@@ -12,8 +12,13 @@ let sending: Promise<Send> | undefined;
 function loadSdk() {
   // So that nothing of the SDK is in builds that do not need it.
   if (!__SENTRY__ || import.meta.env.SSR) return;
-  return (sending ??= import("./sdk.browser").then(({ createSend }) =>
-    createSend(__SENTRY__),
+  return (sending ??= import("./sdk.browser").then(
+    ({ createSend }) => createSend(__SENTRY__),
+    (error) => {
+      // The next error tries again.
+      sending = undefined;
+      throw error;
+    },
   ));
 }
 
@@ -34,6 +39,18 @@ export function reportBrowserError(
     // Nothing is said of it, as that would be another error to report.
     () => {},
   );
+}
+
+/**
+ * How many parts of the page the server left to the browser as they failed there,
+ * which is what React starts those with.
+ */
+function countServerFaults() {
+  const comments = document.createTreeWalker(document, NodeFilter.SHOW_COMMENT);
+  let count = 0;
+  while (comments.nextNode())
+    if (comments.currentNode.nodeValue === "$!") count++;
+  return count;
 }
 
 /**
@@ -71,19 +88,26 @@ export function reportBrowserErrors(): RootOptions | undefined {
         });
     });
 
+  // React draws those parts again first, which either fails the same way or not.
+  let serverFaults = countServerFaults();
   // Without these React passes on what no boundary catches to the window, and logs
   // the rest. That stays the same.
   return {
     onCaughtError(error) {
       console.error(error);
+      if (serverFaults && isUnsettled(error)) {
+        serverFaults--;
+        settle(error);
+      }
       reportBrowserError(error, { surface: "react" });
     },
     onRecoverableError(error) {
       console.error(error);
       // The page is fine by now. Without a cause it is only not what the server
       // sent, as with extensions, or what already failed and was reported there.
-      if (error instanceof Error && !("digest" in error))
-        reportBrowserError(error.cause, { surface: "react" });
+      if (!(error instanceof Error)) return;
+      if ("digest" in error) serverFaults = Math.max(0, serverFaults - 1);
+      else reportBrowserError(error.cause, { surface: "react" });
     },
   };
 }

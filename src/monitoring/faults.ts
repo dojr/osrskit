@@ -22,8 +22,41 @@ export function isUnsettled(error: unknown): error is Error {
   if ("code" in error && isServerErrorCode(String(error.code))) return false;
   // What visitors send can be anything, other sites can take too long, and
   // people leave while things load.
-  return !/^(ZodError|\$ZodError|TimeoutError|AbortError)$/.test(error.name);
+  return (
+    !/^(ZodError|\$ZodError|TimeoutError|AbortError)$/.test(error.name) &&
+    !listsIssues(error.message)
+  );
 }
+
+/**
+ * Whether a message is what a schema had against what was sent. The validators
+ * of server functions throw it as an ordinary error.
+ */
+function listsIssues(message: string) {
+  if (!/^\[\s*\{/.test(message)) return false;
+  try {
+    const issues: unknown = JSON.parse(message);
+    return (
+      Array.isArray(issues) &&
+      issues.every((issue) => "message" in issue && "path" in issue)
+    );
+  } catch {
+    return false;
+  }
+}
+
+const called = new WeakSet<Request>();
+
+/** Notes that a request got as far as the server function that it is for. */
+export const calledFunction = (request: Request) => void called.add(request);
+
+/**
+ * Whether a request is for a server function and did not get that far, so that
+ * what went wrong is what it asked or sent.
+ */
+export const isBadCall = (request: Request) =>
+  new URL(request.url).pathname.startsWith("/_serverFn/") &&
+  !called.has(request);
 
 /** Reads what a visitor sent, so that all it throws is about that. */
 export function readSent<T>(read: () => T): T {

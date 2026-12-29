@@ -2,36 +2,22 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { limitReached, Outages } from "./outages.ts";
 
-/** What several copies of the site share. */
-function sharedMarkers() {
-  const keys = new Set<string>();
-  return {
-    keys,
-    claim: async (key: string) => !keys.has(key) && !!keys.add(key),
-    release: async (key: string) => keys.delete(key),
-  };
-}
+const minute = 60_000;
 
-/** A D1 that fails while it is told to. */
-function fakeDatabase() {
-  const state = { broken: false };
-  const answer = async () => {
-    if (state.broken) throw Error("D1_ERROR: limit");
-    return { results: [] };
-  };
-  const statement = (query: string) => ({
-    query,
-    bind: () => statement(query),
-    run: answer,
-    all: answer,
-    raw: answer,
-  });
-  const database = {
-    prepare: statement,
-    batch: async (statements: unknown[]) =>
-      Promise.all(statements.map(() => answer())),
-  } as unknown as D1Database;
-  return { state, database };
+/** Several copies of the site, and the clock they go by. */
+function site() {
+  const state = { now: Date.UTC(2026, 11, 28, 12) };
+  const marks = new Map<string, number>();
+  const copy = () =>
+    new Outages(
+      async (key, seconds) => {
+        const told = (marks.get(key) ?? 0) > state.now;
+        marks.set(key, state.now + seconds * 1000);
+        return told;
+      },
+      () => state.now,
+    );
+  return { state, copy };
 }
 
 test("which limit was reached is told by the cause and not by the query", () => {
@@ -53,48 +39,57 @@ test("which limit was reached is told by the cause and not by the query", () => 
   );
 });
 
-test("an outage is reported once, by one copy, until it is over", async () => {
-  const shared = sharedMarkers();
-  const [one, two] = [new Outages(shared), new Outages(shared)];
-  assert.equal(await one.begin("d1-reads"), true);
-  assert.equal(await one.begin("d1-reads"), false);
-  assert.equal(await two.begin("d1-reads"), false);
-  assert.equal(await two.begin("d1-writes"), true, "another outage");
+test("a daily limit is reported once a day, by one copy", async () => {
+  const { state, copy } = site();
+  const [one, two] = [copy(), copy()];
+  assert.equal(await one.failed("d1-reads"), true);
+  assert.equal(await one.failed("d1-reads"), false);
+  assert.equal(await two.failed("d1-reads"), false);
+  assert.equal(await two.failed("d1-writes"), true, "another limit");
 
-  await two.end("d1-reads");
-  assert.equal(await two.begin("d1-reads"), true, "failing again");
+  state.now = Date.UTC(2026, 11, 28, 23, 59);
+  assert.equal(await one.failed("d1-reads"), false);
+  assert.equal(await copy().failed("d1-reads"), false, "a new copy");
+  state.now = Date.UTC(2026, 11, 29);
+  assert.equal(await two.failed("d1-reads"), true, "the next day");
+  assert.equal(await one.failed("d1-reads"), false);
 });
 
-test("an outage is still reported when copies cannot share it", async () => {
-  const outages = new Outages({
-    claim: () => Promise.reject(Error("no cache")),
-    release: async () => {},
-  });
-  assert.equal(await outages.begin("d1-reads"), true);
-  assert.equal(await outages.begin("d1-reads"), false);
+test("something else is reported once until it is fine for an hour", async () => {
+  const { state, copy } = site();
+  const one = copy();
+  assert.equal(await one.failed("discord-503"), true);
+  // However often it works in between.
+  for (let i = 0; i < 300; i++) {
+    state.now += minute;
+    assert.equal(await one.failed("discord-503"), false);
+  }
+  assert.equal(await copy().failed("discord-503"), false, "a new copy");
+  assert.equal(await copy().failed("discord-401"), true, "another problem");
+
+  state.now += 61 * minute;
+  // Nobody who knew of the last one has to be there for this.
+  assert.equal(await copy().failed("discord-503"), true);
 });
 
-test("a query that works ends only the outage of its own kind", async () => {
-  const { state, database } = fakeDatabase();
-  const outages = new Outages(sharedMarkers());
-  const over: string[] = [];
-  const watch = () => outages.watch(database, (key) => over.push(key));
-  assert.equal(watch(), database, "left alone while nothing is wrong");
+test("failures at the same time are one report", async () => {
+  const { copy } = site();
+  const one = copy();
+  const news = await Promise.all([
+    one.failed("d1-storage"),
+    one.failed("d1-storage"),
+    one.failed("d1-storage"),
+  ]);
+  assert.deepEqual(news, [true, false, false]);
+});
 
-  await outages.begin("d1-writes");
-  await outages.begin("d1-storage");
-  const watched = watch();
-  await watched.prepare("select 1").bind(1).raw();
-  assert.deepEqual(over, []);
-
-  state.broken = true;
-  await assert.rejects(watched.prepare("insert into a").bind().run());
-  await assert.rejects(watched.batch([watched.prepare("update a")]));
-  assert.deepEqual(over, []);
-
-  state.broken = false;
-  await watched.batch([watched.prepare("delete from a").bind(1)]);
-  assert.deepEqual(over, ["d1-writes"], "deleting works when it is full");
-  await watched.prepare("insert into a").bind(1).run();
-  assert.deepEqual(over, ["d1-writes", "d1-writes", "d1-storage"]);
+test("it is still reported once when copies cannot tell each other", async () => {
+  const state = { now: 0 };
+  const alone = new Outages(
+    () => Promise.reject(Error("no cache")),
+    () => state.now,
+  );
+  assert.equal(await alone.failed("d1-storage"), true);
+  state.now += 30 * minute;
+  assert.equal(await alone.failed("d1-storage"), false);
 });

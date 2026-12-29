@@ -21,6 +21,7 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { gunzipSync } from "node:zlib";
 import test from "node:test";
+import { chromium, firefox } from "playwright-core";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const bin = (name) => join(root, "node_modules", ".bin", name);
@@ -78,13 +79,14 @@ const settings = (enabled, dsn) => ({
   ...process.env,
   SENTRY_ENABLED: enabled,
   SENTRY_DSN: dsn,
-  SENTRY_BROWSER_DSN: dsn,
+  // Another project, to tell who sent something.
+  SENTRY_BROWSER_DSN: dsn.replace(/1$/, "2"),
   SENTRY_ENVIRONMENT: "preview",
   SENTRY_RELEASE: "osrskit@test",
   SENTRY_DIST: "1",
 });
 
-test("what the server reports to Sentry", { timeout: 240_000 }, async (t) => {
+test("what is reported to Sentry", { timeout: 400_000 }, async (t) => {
   const site = makeSite();
   const envelopes = [];
   let reachable = true;
@@ -93,7 +95,12 @@ test("what the server reports to Sentry", { timeout: 240_000 }, async (t) => {
     for await (const chunk of request) chunks.push(chunk);
     let body = Buffer.concat(chunks);
     if (request.headers["content-encoding"] === "gzip") body = gunzipSync(body);
-    envelopes.push(body.toString());
+    response.setHeader("Access-Control-Allow-Origin", "*");
+    if (request.method === "POST")
+      envelopes.push({
+        from: request.url.startsWith("/api/2/") ? "browser" : "server",
+        text: body.toString(),
+      });
     if (reachable) response.end("{}");
   });
   sink.listen(0, "127.0.0.1");
@@ -115,13 +122,17 @@ test("what the server reports to Sentry", { timeout: 240_000 }, async (t) => {
     rmSync(site, { recursive: true, force: true });
   });
 
-  async function start(enabled) {
-    await stop();
+  async function build(enabled) {
     const env = settings(enabled, dsn);
     await run(bin("vite"), ["build"], { cwd: site, env, maxBuffer: 1e8 });
+  }
+  /** Starts the site, which forgets what it reported before. */
+  async function start() {
+    await stop();
+    origin = undefined;
     let log = "";
     const args = ["preview", "--host", "127.0.0.1", "--port", "0"];
-    worker = spawn(bin("vite"), args, { cwd: site, env });
+    worker = spawn(bin("vite"), args, { cwd: site });
     worker.stdout.on("data", (chunk) => (log += chunk));
     worker.stderr.on("data", (chunk) => (log += chunk));
     for (let tries = 0; tries < 200 && !origin; tries++) {
@@ -160,7 +171,7 @@ test("what the server reports to Sentry", { timeout: 240_000 }, async (t) => {
     envelopes.length = 0;
     const result = await act();
     await sleep(1_500);
-    const events = envelopes.map((envelope) => {
+    const events = envelopes.map(({ from, text: envelope }) => {
       assert.doesNotMatch(envelope, new RegExp(secret));
       assert.doesNotMatch(
         envelope,
@@ -168,7 +179,7 @@ test("what the server reports to Sentry", { timeout: 240_000 }, async (t) => {
       );
       const [, type, event] = envelope.split("\n");
       assert.equal(JSON.parse(type).type, "event");
-      return JSON.parse(event);
+      return { from, ...JSON.parse(event) };
     });
     return { result, events };
   }
@@ -176,7 +187,8 @@ test("what the server reports to Sentry", { timeout: 240_000 }, async (t) => {
   await run(bin("cf"), ["d1", "migrations", "apply", database, "--local"], {
     cwd: site,
   });
-  await start("true");
+  await build("true");
+  await start();
 
   await t.test("source maps name no folders of this computer", () => {
     for (const map of globSync(join(site, output, "**/*.map")))
@@ -241,11 +253,50 @@ test("what the server reports to Sentry", { timeout: 240_000 }, async (t) => {
         ["/screenshot/" + secret],
         ["/timeline/Nobody"],
         ["/auth/callback?code=" + secret],
+        ["/auth/callback", { headers: { Cookie: "osrskit-login=null" } }],
+        ["/share-image/" + secret.repeat(50)],
       ])
         await (await ask(path, init)).text();
     });
     assert.deepEqual(events, []);
   });
+
+  await t.test(
+    "nothing that a server function is sent is a fault",
+    async () => {
+      const ids = new Set(
+        globSync(join(site, output, "assets/**/*.js")).flatMap(
+          (file) => readFileSync(file, "utf8").match(/\b[a-f\d]{64}\b/g) ?? [],
+        ),
+      );
+      assert(ids.size > 20, `found ${ids.size} functions`);
+      const { result, events } = await reports(async () => {
+        const answers = [];
+        for (const id of ids) {
+          const send = async (query, init) => {
+            const headers = {
+              "Sec-Fetch-Site": "same-origin",
+              "x-tsr-serverfn": "true",
+              "Content-Type": "application/json",
+            };
+            const path = `/_serverFn/${id}${query}`;
+            const response = await ask(path, { ...init, headers });
+            answers.push(response.status);
+            await response.text();
+          };
+          const wrong = JSON.stringify({ data: { id: secret } });
+          for (const body of ["", "{", "{}", "[]", "null", wrong])
+            await send("", { method: "POST", body });
+          await send("");
+          for (const payload of ["{", "{}", "[]", wrong])
+            await send("?payload=" + encodeURIComponent(payload));
+        }
+        return answers;
+      });
+      assert(result.includes(500), "some of it is refused");
+      assert.deepEqual(events, []);
+    },
+  );
 
   await t.test("a D1 limit is reported once until it is over", async () => {
     const poll = async () => {
@@ -306,7 +357,7 @@ test("what the server reports to Sentry", { timeout: 240_000 }, async (t) => {
     const again = await reports(async () => {
       for (let i = 0; i < 3; i++) assert.deepEqual(await poll(), limited);
     });
-    assert.equal(again.events.length, 1, "a new outage after a recovery");
+    assert.deepEqual(again.events, [], "the same limit on the same day");
     await fixIt();
   });
 
@@ -340,9 +391,79 @@ test("what the server reports to Sentry", { timeout: 240_000 }, async (t) => {
     assert.equal((await ask("/storage-log")).status, 200);
   });
 
+  for (const [name, launch] of [
+    ["Firefox", () => firefox.launch()],
+    ["Chrome", () => chromium.launch({ channel: "chrome" })],
+  ])
+    await t.test(`${name} and the server share the faults`, async (t) => {
+      const browser = await launch().catch((error) => {
+        // One of them has to be there, which `npx playwright-core install` does.
+        if (name === "Firefox") throw error;
+      });
+      if (!browser) return t.skip(name + " is not installed");
+      t.after(() => browser.close());
+      await start();
+      for (const [how, from, surface] of [
+        ["click", "browser", "window"],
+        ["draw", "browser", "react"],
+        ["query", "browser", "query"],
+        ["rejection", "browser", "window"],
+        ["function", "server", "server-function"],
+        ["render", "server", "ssr"],
+        ["late", "server", "ssr"],
+        // The browser fails these again.
+        ["both", "server", "ssr"],
+        ["late-both", "server", "ssr"],
+        ["loader", "server", "ssr"],
+        ["refusal"],
+        ["offline"],
+        ["nothing"],
+      ]) {
+        const { events } = await reports(async () => {
+          const page = await browser.newPage();
+          await page.goto(
+            `${origin}/fault?how=${how}&token=${secret}#${secret}`,
+          );
+          await page.waitForLoadState("networkidle").catch(() => {});
+          await sleep(300);
+          if (how === "click")
+            for (let i = 0; i < 3; i++)
+              await page.getByRole("button", { name: "Fail" }).click();
+          await sleep(1_000);
+          await page.close();
+        });
+        const seen = events.map((event) => [event.from, event.tags.surface]);
+        assert.deepEqual(seen, from ? [[from, surface]] : [], how);
+        if (!from) continue;
+        const { frames } = events[0].exception.values.at(-1).stacktrace;
+        const part = from === "browser" ? "assets" : "bundle";
+        const { source, line } = original(site, part, frames.at(-1));
+        assert.equal(source, "src/routes/fault.tsx");
+        assert.match(line, new RegExp(`fault: ${how}$`));
+      }
+      await t.test("an SDK that did not load is tried again", async () => {
+        const { events } = await reports(async () => {
+          const page = await browser.newPage();
+          let blocked = 0;
+          await page.route(/sdk\.browser/, (route) =>
+            blocked++ ? route.continue() : route.abort(),
+          );
+          await page.goto(origin + "/fault?how=nothing");
+          await sleep(500);
+          for (let i = 0; i < 2; i++) {
+            await page.getByRole("button", { name: "Fail" }).click();
+            await sleep(1_000);
+          }
+          await page.close();
+          assert(blocked > 1, "asked for it again");
+        });
+        assert.equal(events.length, 1);
+      });
+    });
+
   await t.test("without reporting nothing is sent or shipped", async () => {
-    origin = undefined;
-    await start("false");
+    await build("false");
+    await start();
     const { result, events } = await reports(async () => {
       const response = await ask("/fault", { method: "POST" });
       return response.status;

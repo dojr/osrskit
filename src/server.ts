@@ -4,7 +4,7 @@ import {
   defaultStreamHandler,
 } from "@tanstack/react-start/server";
 import { routeOf } from "./monitoring/event";
-import { settle } from "./monitoring/faults";
+import { isBadCall, settle } from "./monitoring/faults";
 import {
   reportLoggedErrors,
   reportServerError,
@@ -29,11 +29,9 @@ export default createServerEntry({
     try {
       return await answer(request);
     } catch (error) {
-      const { pathname } = new URL(request.url);
-      const route = routeOf(pathname);
+      const route = routeOf(new URL(request.url).pathname);
       // The visitor left, or asked for a server function that there is not.
-      if (request.signal.aborted || pathname.startsWith("/_serverFn/"))
-        settle(error);
+      if (request.signal.aborted || isBadCall(request)) settle(error);
       reportServerError(error, {
         surface: "worker",
         route,

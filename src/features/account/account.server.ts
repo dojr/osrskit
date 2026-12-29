@@ -1,5 +1,6 @@
 import { env } from "cloudflare:workers";
 import { and, asc, eq, gt, inArray, lte, sql } from "drizzle-orm";
+import { z } from "zod";
 import {
   deleteCookie,
   getCookie,
@@ -21,7 +22,6 @@ import {
 } from "../../db";
 import { readSent, refusal, settle } from "../../monitoring/faults";
 import {
-  recovered,
   reportOutage,
   reportServerError,
 } from "../../monitoring/report.server";
@@ -89,7 +89,12 @@ function clearCookie(name: Parameters<typeof cookie>[0]) {
 // ---------- Logging in with Discord ----------
 
 /** What a login has to come back with, kept in this browser meanwhile. */
-type Login = { state: string; verifier: string; to: string };
+const loginSchema = z.object({
+  state: z.string(),
+  verifier: z.string(),
+  to: z.string(),
+});
+type Login = z.infer<typeof loginSchema>;
 
 const redirect = (location: string) =>
   new Response(null, {
@@ -168,13 +173,12 @@ async function askDiscord<T>(path: string, init: RequestInit): Promise<T> {
     const error = Error(`Discord answered ${response.status} to ${path}`);
     // It answers 400 to a code that is not from this login or was used before.
     if (response.status === 400) throw settle(error);
-    reportOutage("discord", error, {
+    reportOutage(`discord-${response.status}`, error, {
       surface: "handled",
       operation: "askDiscord",
     });
     throw error;
   }
-  recovered("discord");
   return response.json();
 }
 
@@ -213,7 +217,7 @@ export async function finishLogin() {
   let to = "/storage-log";
   try {
     if (!kept) throw refusal("The login took too long or was not started here");
-    const login: Login = readSent(() => JSON.parse(kept));
+    const login = readSent(() => loginSchema.parse(JSON.parse(kept)));
     to = returnUrl(login.to, getRequestUrl().origin);
     if (searchParams.get("state") !== login.state)
       throw refusal("Another login was started here");

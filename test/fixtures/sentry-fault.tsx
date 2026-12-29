@@ -4,6 +4,7 @@ import { Suspense, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
 import { refusal } from "../monitoring/faults";
 
 /** As bad as errors come, with what must not be sent all over it. */
@@ -14,7 +15,7 @@ function fail(error: Error): never {
 }
 
 const onServer = createServerFn({ method: "POST" })
-  .validator((data: { how: string }) => data)
+  .validator(z.object({ how: z.string() }))
   .handler(({ data }) => {
     if (data.how === "refusal") throw refusal("Not logged in");
     fail(new TypeError("s3cretMarker of function")); // fault: function
@@ -23,6 +24,7 @@ const onServer = createServerFn({ method: "POST" })
 function Late({ how }: { how?: string }) {
   if (how === "late" && typeof window === "undefined")
     fail(new RangeError("s3cretMarker of late")); // fault: late
+  if (how === "late-both") fail(new RangeError("s3cretMarker of late-both")); // fault: late-both
   return <p>Late part</p>;
 }
 
@@ -30,6 +32,7 @@ function Fault() {
   const { how } = Route.useSearch();
   if (how === "render" && typeof window === "undefined")
     fail(new TypeError("s3cretMarker of render")); // fault: render
+  if (how === "both") fail(new TypeError("s3cretMarker of both")); // fault: both
   if (how === "draw" && typeof window !== "undefined")
     fail(new TypeError("s3cretMarker of draw")); // fault: draw
   useQuery({

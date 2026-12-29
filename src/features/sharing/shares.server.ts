@@ -70,8 +70,12 @@ export async function createShare({
   return share;
 }
 
+/** Whether it can be one from `newId`. The store does not take just anything. */
+const isId = (id: string) => /^[\w-]{16}$/.test(id);
+
 /** A shared export, or null once it has expired or been deleted. */
 export async function readShare(id: string): Promise<SharedExport | null> {
+  if (!isId(id)) return null;
   const { value, metadata } = await env.SHARES.getWithMetadata<Details>(id);
   return value === null || !metadata
     ? null
@@ -80,6 +84,7 @@ export async function readShare(id: string): Promise<SharedExport | null> {
 
 /** What chats show with a link, without reading the export itself. */
 export async function readPreview(id: string) {
+  if (!isId(id)) return;
   const { value, metadata } = await env.SHARES.getWithMetadata<Details>(
     id,
     "stream",
@@ -126,6 +131,7 @@ export async function shareImage(id: string) {
 
 /** Deletes a shared export, if this is who shared it. */
 export async function deleteShare({ id, secret }: Omit<NewShare, "expires">) {
+  if (!isId(id)) return;
   const { metadata } = await env.SHARES.getWithMetadata<Details>(id);
   // Already gone is as good as deleted.
   if (!metadata) return;

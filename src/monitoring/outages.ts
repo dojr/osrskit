@@ -14,84 +14,50 @@ export function limitReached(error: unknown) {
   return "d1-reads";
 }
 
-/** The queries that show that there is room again. */
-const recoveredBy: Record<string, RegExp> = {
-  "d1-reads": /^\s*select\b/i,
-  "d1-writes": /^\s*(insert|update|delete)\b/i,
-  // Deleting still works when it is full.
-  "d1-storage": /^\s*insert\b/i,
-};
+/** What Cloudflare allows by the day, which starts over at midnight UTC. */
+const daily = ["d1-reads", "d1-writes"];
+const minute = 60_000;
+const day = 24 * 60 * minute;
+/** How long something has to be fine before failing again is news. */
+const quietFor = 60 * minute;
+/** How often what is still failing is told to the other copies of the site. */
+const markEvery = 10 * minute;
 
-/** Remembers for every copy of the site that an outage was reported. */
-type Shared = {
-  /** Whether nobody else reported it yet. */
-  claim: (key: string) => Promise<boolean>;
-  release: (key: string) => Promise<unknown>;
-};
+/**
+ * Tells every copy of the site that something is failing, until then. Returns
+ * whether one of them said so already.
+ */
+type Mark = (key: string, seconds: number) => Promise<boolean>;
 
-/** Things that are failing, so that each is reported once until it works again. */
+/**
+ * Things that are failing. One is over once it did not fail for an hour, or at
+ * the end of the day if it is a daily limit. Nothing has to notice that it works
+ * again, as the copy of the site that would may not be the one that knew.
+ */
 export class Outages {
-  readonly #shared: Shared;
-  readonly #current = new Set<string>();
+  readonly #mark: Mark;
+  readonly #now: () => number;
+  readonly #known = new Map<string, { until: number; marked: number }>();
 
-  constructor(shared: Shared) {
-    this.#shared = shared;
+  constructor(mark: Mark, now = Date.now) {
+    this.#mark = mark;
+    this.#now = now;
   }
 
-  has(key: string) {
-    return this.#current.has(key);
-  }
-
-  /** Whether this is the first anyone knows of it. */
-  async begin(key: string) {
-    if (this.#current.has(key)) return false;
-    this.#current.add(key);
+  /** Takes note that something failed. Whether that is news. */
+  async failed(key: string) {
+    const now = this.#now();
+    const until = daily.includes(key)
+      ? (Math.floor(now / day) + 1) * day
+      : now + quietFor;
+    const last = this.#known.get(key);
+    const known = !!last && now < last.until;
+    const marked = known && now - last.marked < markEvery ? last.marked : now;
+    this.#known.set(key, { until, marked });
+    if (marked !== now) return false;
+    const seconds = Math.ceil((until - now) / 1000);
     // One report too many is better than none.
-    return this.#shared.claim(key).catch(() => true);
-  }
-
-  async end(key: string) {
-    if (this.#current.delete(key)) await this.#shared.release(key);
-  }
-
-  /**
-   * D1 itself, unless one of its limits was reached. Then it is one that does the
-   * same, and calls `recovered` once a query shows that the limit is gone.
-   */
-  watch(database: D1Database, recovered: (key: string) => void): D1Database {
-    const keys = Object.keys(recoveredBy).filter((key) => this.has(key));
-    if (!keys.length) return database;
-    const worked = (query: string) => {
-      for (const key of keys) if (recoveredBy[key].test(query)) recovered(key);
-    };
-    const queries = new WeakMap<D1PreparedStatement, string>();
-    const watched = (statement: D1PreparedStatement, query: string) => {
-      queries.set(statement, query);
-      // On the statement, as D1 only takes its own in a batch.
-      const bind = statement.bind.bind(statement);
-      statement.bind = (...values) => watched(bind(...values), query);
-      for (const method of ["run", "all", "raw"] as const) {
-        const ask = statement[method].bind(statement) as (
-          ...options: unknown[]
-        ) => Promise<unknown>;
-        Object.assign(statement, {
-          [method]: async (...options: unknown[]) => {
-            const answer = await ask(...options);
-            worked(query);
-            return answer;
-          },
-        });
-      }
-      return statement;
-    };
-    return {
-      prepare: (query: string) => watched(database.prepare(query), query),
-      batch: async (statements: D1PreparedStatement[]) => {
-        const answers = await database.batch(statements);
-        for (const statement of statements)
-          worked(queries.get(statement) ?? "");
-        return answers;
-      },
-    } as D1Database;
+    const told = await this.#mark(key, seconds).catch(() => false);
+    return !known && !told;
   }
 }

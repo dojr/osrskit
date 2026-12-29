@@ -9,7 +9,7 @@ import {
   webhooks,
 } from "../../db";
 import { refusal } from "../../monitoring/faults";
-import { recovered, reportOutage } from "../../monitoring/report.server";
+import { reportOutage } from "../../monitoring/report.server";
 import { describe, newSecret, requireUser, unused } from "./account.server";
 import { maxSent, maxWebhooks, readDink, timeIn } from "./dink";
 import { nameKey } from "../storage/players";
@@ -176,7 +176,6 @@ export async function receiveDink(token: string, request: Request) {
       });
       console.error("Could not convert a picture", error);
     });
-    if (pictures) recovered("picture-conversion");
     // Dink soon gives up, so it is kept as it came for a converter to do later.
     if (pictures) await storePictures(keys, pictures);
     else

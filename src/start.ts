@@ -3,8 +3,8 @@ import {
   createMiddleware,
   createStart,
 } from "@tanstack/react-start";
-import { setResponseStatus } from "@tanstack/react-start/server";
-import { settle } from "./monitoring/faults";
+import { getRequest, setResponseStatus } from "@tanstack/react-start/server";
+import { calledFunction, settle } from "./monitoring/faults";
 import { routeOf } from "./monitoring/event";
 import { reportServerError } from "./monitoring/report.server";
 import { recordServerError } from "./shared/query-client";
@@ -71,6 +71,7 @@ const serverErrorFunctionMiddleware = createMiddleware({ type: "function" })
     }
   })
   .server(async ({ next, serverFnMeta }) => {
+    calledFunction(getRequest());
     try {
       return await next();
     } catch (error) {

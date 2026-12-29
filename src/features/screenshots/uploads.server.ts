@@ -3,7 +3,7 @@ import { and, eq, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import { characters, db, screenshotEvents, screenshots, users } from "../../db";
 import { refusal } from "../../monitoring/faults";
-import { recovered, reportOutage } from "../../monitoring/report.server";
+import { reportOutage } from "../../monitoring/report.server";
 import { requireUser } from "../account/account.server";
 import { nameKey } from "../storage/players";
 import {
@@ -48,7 +48,6 @@ export async function scan(pictures: Uint8Array[], questions = scanQuestions) {
       }),
     );
     if (!scores) throw Error("The scan gave no scores");
-    recovered("picture-scan");
     return scores;
   } catch (error) {
     // Such as when the free allowance is used up. Someone has to look instead.

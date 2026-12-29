@@ -44,24 +44,26 @@ function dsn(project) {
 }
 const [web, api] = parts.map(({ project }) => dsn(project));
 
-run("npm", ["run", "build"], {
-  ...show,
-  env: {
-    ...process.env,
-    SENTRY_ENABLED: "true",
-    SENTRY_ENVIRONMENT: environment,
-    SENTRY_RELEASE: release,
-    SENTRY_DIST: dist,
-    SENTRY_DSN: api,
-    SENTRY_BROWSER_DSN: web,
-  },
-});
-
-for (const { project, files } of parts) {
-  const target = [`${org}/${project}`, files];
-  const names = ["--release", release, "--dist", dist];
-  sentry(["sourcemap", "upload", ...target, ...names, "--wait"], show);
+try {
+  run("npm", ["run", "build"], {
+    ...show,
+    env: {
+      ...process.env,
+      SENTRY_ENABLED: "true",
+      SENTRY_ENVIRONMENT: environment,
+      SENTRY_RELEASE: release,
+      SENTRY_DIST: dist,
+      SENTRY_DSN: api,
+      SENTRY_BROWSER_DSN: web,
+    },
+  });
+  for (const { project, files } of parts) {
+    const target = [`${org}/${project}`, files];
+    const names = ["--release", release, "--dist", dist];
+    sentry(["sourcemap", "upload", ...target, ...names, "--wait"], show);
+  }
+} finally {
+  // Cloudflare keeps the Worker's to itself, but would serve these.
+  for (const map of globSync(parts[0].files + "/**/*.map")) rmSync(map);
 }
-// Cloudflare keeps the Worker's to itself, but would serve these.
-for (const map of globSync(parts[0].files + "/**/*.map")) rmSync(map);
 console.log(`Built ${release} (${dist}) for ${environment}.`);
