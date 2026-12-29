@@ -309,7 +309,7 @@ function LootPage() {
   const selected = entry?.id ?? (combined ? allItems : "");
   const select = (source: string) => {
     setQuery("");
-    navigate({ search: { ...kept, source: source || undefined } });
+    void navigate({ search: { ...kept, source: source || undefined } });
   };
   const change = (next: LootSearch) =>
     navigate({ search: (current) => ({ ...current, ...next }) });
@@ -339,7 +339,7 @@ function LootPage() {
                   characterLabel(key, loot.characters),
                 );
                 if (open) void showPlayer(open.id);
-                navigate({
+                void navigate({
                   search: { ...kept, tab: undefined, character: key },
                 });
               }}

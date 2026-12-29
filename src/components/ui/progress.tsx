@@ -34,7 +34,10 @@ function Progress({
     <ProgressPrimitive.Root
       data-slot="progress"
       className={cn("relative", className)}
-      style={{ height: color ? px(15) : px(27), ...style }}
+      style={(state) => ({
+        height: color ? px(15) : px(27),
+        ...(typeof style === "function" ? style(state) : style),
+      })}
       {...props}
     >
       <ProgressPrimitive.Track
