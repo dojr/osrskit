@@ -1,4 +1,5 @@
 import type { ShotEvent } from "./runelite-screenshots.ts";
+import { isUploadKind, type UploadKind } from "./shot-kinds.ts";
 
 /** How many pictures an account can have that were uploaded on the site. */
 export const maxUploads = 100;
@@ -9,28 +10,13 @@ export const maxThumbnail = 512 * 1024;
 export const maxOriginal = 16 * 1024 * 1024;
 
 export type UploadAbout = ShotEvent & {
+  kind: UploadKind;
   character: string;
   /** The SHA-256 of the file that RuneLite saved. */
   hash: string;
 };
 export type UploadResult = "saved" | "rejected";
 
-const kinds = new Set([
-  "level",
-  "quest",
-  "death",
-  "pet",
-  "collection",
-  "combat-task",
-  "league-task",
-  "boss",
-  "chest",
-  "clue",
-  "drop",
-  "kingdom",
-  "manual",
-  "other",
-]);
 const isCount = (value: unknown) =>
   value === null || (Number.isSafeInteger(value) && (value as number) >= 0);
 
@@ -46,7 +32,7 @@ export function readAbout(text: unknown): UploadAbout {
     ) ||
     typeof about.hash !== "string" ||
     !/^[0-9a-f]{64}$/.test(about.hash) ||
-    !kinds.has(about.kind) ||
+    !isUploadKind(about.kind) ||
     typeof about.title !== "string" ||
     about.title.length > 120 ||
     typeof about.taken !== "string" ||

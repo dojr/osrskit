@@ -1,53 +1,63 @@
-import { storageIcons } from "./storage-icons";
-import { characterName } from "./players";
-import { stashLabel } from "./stash";
+import { z } from "zod";
+import { nonEmptyStringSchema } from "../../shared/schemas.ts";
+import { storageIcons } from "./storage-icons.ts";
+import { characterName } from "./players.ts";
+import { stashLabel } from "./stash.ts";
 import type { Item, StorageInfo } from "./data";
 import type { Place } from "./favourites";
 
+const boatSchema = z.object({
+  slot: z.int(),
+  name: z.string().optional(),
+  type: z.string().optional(),
+  port: z.string().optional(),
+  capsized: z.boolean(),
+  hp: z.number(),
+  maxHp: z.number(),
+  hull: z.string().optional(),
+  keel: z.string().optional(),
+  sail: z.string().optional(),
+  steering: z.string().optional(),
+  trim: z.string().optional(),
+  flag: z.string().optional(),
+  brazier: z.string().optional(),
+  facilities: z.array(z.object({ slot: z.int(), name: z.string() })),
+});
 /** A boat's fittings, by name. Parts it does not have are left out. */
-export type Boat = {
-  slot: number;
-  name?: string;
-  type?: string;
-  port?: string;
-  capsized: boolean;
-  hp: number;
-  maxHp: number;
-  hull?: string;
-  keel?: string;
-  sail?: string;
-  steering?: string;
-  trim?: string;
-  flag?: string;
-  brazier?: string;
-  facilities: { slot: number; name: string }[];
-};
+export type Boat = z.infer<typeof boatSchema>;
 
-/** The parts of the companion plugin's storage.json (version 1) shown here. */
-export type Export = {
-  version: number;
+const exportSchema = z.object({
+  version: z.literal(1),
   /** Whose storage this is. */
-  character?: string;
+  character: z.string().optional(),
   /** The special worlds it is from, such as "Deadman". Not set for the main game. */
-  mode?: string;
-  containers: {
-    category: string;
-    name: string;
-    /** False until the plugin has seen inside the container. */
-    observed: boolean;
-    updatedAt?: string;
-    imported?: boolean;
-    items: {
-      id: number;
-      name: string;
-      noted: boolean;
-      quantity: number;
-      tab?: number;
-      potion?: Item["potion"];
-    }[];
-    boat?: Boat;
-  }[];
-};
+  mode: z.string().optional(),
+  containers: z.array(
+    z.object({
+      category: nonEmptyStringSchema,
+      name: nonEmptyStringSchema,
+      /** False until the plugin has seen inside the container. */
+      observed: z.boolean(),
+      updatedAt: z.string().optional(),
+      imported: z.boolean().optional(),
+      items: z.array(
+        z.object({
+          id: z.int(),
+          name: nonEmptyStringSchema,
+          noted: z.boolean(),
+          quantity: z.int(),
+          tab: z.int().optional(),
+          potion: z
+            .object({ id: z.int(), name: z.string(), favourite: z.boolean() })
+            .optional(),
+        }),
+      ),
+      boat: boatSchema.optional(),
+    }),
+  ),
+});
+/** The parts of the companion plugin's storage.json (version 1) shown here. */
+export type Export = z.infer<typeof exportSchema>;
 
 export function formatTimestamp(iso: string) {
   return iso.slice(0, 16).replace("T", " ") + " UTC";
@@ -92,9 +102,7 @@ export function shareableExport(
 
 /** Reads the plugin's storage.json. Throws if the text is anything else. */
 export function parseExport(text: string) {
-  const { version, character, mode, containers }: Export = JSON.parse(text);
-  if (version !== 1 || !Array.isArray(containers))
-    throw Error("Unsupported storage.json");
+  const { character, mode, containers } = exportSchema.parse(JSON.parse(text));
   const rows: Item[] = [];
   const storages: StorageInfo[] = [];
   const boats: (Boat & { storage: StorageInfo })[] = [];
@@ -120,15 +128,6 @@ export function parseExport(text: string) {
         updated,
       });
   }
-  if (
-    rows.some(
-      ({ category, storage, item_name, quantity }) =>
-        ![category, storage, item_name].every(
-          (text) => typeof text === "string" && text,
-        ) || !Number.isSafeInteger(quantity),
-    )
-  )
-    throw Error("Invalid storage.json");
   return {
     character: characterName({ character, mode }),
     rows,

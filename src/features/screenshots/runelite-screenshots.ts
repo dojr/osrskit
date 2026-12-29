@@ -1,6 +1,8 @@
 // What RuneLite's own screenshots are of, going by the names it gives them in
 // its ScreenshotPlugin: screenshots/<name>[-<mode>]/<category>/<event> <time>.png
 
+import type { ShotKind, UploadKind } from "./shot-kinds.ts";
+
 /** A picture in the chosen folder. */
 export type FoundFile = {
   /** From the chosen folder to the file. */
@@ -8,7 +10,7 @@ export type FoundFile = {
   read: () => Promise<File>;
 };
 export type ShotEvent = {
-  kind: string;
+  kind: ShotKind;
   title: string;
   number: number | null;
   value: number | null;
@@ -16,6 +18,7 @@ export type ShotEvent = {
   taken: string;
 };
 export type Shot = ShotEvent & {
+  kind: UploadKind;
   id: string;
   /** Whose folder it is in, such as "Zezima" or "Zezima-Deadman". */
   folder: string;
@@ -23,7 +26,7 @@ export type Shot = ShotEvent & {
 };
 
 /** The folders that RuneLite sorts them into, with what it is that they show. */
-const categories: Record<string, string> = {
+const categories: Record<string, UploadKind> = {
   Levels: "level",
   Quests: "quest",
   Deaths: "death",
@@ -50,7 +53,7 @@ const count = (text: string) => Number(text.replaceAll(",", ""));
 
 type What = { title: string; number?: number; value?: number };
 /** What the name says it is of. Nothing for what is not the player's own. */
-function whatIs(kind: string, name: string): What | undefined {
+function whatIs(kind: UploadKind, name: string): What | undefined {
   let found: RegExpExecArray | null;
   switch (kind) {
     case "death":

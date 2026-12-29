@@ -363,8 +363,7 @@ export async function readAccount() {
 function ownerOf(text: string) {
   if (text.length > maxLength) throw refusal("Export too large");
   const { character } = readSent(() => parseExport(text));
-  if (typeof character !== "string" || !character.trim())
-    throw refusal("The export does not say whose it is");
+  if (!character?.trim()) throw refusal("The export does not say whose it is");
   if (character.length > 60) throw refusal("Name too long");
   return { name: character, key: nameKey(character) };
 }

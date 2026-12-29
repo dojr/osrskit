@@ -1,7 +1,9 @@
 import type { Shot, ShotEvent } from "../screenshots/runelite-screenshots.ts";
+import type { ShotKind } from "../screenshots/shot-kinds.ts";
 
 /** A screenshot, from a folder or the account. */
-export type TimelineShot = Omit<Shot, "read"> & {
+export type TimelineShot = Omit<Shot, "read" | "kind"> & {
+  kind: ShotKind;
   /** Of combat tasks and diaries, where that is known. */
   tier?: string | null;
   /** The picture's, if it is in the account. */
@@ -113,7 +115,7 @@ export type TimelineCharacter = {
 export const dayMs = 86_400_000;
 /** RuneLite takes one for each thing that happens, such as a drop being new. */
 export const sameMoment = 10_000;
-export const about99 = "about-99";
+export const about99 = "about-99" satisfies ShotKind;
 
 export const time = ({ taken }: ShotEvent) => Date.parse(taken + "Z");
 export const dateOf = ({ taken }: ShotEvent) => taken.slice(0, 10);

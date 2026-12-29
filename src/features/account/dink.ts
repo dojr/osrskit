@@ -1,13 +1,15 @@
 // What the Dink plugin sends, as in its docs/json-examples.md, and the settings
 // that it can import.
 
+import type { ShotKind } from "../screenshots/shot-kinds.ts";
+
 /** How many characters of an account can have a webhook. */
 export const maxWebhooks = 3;
 /** How many pictures Dink can add to an account. */
 export const maxSent = 300;
 
 export type DinkEvent = {
-  kind: string;
+  kind: ShotKind;
   title: string;
   number: number | null;
   value: number | null;
@@ -60,8 +62,9 @@ function levels({ levelledSkills, combatLevel }: Json) {
   return skills.filter(({ number }) => number !== null);
 }
 
-type Found = Partial<DinkEvent> & { title: string };
-const readers: Record<string, (extra: Json) => [string, Found[]]> = {
+type Found = Partial<Omit<DinkEvent, "kind">> & { title: string };
+type Read = [ShotKind, Found[]];
+const readers: Record<string, (extra: Json) => Read> = {
   LEVEL: (extra) => ["level", levels(extra)],
   COLLECTION: ({ itemName, price }) => [
     "collection",
@@ -113,7 +116,8 @@ export function readDink(payload: string): DinkMessage | undefined {
     seasonalWorld !== true && Object.hasOwn(readers, type)
       ? readers[type]
       : undefined;
-  const [kind, found] = read?.(isObject(extra) ? extra : {}) ?? ["", []];
+  const nothing: Read = ["other", []];
+  const [kind, found] = read?.(isObject(extra) ? extra : {}) ?? nothing;
   return {
     player,
     account: text(dinkAccountHash) || undefined,

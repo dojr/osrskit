@@ -2,6 +2,7 @@
 // for, from which the page builds the map again. Folders and old names are not in
 // it, and of the pictures only the IDs of the copies that others may see.
 import type { PriceOf } from "../screenshots/runelite-screenshots.ts";
+import { readKind } from "../screenshots/shot-kinds.ts";
 import type { TimelineShot } from "./timeline.ts";
 
 type Row = [
@@ -102,7 +103,7 @@ export function openTimeline(
         i,
       ): TimelineShot => ({
         ...{ id: String(i), folder: "" },
-        ...{ taken, kind, title, number, value, tier },
+        ...{ taken, kind: readKind(kind), title, number, value, tier },
         copy: true,
         read:
           picture && left.has(picture)

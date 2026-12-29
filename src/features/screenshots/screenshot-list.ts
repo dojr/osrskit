@@ -1,6 +1,10 @@
 import type { TimelineShot } from "../timeline/timeline.ts";
+import { readKind, type ShotKind } from "./shot-kinds.ts";
 
-/** What a picture was taken for, as the server lists it. */
+/**
+ * What a picture was taken for, as the server lists it. Read its kind with
+ * `readKind`, as the page can be older than the server.
+ */
 export type ScreenshotRow = [
   taken: string,
   kind: string,
@@ -25,7 +29,7 @@ type Pictured = {
   /** On the player's own clock, such as "2026-12-02T11:46:28". */
   taken: string;
   /** Everything it was taken for, such as two levels at once. */
-  events: { kind: string; title: string; detail: string }[];
+  events: { kind: ShotKind; title: string; detail: string }[];
 };
 /** One in the account. */
 export type SavedScreenshot = Pictured & {
@@ -54,15 +58,16 @@ export const screenshotTabs = {
   deaths: { label: "Deaths", kinds: ["death"] },
   // And every kind that is not listed above.
   other: { label: "Other", kinds: [] },
-} satisfies Record<string, { label: string; kinds: string[] }>;
+} satisfies Record<string, { label: string; kinds: ShotKind[] }>;
 export type ScreenshotTab = keyof typeof screenshotTabs;
 
-const tabs = new Map(
+const tabs = new Map<ShotKind, ScreenshotTab>(
   Object.entries(screenshotTabs).flatMap(([tab, { kinds }]) =>
-    kinds.map((kind) => [kind as string, tab as ScreenshotTab]),
+    kinds.map((kind) => [kind, tab as ScreenshotTab] as const),
   ),
 );
-export const tabOf = (kind: string): ScreenshotTab => tabs.get(kind) ?? "other";
+export const tabOf = (kind: ShotKind): ScreenshotTab =>
+  tabs.get(kind) ?? "other";
 export const inTab = ({ events }: Screenshot, tab: ScreenshotTab) =>
   events.some(({ kind }) => tabOf(kind) === tab);
 /** Whether all it shows is a death, which there can be thousands of. */
@@ -71,14 +76,21 @@ export const isDeath = ({ events }: Screenshot) =>
 
 const fmt = (count: number) => count.toLocaleString("en-US");
 
-const details: Record<string, string> = {
+/** Of every kind that `describe` has no case for, which the compiler checks. */
+const details = {
   collection: "Collection log",
   "league-task": "League task",
   chest: "Chest",
   quest: "Quest",
+  pet: "",
+  kingdom: "",
+  manual: "",
+  other: "",
+  maxed: "",
+  "about-99": "",
 };
 function describe(
-  kind: string,
+  kind: ShotKind,
   title: string,
   number: number | null,
   value: number | null,
@@ -107,7 +119,7 @@ function describe(
     case "diary":
       return { title, detail: tier ? tier + " diary" : "Diary" };
     default:
-      return { title: title || "Screenshot", detail: details[kind] ?? "" };
+      return { title: title || "Screenshot", detail: details[kind] };
   }
 }
 
@@ -119,7 +131,7 @@ export const describeEvent = ({
   value,
   tier,
 }: {
-  kind: string;
+  kind: ShotKind;
   title: string;
   number: number | null;
   value: number | null;
@@ -130,7 +142,8 @@ export const describeEvent = ({
 export function toScreenshots(rows: ScreenshotRow[]) {
   const pictures = new Map<string, SavedScreenshot>();
   for (const row of rows) {
-    const [taken, kind, title, hash, number, value, width, height, tier] = row;
+    const [taken, saved, title, hash, number, value, width, height, tier] = row;
+    const kind = readKind(saved);
     const event = { kind, ...describe(kind, title, number, value, tier) };
     const picture = pictures.get(hash);
     if (picture) picture.events.push(event);

@@ -14,7 +14,7 @@ import {
 // ones in the account are not part of this, as `src/screenshots.ts` loads them.
 type Folder = Awaited<ReturnType<NonNullable<Window["showDirectoryPicker"]>>>;
 type Kept = {
-  shots: Omit<Shot, "read">[];
+  shots: Omit<TimelineShot, "read">[];
   merged: Merged;
   maxed?: State["maxed"];
   /** To look in it again. Only where the browser can. */
