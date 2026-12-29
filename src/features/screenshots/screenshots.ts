@@ -107,7 +107,7 @@ export function useScreenshotCharacters(loggedIn: boolean) {
     characters: query.data,
     failed: query.isError || (loggedIn && !!serviceError),
     /** Asks again, such as when they changed. */
-    reload() {
+    reload: () => {
       if (isServiceUnavailable()) return;
       void refetch();
     },

@@ -300,7 +300,7 @@ export async function startLinkedFile() {
     void check();
     reprice();
   }, pollMs);
-  document.addEventListener("visibilitychange", check);
+  document.addEventListener("visibilitychange", () => void check());
   const id = runtime.session;
   // Without a copy, it asks for the file.
   runtime.loading = loadStoredFiles()

@@ -160,13 +160,12 @@ export async function startLogin() {
 }
 
 async function askDiscord<T>(path: string, init: RequestInit): Promise<T> {
+  const headers = new Headers(init.headers);
+  // Discord turns away clients that do not say who they are like this.
+  headers.set("User-Agent", `DiscordBot (${getRequestUrl().origin}, 1.0)`);
   const response = await fetch("https://discord.com/api/v10" + path, {
     ...init,
-    headers: {
-      ...init.headers,
-      // Discord turns away clients that do not say who they are like this.
-      "User-Agent": `DiscordBot (${getRequestUrl().origin}, 1.0)`,
-    },
+    headers,
     signal: AbortSignal.timeout(10_000),
   });
   if (!response.ok) {

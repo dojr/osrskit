@@ -268,7 +268,7 @@ function StorageLog({ character, rows, storages, values, prices }: Snapshot) {
               rows={rows}
               open={(search) => {
                 setQuery("");
-                navigate({ search: { ...search, ...kept } });
+                void navigate({ search: { ...search, ...kept } });
               }}
             />
           )}

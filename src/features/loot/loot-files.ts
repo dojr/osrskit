@@ -45,7 +45,7 @@ async function walk(entry: FileSystemEntry): Promise<LootFile[]> {
 export async function findLoot(entries: FileSystemEntry[]) {
   const found = (await Promise.all(entries.map(walk))).flat();
   const wanted = await Promise.all(
-    found.map(({ path, file }) => !/\.json$/i.test(path) || isBackup(file)),
+    found.map(async ({ path, file }) => !/\.json$/i.test(path) || isBackup(file)),
   );
   return found.filter((_, i) => wanted[i]);
 }

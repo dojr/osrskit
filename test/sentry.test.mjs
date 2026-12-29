@@ -18,7 +18,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
-import { promisify } from "node:util";
+import { promisify, stripVTControlCharacters } from "node:util";
 import { gunzipSync } from "node:zlib";
 import test from "node:test";
 import { chromium, firefox } from "playwright-core";
@@ -157,7 +157,7 @@ test("what is reported to Sentry", { timeout: 400_000 }, async (t) => {
     worker.stderr.on("data", (chunk) => (log += chunk));
     for (let tries = 0; tries < 200 && !origin; tries++) {
       assert.equal(worker.exitCode, null, log);
-      origin = log.match(/http:\/\/127\.0\.0\.1:\d+/)?.[0];
+      origin = stripVTControlCharacters(log).match(/http:\/\/127\.0\.0\.1:\d+/)?.[0];
       await sleep(100);
     }
     assert(origin, log);

@@ -68,7 +68,7 @@ export function reportBrowserErrors(): RootOptions | undefined {
   );
   // While the files of this version are still there.
   window.addEventListener("load", () =>
-    setTimeout(() => loadSdk()?.catch(() => {}), 2_000),
+    setTimeout(() => void loadSdk()?.catch(() => {}), 2_000),
   );
 
   getQueryClient()

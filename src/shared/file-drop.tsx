@@ -1,6 +1,10 @@
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { dropFiles, rejectFolder, startLinkedFile } from "../features/storage/linked-file";
+import {
+  dropFiles,
+  rejectFolder,
+  startLinkedFile,
+} from "../features/storage/linked-file";
 
 const hasFiles = (event: DragEvent) =>
   event.dataTransfer?.types.includes("Files");
@@ -69,17 +73,18 @@ export function FileDrop() {
       // Only when leaving the window, not when moving between elements.
       if (!event.relatedTarget) setOver(false);
     });
-    listen("drop", async (event) => {
+    listen("drop", (event) => {
       setOver(false);
       if (!hasFiles(event)) return;
       event.preventDefault();
       const page = location.pathname;
       const shared = new URLSearchParams(location.search).has("share");
-      const to = await openDrop(event.dataTransfer!, page);
-      // Unless another page was opened while looking through a folder.
-      if (page !== location.pathname) return;
-      // Someone's shared export makes way for what was dropped.
-      if (to !== page || shared) void navigate({ to });
+      void openDrop(event.dataTransfer!, page).then((to) => {
+        // Unless another page was opened while looking through a folder.
+        if (page !== location.pathname) return;
+        // Someone's shared export makes way for what was dropped.
+        if (to !== page || shared) return navigate({ to });
+      });
     });
     return () => events.abort();
   }, [navigate]);

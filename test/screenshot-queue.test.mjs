@@ -14,7 +14,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
-import { promisify } from "node:util";
+import { promisify, stripVTControlCharacters } from "node:util";
 import test from "node:test";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
@@ -88,7 +88,7 @@ test("converter queue on local D1", { timeout: 90_000 }, async (t) => {
   const origin = await eventually(
     () => {
       assert.equal(worker.exitCode, null, output);
-      return output.match(/http:\/\/127\.0\.0\.1:\d+/)?.[0];
+      return stripVTControlCharacters(output).match(/http:\/\/127\.0\.0\.1:\d+/)?.[0];
     },
     () => `Local Worker did not start:\n${output}`,
     150,
