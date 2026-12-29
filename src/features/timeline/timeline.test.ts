@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readShots } from "../screenshots/runelite-screenshots.ts";
+import type { ShotKind } from "../screenshots/shot-kinds.ts";
 import {
   buildTimeline,
   charactersOf,
@@ -351,7 +352,7 @@ test("counts what is in the folder and the account once", () => {
     "Deaths/Death 2026-01-04_12-00-00",
     "Deaths/Death 2026-01-04_12-00-20",
   ).map((shot) => ({ ...shot, read: undefined }));
-  const event = (kind: string, title: string, taken: string, rest = {}) => ({
+  const event = (kind: ShotKind, title: string, taken: string, rest = {}) => ({
     ...{ id: taken + title, folder: "Al", kind, title, taken },
     ...{ number: null, value: null, read, ...rest },
   });

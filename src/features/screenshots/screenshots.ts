@@ -21,6 +21,7 @@ import {
 } from "./screenshots.server";
 import { findPlayer, nameKey } from "../storage/players";
 import type { ShotEvent } from "./runelite-screenshots";
+import { readKind } from "./shot-kinds";
 import type { TimelineShot } from "../timeline/timeline";
 import { readAbout } from "./uploads";
 import { addUpload } from "./uploads.server";
@@ -294,6 +295,6 @@ export const savedShot = (
 ): TimelineShot => ({
   id: [hash, kind, title].join("/"),
   folder: character,
-  ...{ taken, kind, title, number, value, tier, hash },
+  ...{ taken, kind: readKind(kind), title, number, value, tier, hash },
   read: (small) => savedPicture(hash, small),
 });

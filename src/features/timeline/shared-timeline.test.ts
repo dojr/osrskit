@@ -5,13 +5,14 @@ import {
   readTimeline,
   writeTimeline,
 } from "./shared-timeline.ts";
+import type { ShotKind } from "../screenshots/shot-kinds.ts";
 import { buildTimeline, type TimelineShot } from "./timeline.ts";
 
 const a = "a".repeat(64);
 const b = "b".repeat(64);
 const copy = "copy-of-a_123456";
 const shot = (
-  kind: string,
+  kind: ShotKind,
   title: string,
   taken: string,
   more: Partial<TimelineShot> = {},

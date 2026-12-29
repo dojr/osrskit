@@ -1,4 +1,5 @@
 import { skillsAt } from "../character/hiscores.ts";
+import type { ShotKind } from "../screenshots/shot-kinds.ts";
 import {
   dateOf,
   dayMs,
@@ -12,9 +13,16 @@ import {
 } from "./timeline-types.ts";
 
 /** What only happens once, so another one right after it is the same. */
-const once = new Set([
-  ...["level", "collection", "pet", "quest", "boss", "clue"],
-  ...["combat-task", "league-task", "diary"],
+const once = new Set<ShotKind>([
+  "level",
+  "collection",
+  "pet",
+  "quest",
+  "boss",
+  "clue",
+  "combat-task",
+  "league-task",
+  "diary",
 ]);
 /** Dink's come in a little later than RuneLite's own of the same thing. */
 const twinMs = 60_000;

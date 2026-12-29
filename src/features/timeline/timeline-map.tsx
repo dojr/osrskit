@@ -13,6 +13,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { LocalPicture } from "../screenshots/local-picture";
+import type { ShotKind } from "../screenshots/shot-kinds";
 import { shootConfetti } from "../../shared/confetti";
 import {
   formatUtcLongMonthYear,
@@ -93,7 +94,7 @@ function Trail() {
 }
 
 /** What is listed under a name of its own, as there can be many in a day. */
-const groups: Record<string, string> = {
+const groups: Partial<Record<ShotKind, string>> = {
   collection: "Collection log",
   pet: "Collection log",
   drop: "Drops",
@@ -220,7 +221,8 @@ function Stop({
   ];
   const others = highlights.filter(
     ({ shot }) =>
-      !["level", "maxed"].includes(shot.kind) &&
+      shot.kind !== "level" &&
+      shot.kind !== "maxed" &&
       !isQuest(shot) &&
       !isItem(shot),
   );
