@@ -1,6 +1,6 @@
 # OSRSKit
 
-Use Node 24 and npm. Read the relevant README section before changing accounts, uploads, deployment or Sentry. The production target is Cloudflare Workers with the Vite plugin. Use local bindings for checks. Deployment is a separate operation.
+Use Node 24 and npm. Before changing accounts, uploads, deployment or Sentry, read its page in `docs/`, which the README lists. Put feature details there and keep the README short. The production target is Cloudflare Workers with the Vite plugin. Use local bindings for checks. Deployment is a separate operation.
 
 ## Follow the data
 
