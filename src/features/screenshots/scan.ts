@@ -57,7 +57,8 @@ export const scanQuestions = {
 
 /**
  * For copies made to share, where the browser covered the chat and names. The
- * covers are not taken for something pasted then. Numbers are in the README.
+ * covers are not taken for something pasted then. Numbers are in
+ * docs/timeline.md.
  */
 export const copyQuestions = {
   ...scanQuestions,
@@ -103,7 +104,8 @@ export function readScores(result: unknown): Scores | undefined {
 
 /**
  * "pass" is safe to show others, "reject" is not kept, and someone has to look
- * at "review" first. The limits are from a test on 428 pictures, in the README.
+ * at "review" first. The limits are from a test on 428 pictures, in
+ * docs/screenshots.md.
  */
 export type Verdict = "pass" | "review" | "reject";
 export function judge(scores: Scores | undefined): Verdict {
