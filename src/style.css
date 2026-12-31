@@ -129,7 +129,7 @@ button {
   align-items: center;
   gap: calc(3 * var(--osrs-px));
   min-height: calc(26 * var(--osrs-px));
-  margin-right: calc(2 * var(--osrs-px));
+  margin-right: calc(8 * var(--osrs-px));
   color: var(--osrs-orange);
 }
 .brand:is(:hover, :focus-visible, [data-popup-open]) {
