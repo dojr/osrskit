@@ -26,7 +26,7 @@ const boatSchema = z.object({
 /** A boat's fittings, by name. Parts it does not have are left out. */
 export type Boat = z.infer<typeof boatSchema>;
 
-const exportSchema = z.object({
+export const exportSchema = z.object({
   version: z.literal(1),
   /** Whose storage this is. */
   character: z.string().optional(),
@@ -108,9 +108,15 @@ export function shareableExport(
   });
 }
 
+/** Reads and validates the plugin's storage.json (version 1) as raw Export data. */
+export function readExport(text: string): Export {
+  const parsed: unknown = JSON.parse(text);
+  return exportSchema.parse(parsed);
+}
+
 /** Reads the plugin's storage.json. Throws if the text is anything else. */
 export function parseExport(text: string) {
-  const from = exportSchema.parse(JSON.parse(text));
+  const from = readExport(text);
   const { character, mode, containers } = from;
   const rows: Item[] = [];
   const storages: StorageInfo[] = [];

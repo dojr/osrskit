@@ -1,23 +1,20 @@
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useMemo } from "react";
 import { useShallow } from "zustand/react/shallow";
-import { readRuneProfile, splitCharacterMode, type Profile } from "./character";
+import { splitCharacterMode, type Profile } from "./character";
+import {
+  fetchRuneProfile as fetchProfileResult,
+  runeProfileUrl,
+  type ProfileResult,
+} from "./runeprofile-api";
 import { isPlayerName } from "./hiscores";
 import { showPlayer, useLinkedFile } from "../storage/linked-file";
 import { findPlayer, nameKey } from "../storage/players";
 import { getQueryClient } from "../../shared/query-client";
 
-const apiBase = "https://api.runeprofile.com/v1/accounts/";
 const cacheMs = 5 * 60_000;
 
-export const runeProfileUrl = (username: string) =>
-  `https://runeprofile.com/${encodeURIComponent(username)}`;
-
-export type ProfileResult =
-  | { status: "ready"; profile: Profile }
-  | { status: "not-found" }
-  | { status: "rate-limited" }
-  | { status: "error" };
+export { runeProfileUrl, type ProfileResult };
 
 type CachedProfileResult =
   | { status: "ready"; profile: Profile }
@@ -36,26 +33,11 @@ async function fetchRuneProfile(
   name: string,
   signal?: AbortSignal,
 ): Promise<CachedProfileResult> {
-  const timeout = AbortSignal.timeout(10_000);
-  const combined = signal ? AbortSignal.any([signal, timeout]) : timeout;
-  let response: Response;
-  try {
-    response = await fetch(
-      `${apiBase}${encodeURIComponent(name.trim())}/full`,
-      { signal: combined },
-    );
-  } catch {
-    throw new RuneProfileError("error");
+  const result = await fetchProfileResult(name, { signal });
+  if (result.status === "rate-limited" || result.status === "error") {
+    throw new RuneProfileError(result.status);
   }
-  if (response.status === 404) return { status: "not-found" };
-  if (response.status === 429) throw new RuneProfileError("rate-limited");
-  if (!response.ok) throw new RuneProfileError("error");
-  try {
-    const profile = readRuneProfile(await response.json());
-    return { status: "ready", profile };
-  } catch {
-    throw new RuneProfileError("error");
-  }
+  return result;
 }
 
 /** Fetches a character's full profile from RuneProfile, caching brief repeats. */
