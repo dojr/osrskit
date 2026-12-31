@@ -64,8 +64,8 @@ function SharedPage({
   );
 }
 
-/** Asks for the file when there is none. */
-function LinkedPage({ title, closable, children }: PageProps) {
+/** A page about the open exports. Asks for a file when there is none. */
+export function LinkedPage({ title, closable, children }: PageProps) {
   const { status, data } = useLinkedFile(
     useShallow((s) => ({ status: s.status, data: s.data })),
   );

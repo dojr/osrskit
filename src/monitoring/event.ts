@@ -33,6 +33,7 @@ export const routes = [
   "/convert/$user/$hash",
   "/credits",
   "/dink/$token",
+  "/everyone",
   "/faq",
   "/history",
   "/loot",

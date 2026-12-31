@@ -1,0 +1,109 @@
+.everyone-hint {
+  color: #c9c0ad;
+}
+.everyone-note {
+  padding: calc(4 * var(--osrs-px)) calc(6 * var(--osrs-px));
+  text-align: center;
+  color: #c9c0ad;
+}
+/* The same columns in both tables. */
+.everyone-table {
+  table-layout: fixed;
+}
+.everyone-table th:first-child {
+  width: 26%;
+}
+.everyone-table td:first-child {
+  overflow-wrap: anywhere;
+}
+/* The bar grows towards the number, which lines up with the others. */
+.everyone-share {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: calc(6 * var(--osrs-px));
+}
+.everyone-share > span {
+  width: calc(80 * var(--osrs-px));
+  height: calc(6 * var(--osrs-px));
+  background: rgb(0 0 0 / 0.25);
+}
+.everyone-share > span > span {
+  display: block;
+  height: 100%;
+  background: var(--osrs-orange);
+}
+
+/* ---------- Items ---------- */
+.everyone-item {
+  display: grid;
+  grid-template: "icon name total" "icon owners total" / auto 1fr auto;
+  align-items: center;
+  column-gap: calc(6 * var(--osrs-px));
+  min-height: calc(36 * var(--osrs-px));
+  padding: calc(3 * var(--osrs-px)) calc(6 * var(--osrs-px));
+  color: #c9c0ad;
+}
+.everyone-item:nth-of-type(odd) {
+  background: rgb(255 255 255 / 0.06);
+}
+.everyone-item > .potion-icon {
+  grid-area: icon;
+}
+.everyone-item h3 {
+  grid-area: name;
+  color: var(--osrs-orange);
+}
+.everyone-owners {
+  grid-area: owners;
+  overflow-wrap: anywhere;
+}
+.everyone-item a {
+  color: var(--osrs-white);
+  text-decoration: underline;
+}
+.everyone-item a:is(:hover, :focus-visible) {
+  color: var(--osrs-yellow);
+}
+.everyone-item .potion-icon svg {
+  width: calc(18 * var(--osrs-px));
+  height: calc(18 * var(--osrs-px));
+}
+.everyone-total {
+  grid-area: total;
+  display: flex;
+  flex-direction: column;
+  text-align: right;
+  white-space: nowrap;
+}
+.everyone-total b {
+  color: var(--osrs-white);
+}
+@media (max-width: 760px) {
+  .everyone-hint,
+  .everyone-share > span {
+    display: none;
+  }
+  /* Names get a line of their own, as billions need the full width. */
+  .everyone-table tr {
+    display: grid;
+    grid-template-columns: 5fr 5fr 3fr;
+  }
+  .everyone-table :is(thead, tbody) {
+    display: block;
+  }
+  .everyone-table th:first-child {
+    display: none;
+  }
+  .everyone-table td:first-child {
+    grid-column: 1 / -1;
+    padding-bottom: 0;
+  }
+  .everyone-table th {
+    position: static;
+  }
+  /* The places get the full width under the total. */
+  .everyone-item {
+    grid-template: "icon name total" "icon owners owners" / auto 1fr auto;
+  }
+}
