@@ -1,9 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { canFollow, canLink, onPhone, useLinkedFile } from "../linked-file";
-import { Shell } from "../shell";
-import "../text-page.css";
+import { canFollow, canLink, onPhone, useLinkedFile } from "../features/storage/linked-file";
+import { Shell } from "../shared/shell";
+import "../shared/text-page.css";
 
 export const Route = createFileRoute("/faq")({
   head: () => ({ meta: [{ title: "FAQ | OSRSKit" }] }),
@@ -40,7 +40,7 @@ function thisBrowser() {
 }
 
 function Browsers() {
-  const { status } = useLinkedFile();
+  const status = useLinkedFile((s) => s.status);
   const current = status === "starting" ? undefined : thisBrowser();
   return (
     <table className="faq-browsers">
@@ -82,8 +82,11 @@ const sections: { title: string; questions: [string, ReactNode][] }[] = [
           It shows everything your Old School RuneScape character has stored, in
           one place you can search: your bank, house, boats, STASH units and
           more. A RuneLite plugin saves the list to a file on your computer, and
-          this website shows you that file. The <Link to="/loot">Loot</Link>{" "}
-          page also shows what every boss and monster has given you.
+          this website shows you that file. The{" "}
+          <Link to="/character">Character</Link> page shows your levels, quests,
+          diaries and combat achievements from RuneProfile, and the{" "}
+          <Link to="/loot">Loot</Link> page shows what every boss and monster
+          has given you.
         </p>,
       ],
       [
@@ -381,6 +384,27 @@ const sections: { title: string; questions: [string, ReactNode][] }[] = [
         </>,
       ],
       [
+        "Can I look through my screenshots without uploading them?",
+        <>
+          <p>
+            Yes, all of them. Open <Link to="/screenshots">Screenshots</Link> on
+            the computer you play on and choose RuneLite's screenshots folder.
+            You don't need to log in, and nothing is uploaded. Your browser
+            shows the pictures from your own computer.
+          </p>
+          <p>
+            <Link to="/timeline">Timeline</Link> uses the same folder. Chrome,
+            Edge and similar browsers remember it. In Firefox, Zen and Safari,
+            choose it again on your next visit to see the pictures.{" "}
+            <b>Remove folder</b> is under <b>Sources</b>.
+          </p>
+          <p>
+            If you are logged in, those in your account are there as well. What
+            is in both is only there once.
+          </p>
+        </>,
+      ],
+      [
         "Can I add the screenshots that RuneLite took?",
         <>
           <p>
@@ -415,9 +439,23 @@ const sections: { title: string; questions: [string, ReactNode][] }[] = [
           </p>
           <p>
             It only knows what there is a screenshot of, so a level or death
-            without one is missing. If you changed your name, press{" "}
-            <b>Sources</b> and tick your old ones. <b>Remove folder</b> is there
-            as well.
+            without one is missing. If that leaves out some of your 99s, it
+            looks up your name on{" "}
+            <a href="https://wiseoldman.net" target="_blank">
+              Wise Old Man
+            </a>
+            , which knows around when they were, and on{" "}
+            <a href="https://runeprofile.com" target="_blank">
+              RuneProfile
+            </a>{" "}
+            and the hiscores to see if you maxed. It only does so for characters
+            in your account. For others, it asks you if you maxed. If it has the
+            wrong day for that, press <b>Ask again if I maxed</b> under{" "}
+            <b>Sources</b>.
+          </p>
+          <p>
+            If you changed your name, press <b>Sources</b> and tick your old
+            ones. <b>Remove folder</b> is there as well.
           </p>
         </>,
       ],
@@ -425,10 +463,10 @@ const sections: { title: string; questions: [string, ReactNode][] }[] = [
         "How do I show others my timeline?",
         <>
           <p>
-            Press <b>Share</b> on the <Link to="/timeline">Timeline</Link>. A
-            link works for up to 24 hours and needs no account. If you log in,
-            your character can also have a page that stays, with their name in
-            its address.
+            Press <b>Share</b> above the map on the{" "}
+            <Link to="/timeline">Timeline</Link>. A link works for up to 24
+            hours and needs no account. If you log in, your character can also
+            have a page that stays, with their name in its address.
           </p>
           <p>
             For that page, you first show that the character is yours. We pick
@@ -511,6 +549,20 @@ const sections: { title: string; questions: [string, ReactNode][] }[] = [
   {
     title: "Understanding what you see",
     questions: [
+      [
+        "Where does the Character page get its data?",
+        <p>
+          From{" "}
+          <a href="https://runeprofile.com" target="_blank" rel="noreferrer">
+            RuneProfile
+          </a>
+          , using the character open in your Storage Log or any name you look
+          up. Install the RuneProfile plugin from the RuneLite Plugin Hub and
+          log in to sync your levels, quests, achievement diaries and combat
+          achievements. RuneProfile only tracks main-game characters, not
+          Leagues or Deadman worlds.
+        </p>,
+      ],
       [
         "Why is something missing or out of date?",
         <p>

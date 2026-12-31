@@ -1,8 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { jagexNotice, Shell } from "../shell";
-import "../text-page.css";
+import { jagexNotice, Shell } from "../shared/shell";
+import "../shared/text-page.css";
 
 export const Route = createFileRoute("/credits")({
   head: () => ({ meta: [{ title: "Credits | OSRSKit" }] }),
@@ -76,6 +76,17 @@ const credits: { title: string; body: ReactNode }[] = [
         )}
         , a RuneLite plugin used under the BSD 2-Clause License. The Storage Log
         can also read the CSV files it exports.
+      </p>
+    ),
+  },
+  {
+    title: "RuneProfile",
+    body: (
+      <p>
+        Character levels, quests, achievement diaries, combat achievements and
+        maxing dates come from the public{" "}
+        {away("https://runeprofile.com", "RuneProfile")} API, for players who
+        use its RuneLite plugin.
       </p>
     ),
   },

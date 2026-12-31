@@ -1,27 +1,32 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Sailboat } from "lucide-react";
 import { useState } from "react";
+import { z } from "zod";
+import { optionalStringParam } from "../shared/schemas";
 import { ItemSlot } from "@/components/ui/item-slot";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import type { Item, Snapshot } from "../data";
-import { ExportPage } from "../export-page";
-import type { MissingPiece } from "../house-sets";
-import { loadPreview, shareMeta } from "../shares";
-import { shipIcon } from "../ship-icons";
-import { OptionSelect, PaneHeading, Panes, Shell } from "../shell";
-import { ItemMenu } from "../favourites";
-import { currentItem, fmt, ItemGrid, Sprite } from "../storage";
-import { age, useNow } from "../time";
-import "../storage-log.css";
-import "../ships.css";
+import type { Item, Snapshot } from "../features/storage/data";
+import { ExportPage } from "../features/storage/export-page";
+import type { MissingPiece } from "../features/storage/house-sets";
+import { loadPreview, shareMeta } from "../features/sharing/shares";
+import { shipIcon } from "../shared/ship-icons";
+import { OptionSelect, PaneHeading, Panes, Shell } from "../shared/shell";
+import { ItemMenu } from "../features/storage/favourites";
+import { currentItem, fmt, ItemGrid, Sprite } from "../features/storage/storage";
+import { RelativeAge } from "../shared/relative-time";
+import "../features/storage/storage-log.css";
+import "../shared/ships.css";
 
+const shipsSearchSchema = z.object({
+  ship: z.coerce
+    .number()
+    .refine((n) => Number.isFinite(n) && n !== 0)
+    .optional()
+    .catch(undefined),
+  share: optionalStringParam,
+});
 export const Route = createFileRoute("/ships")({
-  validateSearch: (
-    search: Record<string, unknown>,
-  ): { ship?: number; share?: string } => ({
-    ship: Number(search.ship) || undefined,
-    share: typeof search.share === "string" ? search.share : undefined,
-  }),
+  validateSearch: shipsSearchSchema,
   loaderDeps: ({ search: { share } }) => ({ share }),
   loader: ({ deps }) => loadPreview(deps.share),
   // A link's preview never changes.
@@ -76,7 +81,6 @@ function ShipDetails({ character, ship }: { character?: string; ship: Ship }) {
   const { share } = Route.useSearch();
   const [picked, inspect] = useState<Item | MissingPiece>();
   const item = currentItem(picked, ship.cargo);
-  const now = useNow();
   const parts = (
     [
       ["Hull", ship.hull],
@@ -168,7 +172,9 @@ function ShipDetails({ character, ship }: { character?: string; ship: Ship }) {
           </span>
         )}
         {storage.updated && (
-          <span>Cargo updated {age(storage.updated, now)}</span>
+          <span>
+            Cargo updated <RelativeAge updated={storage.updated} />
+          </span>
         )}
       </div>
     </>

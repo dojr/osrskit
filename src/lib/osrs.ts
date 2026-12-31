@@ -27,7 +27,7 @@ export function statusColor(fraction: number) {
 export function useAnchorScale<T extends HTMLElement>(scale?: number) {
   return React.useCallback((el: T | null) => {
     if (!el || typeof document === "undefined") return;
-    if (scale) return void el.style.setProperty("--osrs-px", `${scale}px`);
+    if (scale) return el.style.setProperty("--osrs-px", `${scale}px`);
     const anchor =
       (el.id && document.querySelector<HTMLElement>(`[aria-controls~="${CSS.escape(el.id)}"]`)) ||
       document.querySelector<HTMLElement>("[data-popup-open]") ||

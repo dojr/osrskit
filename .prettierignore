@@ -2,5 +2,5 @@ src/routeTree.gen.ts
 src/components/ui/
 src/lib/
 src/styles/osrs.css
-src/item-facts.json
-src/stash-sets.json
+src/shared/item-facts.json
+src/features/planner/stash-sets.json

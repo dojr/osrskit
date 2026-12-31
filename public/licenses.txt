@@ -118,5 +118,5 @@ Creative Commons Attribution-NonCommercial-ShareAlike 3.0 Unported (CC BY-NC-SA 
 https://creativecommons.org/licenses/by-nc-sa/3.0/
 https://creativecommons.org/licenses/by-nc-sa/3.0/legalcode
 
-Changes: the rules were shortened and written as code, in src/storage-rules.ts, and the slots are listed by item ID, in src/item-facts.json. The grind notes and what potions do were shortened and reworded, in src/grinds.ts and src/supplies.ts.
+Changes: the rules were shortened and written as code, in src/features/planner/storage-rules.ts, and the slots are listed by item ID, in src/shared/item-facts.json. The grind notes and what potions do were shortened and reworded, in src/features/planner/grinds.ts and src/features/planner/supplies.ts.
 The adapted lists are shared under the same license.

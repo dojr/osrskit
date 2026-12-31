@@ -3,7 +3,7 @@ import {
   finishWaiting,
   postponeWaiting,
   readWaiting,
-} from "../converters.server";
+} from "../features/screenshots/converters.server";
 
 /** A picture for one of the converters, and what it made of it. */
 export const Route = createFileRoute("/convert/$user/$hash")({

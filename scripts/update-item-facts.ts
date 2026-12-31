@@ -1,9 +1,9 @@
 /**
  * Downloads what the planner has to know about every item, and writes it to
- * src/item-facts.json. Run it with "npm run item-facts" after a game update.
+ * src/shared/item-facts.json. Run it with "npm run item-facts" after a game update.
  */
 import { writeFileSync } from "node:fs";
-import type { ItemData } from "../src/item-facts.ts";
+import type { ItemData } from "../src/shared/item-facts.ts";
 
 /** Item definitions from the game's own files. */
 const gameItems = "https://chisel.weirdgloop.org/moid/data_files/itemsmin.js";
@@ -116,7 +116,7 @@ const lines = Object.entries(data.items).map(
   ([id, item]) => `"${id}":${JSON.stringify(item)}`,
 );
 writeFileSync(
-  new URL("../src/item-facts.json", import.meta.url),
+  new URL("../src/shared/item-facts.json", import.meta.url),
   `{"updated":"${data.updated}",\n"notes":${JSON.stringify(data.notes)},\n"items":{\n${lines.join(",\n")}\n}}\n`,
 );
 console.log(

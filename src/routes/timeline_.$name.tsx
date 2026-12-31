@@ -3,9 +3,10 @@ import {
   NoTimeline,
   SharedTimeline,
   timelineMeta,
-} from "../shared-timeline-page";
-import { findPage } from "../timelines";
-import "../timeline.css";
+} from "../features/timeline/shared-timeline-page";
+import { serverErrorNotice } from "../shared/server-error";
+import { findPage } from "../features/timeline/timelines";
+import "../features/timeline/timeline.css";
 
 /** The page someone published of a character that they proved is theirs. */
 export const Route = createFileRoute("/timeline_/$name")({
@@ -20,5 +21,10 @@ export const Route = createFileRoute("/timeline_/$name")({
   },
   notFoundComponent: () => (
     <NoTimeline>Nobody has published a timeline under this name.</NoTimeline>
+  ),
+  errorComponent: ({ error }) => (
+    <NoTimeline>
+      {serverErrorNotice(error, "Couldn't load this timeline.")}
+    </NoTimeline>
   ),
 });
