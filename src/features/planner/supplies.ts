@@ -11,9 +11,10 @@
  * https://oldschool.runescape.wiki/w/Bluefin
  */
 import type { ItemBook } from "../../shared/item-facts.ts";
-import type { Stack, Storages } from "./planner.ts";
+import type { Stack, Storages } from "./storages.ts";
 
-export type Style = "melee" | "ranged" | "magic";
+export const styles = ["melee", "ranged", "magic"] as const;
+export type Style = (typeof styles)[number];
 
 /** What raises the levels of a style, the best first. A heart is not used up. */
 export const boosts: Record<Style, string[]> = {

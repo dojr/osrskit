@@ -21,7 +21,8 @@ const sets = data as Record<string, Piece[]>;
 const unitId = (place: string) => /^STASH #(\d+)$/.exec(place)?.[1] ?? "";
 
 export const stashUnits = Object.keys(sets).map((id) => "STASH #" + id);
-export const isStashUnit = (place: string) => unitId(place) in sets;
+export const isStashUnit = (place: string) =>
+  Object.hasOwn(sets, unitId(place));
 export const stashPieces = (place: string) =>
   (sets[unitId(place)] ?? []).flatMap(({ name, optional }) =>
     optional ? [] : [name],

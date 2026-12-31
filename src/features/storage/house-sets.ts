@@ -98,8 +98,12 @@ function singleFor(item: Item) {
   return name && { name, location: singleHomes.get(name)! };
 }
 
-const locationOf = (set: string) =>
-  [...locations].find(([, sets]) => sets.includes(set))![0];
+const setLocations = new Map(
+  [...locations].flatMap(([location, sets]) =>
+    sets.map((set) => [set, location] as const),
+  ),
+);
+const locationOf = (set: string) => setLocations.get(set)!;
 
 /** The spots that an item could take in the costume room. */
 const spots = (item: Item) => {

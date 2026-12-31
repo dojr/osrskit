@@ -1,11 +1,40 @@
 # Planner
 
-The planner will work out what an Ultimate Ironman can carry for a goal, and what to do first to make that fit. There is no page for it yet. This is the part that knows the facts and checks plans. A language model will later pick gear and activities, but it never decides whether something fits. None of it uses React or the browser, so keep it that way. `node` can run every file as it is.
+The planner will work out what an Ultimate Ironman can carry for a goal, and what to do first to make that fit. There is no page for it yet. This is the part that knows the facts and checks plans. A language model will later pick gear and activities, but it never decides whether something fits.
 
-`src/features/planner/planner.ts` starts from an export and does two things.
+## Using it
 
-- `pack` gathers a setup from every storage and packs the rest: tradeable items in the looting bag, the rest in the inventory, and food in what is left. For an unsafe activity that includes everything in a deathbank. `packAndStore` also puts whatever is not in the setup in storages that take it: the costume room, STASH units, the pickaxe statue at the Tombs of Amascut and the LMS coffer. What is left and would take a slot is left behind if the house already has one or it is easy to replace. Worn Moon and Barrows armour is repaired to go in the bag, if there is room and enough coins. The Horn of Plenty and weapons that hold revenant ether are uncharged for it, if there is also room for the feathers or ether that come out. It also counts what is inside the rune pouch, seed box and herb sack: runes that are swapped out of the pouch need a slot, and loose seeds go in the box while it has room. A player can list items to leave behind (`drop`), sell first (`sell`) or bring anyway (`keep`). Runes that no storage has are bought first, if a shop always has them.
-- `checkStep` and `checkPlan` go through a plan move by move and list everything that is wrong with it, such as an untradeable item in the bag, a piece taken out of a STASH unit without the rest, or a deathbank that an unsafe death would lose.
+Everything goes through `src/features/planner/planner.ts`, whether it is for a page, an MCP server or a model. `openPlanner` takes one export, what [RuneProfile](character.md) knows and the player's answers, such as their kills an hour. It gives back three functions. What goes in and comes out can be sent as JSON.
+
+- `observed` lists every storage as the export has it, with when it was last seen. `known` is false for one that was never looked into, which is not the same as empty.
+- `suggest` takes a setup and works out a whole plan for it, with potions and a place for everything that is not in the setup.
+- `check` takes a plan and says what would happen and what is wrong with it. `changed` has the storages that would no longer be as they were observed.
+
+```ts
+const planner = openPlanner({ from: storageJson, account, answers });
+const { plan, simulated } = planner.suggest({
+  activity: "Tormented Demons",
+  kills: 2000,
+  worn: ["Arclight", "Dragon defender"],
+  inventory: [{ item: "Imbued heart", quantity: 1 }],
+  styles: ["melee", "magic"],
+  fill: "Shark",
+});
+plan.steps[0].moves.pop();
+planner.check(plan, { hours: 60 }).problems;
+```
+
+What was observed, what is planned and what would happen are kept apart. Nothing here changes the export, and every result says which one it started from, in `source`. Open a new planner for a newer export and check a saved plan again with it.
+
+`planSchema`, `setupSchema` and `answersSchema` read what comes from outside, such as from a model. A plan only names its activity. Whether that is safe, what it needs and how long it takes is looked up, so a plan that claims any of it is refused. Items go by ID or by the name they are listed with, such as "Shark (noted)". Problems have a `code` from `findingCodes`, which stay the same, and a message for the player.
+
+A test follows every import from here and fails if one needs more than Zod. It loads the facts of every item, so a page has to import it only when it is needed. Working out a whole plan takes over 100 ms, more than a Worker on Cloudflare's free plan may use for a request.
+
+## Inside
+
+- `pack.ts` gathers a setup from every storage and packs the rest: tradeable items in the looting bag, the rest in the inventory, and food in what is left. For an unsafe activity that includes everything in a deathbank. It also puts whatever is not in the setup in storages that take it: the costume room, STASH units, the pickaxe statue at the Tombs of Amascut and the LMS coffer. What is left and would take a slot is left behind if the house already has one or it is easy to replace. Worn Moon and Barrows armour is repaired to go in the bag, if there is room and enough coins. The Horn of Plenty and weapons that hold revenant ether are uncharged for it, if there is also room for the feathers or ether that come out. It also counts what is inside the rune pouch, seed box and herb sack: runes that are swapped out of the pouch need a slot, and loose seeds go in the box while it has room. A player can list items to leave behind (`drop`), sell first (`sell`) or bring anyway (`keep`). Runes that no storage has are bought first, if a shop always has them.
+- `check.ts` goes through a step move by move and lists everything that is wrong with it, such as an untradeable item in the bag, a piece taken out of a STASH unit without the rest, or a deathbank that an unsafe death would lose.
+- `storages.ts` is what both of them move items around in.
 
 ## Facts
 
@@ -21,7 +50,7 @@ These are beside it in `src/features/planner`.
 
 Other features use these too.
 
-- `src/shared/item-facts.json` has what can be traded, stacked and worn, for every item. `npm run item-facts` updates it after a game update, with [item definitions from the game's files](https://chisel.weirdgloop.org/moid/) and the wiki's equipment slots. The levels to wear something are the ones in the game's files, which leave some out.
+- `src/shared/items.ts` looks items up in `item-facts.json`, which has what can be traded, stacked and worn, for every item. `npm run item-facts` updates it after a game update, with [item definitions from the game's files](https://chisel.weirdgloop.org/moid/) and the wiki's equipment slots. The levels to wear something are the ones in the game's files, which leave some out.
 - `src/features/storage/costume-sets.json` and `costume-singles.json` have the sets and the single items that the costume room takes.
 - `src/features/storage/dwms-saved.ts` reads what Dude, Where's My Stuff? has saved for every character in RuneLite's `$rsprofile--1.properties`, so that nothing has to be exported first. It also has deathpiles and how long they have left. `dwms-storages.json` has the order of the items for storages that only save quantities. Pets, bank tabs and Potion Storage are left out.
 

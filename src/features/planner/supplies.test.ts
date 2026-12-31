@@ -1,14 +1,9 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { itemBook } from "../../shared/item-facts.ts";
-import {
-  pack,
-  readStorages,
-  type Activity,
-  type Stack,
-  type Storages,
-} from "./planner.ts";
+import { items } from "../../shared/items.ts";
+import { type Activity } from "./check.ts";
+import { pack } from "./pack.ts";
+import { readStorages, type Stack, type Storages } from "./storages.ts";
 import {
   boosts,
   drains,
@@ -19,14 +14,6 @@ import {
   type Style,
 } from "./supplies.ts";
 
-const items = itemBook(
-  JSON.parse(
-    readFileSync(
-      new URL("../../shared/item-facts.json", import.meta.url),
-      "utf8",
-    ),
-  ),
-);
 const potion = (name: string, quantity: number, noted = false) => {
   const { id } = items.find(name)!;
   // Notes come right after their item.

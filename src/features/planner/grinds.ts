@@ -6,7 +6,7 @@
  * the model gets to read, so it has to be short, and right for any account.
  */
 import type { Skill } from "../../shared/item-facts.ts";
-import type { Activity } from "./planner.ts";
+import type { Activity } from "./check.ts";
 
 export type Grind = {
   activity: Activity;
@@ -53,7 +53,10 @@ export type Grind = {
   ask: string[];
 };
 
-export const grinds: Record<string, Grind> = {
+export const grindNames = ["Tormented Demons"] as const;
+export type GrindName = (typeof grindNames)[number];
+
+export const grinds: Record<GrindName, Grind> = {
   "Tormented Demons": {
     activity: {
       name: "Tormented Demons",

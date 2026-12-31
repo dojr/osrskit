@@ -1,17 +1,7 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { grinds, killsFor } from "./grinds.ts";
-import { itemBook } from "../../shared/item-facts.ts";
-
-const items = itemBook(
-  JSON.parse(
-    readFileSync(
-      new URL("../../shared/item-facts.json", import.meta.url),
-      "utf8",
-    ),
-  ),
-);
+import { items } from "../../shared/items.ts";
 
 test("only names things that exist, with numbers that can be right", () => {
   for (const [name, grind] of Object.entries(grinds)) {

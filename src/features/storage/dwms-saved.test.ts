@@ -1,17 +1,8 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { hasDwms, parseDwmsSaved } from "./dwms-saved.ts";
-import { itemBook } from "../../shared/item-facts.ts";
+import { items } from "../../shared/items.ts";
 
-const items = itemBook(
-  JSON.parse(
-    readFileSync(
-      new URL("../../shared/item-facts.json", import.meta.url),
-      "utf8",
-    ),
-  ),
-);
 const seen = 1767225600000; // 2026-01-01T00:00:00Z
 
 /** The profile file with settings of one invented character. */
