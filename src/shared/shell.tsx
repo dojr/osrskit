@@ -1,7 +1,14 @@
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { ScrollArea as ScrollAreaPrimitive } from "@base-ui/react/scroll-area";
 import { Select as SelectPrimitive } from "@base-ui/react/select";
+import { ChevronDown } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuLinkItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { SearchField } from "@/components/ui/search-field";
 import {
@@ -20,26 +27,11 @@ import {
   ShareStatus,
 } from "../features/storage/file-status";
 import { AccountButton } from "../features/account/account-button";
-import { Logo } from "./logo";
+import { Chest } from "./logo";
 import { PlayersMenu } from "../features/storage/players-menu";
 
-const pages: readonly {
-  to:
-    | "/storage-log"
-    | "/ships"
-    | "/tidy"
-    | "/history"
-    | "/loot"
-    | "/timeline"
-    | "/screenshots"
-    | "/character"
-    | "/collection-log"
-    | "/planner";
-  label: string;
-  extra?: string;
-}[] = [
-  // Without the rest of the name where it does not fit.
-  { to: "/storage-log", label: "Storage", extra: "Log" },
+const pages = [
+  { to: "/storage-log", label: "Storage Log" },
   { to: "/ships", label: "Ships" },
   { to: "/tidy", label: "Tidy Up" },
   { to: "/history", label: "History" },
@@ -47,9 +39,9 @@ const pages: readonly {
   { to: "/timeline", label: "Timeline" },
   { to: "/screenshots", label: "Screenshots" },
   { to: "/character", label: "Character" },
-  { to: "/collection-log", label: "Collection", extra: "Log" },
+  { to: "/collection-log", label: "Collection Log" },
   { to: "/planner", label: "Planner" },
-];
+] as const;
 const aboutPages = [
   { to: "/faq", label: "FAQ" },
   { to: "/credits", label: "Credits" },
@@ -58,6 +50,50 @@ const aboutPages = [
 /** Jagex's Fan Content Policy requires this exact wording, in plain sight. */
 export const jagexNotice =
   "Created using intellectual property belonging to Jagex Limited under the terms of Jagex's Fan Content Policy. This content is not endorsed by or affiliated with Jagex.";
+
+/** The site's chest, whose lid opens to list every page. */
+function PagesMenu({
+  share,
+  character,
+}: {
+  share?: string;
+  character?: string;
+}) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger className="brand" aria-label="Pages">
+        <Chest />
+        <ChevronDown className="brand-chevron" aria-hidden />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent>
+        {pages.map(({ to, label }) => (
+          <DropdownMenuLinkItem
+            key={to}
+            render={
+              <Link
+                to={to}
+                search={
+                  to === "/storage-log" || to === "/ships" || to === "/tidy"
+                    ? { share }
+                    : to === "/history" ||
+                        to === "/timeline" ||
+                        to === "/screenshots" ||
+                        to === "/character" ||
+                        to === "/collection-log"
+                      ? { character }
+                      : undefined
+                }
+                activeOptions={{ exact: true, includeSearch: false }}
+              />
+            }
+          >
+            {label}
+          </DropdownMenuLinkItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
 
 /** The site bar and the riveted game window every page is drawn in. */
 export function Shell({
@@ -74,7 +110,7 @@ export function Shell({
 }: {
   title: string;
   search?: ReactNode;
-  /** Shown beside the pages, at the left end of the site bar. */
+  /** Shown beside the chest menu, at the left end of the site bar. */
   barStart?: ReactNode;
   /** Shown at the right end of the site bar. */
   bar?: ReactNode;
@@ -96,36 +132,8 @@ export function Shell({
   return (
     <div className={className ? "page " + className : "page"}>
       <header className="page-bar">
-        <Logo />
-        <div className="bar-start">
-          <nav
-            className="pages osrs-framed osrs-frame-equipment-metal"
-            aria-label="Pages"
-          >
-            {pages.map(({ to, label, extra }) => (
-              <Link
-                key={to}
-                to={to}
-                search={
-                  to === "/storage-log" || to === "/ships" || to === "/tidy"
-                    ? { share }
-                    : to === "/history" ||
-                        to === "/timeline" ||
-                        to === "/screenshots" ||
-                        to === "/character" ||
-                        to === "/collection-log"
-                      ? { character }
-                      : undefined
-                }
-                activeOptions={{ exact: true, includeSearch: false }}
-              >
-                {label}
-                {extra && <span> {extra}</span>}
-              </Link>
-            ))}
-          </nav>
-          {barStart}
-        </div>
+        <PagesMenu share={share} character={character} />
+        {barStart && <div className="bar-start">{barStart}</div>}
         <div className="bar-end">
           {bar}
           {own && <PlayersMenu />}

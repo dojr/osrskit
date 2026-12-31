@@ -1,8 +1,11 @@
-import { Link, useSearch } from "@tanstack/react-router";
-
 /** public/vault.svg in two parts, so that its lid can open. */
-const Chest = () => (
-  <svg viewBox="0 0 36 32" shapeRendering="crispEdges" aria-hidden>
+export const Chest = () => (
+  <svg
+    className="chest"
+    viewBox="0 0 36 32"
+    shapeRendering="crispEdges"
+    aria-hidden
+  >
     <g className="chest-inside">
       <path fill="#100c07" d="M3 7h30v7H3z" />
       <path fill="#ab6619" d="M6 11h24v3H6z" />
@@ -39,19 +42,3 @@ const Chest = () => (
     <path fill="#341b0d" d="M17 15h3v3h-1v2h-2z" />
   </svg>
 );
-
-/** The site's chest, which opens when pointed at and leads to the front page. */
-export function Logo() {
-  // Someone's shared export stays open.
-  const { share } = useSearch({ strict: false });
-  return (
-    <Link
-      to="/storage-log"
-      search={{ share }}
-      className="brand"
-      aria-label="OSRSKit"
-    >
-      <Chest />
-    </Link>
-  );
-}
