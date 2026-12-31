@@ -3,6 +3,7 @@ import type { ItemBook } from "../../shared/item-facts.ts";
 import type { ItemPlan } from "./answers.ts";
 import { easyToReplace, ghostStorage, worthCarrying } from "./storage-rules.ts";
 import { isSpare, stacksIn, type Storages } from "./storages.ts";
+import { purposeOf } from "./uses.ts";
 
 export type Hint = {
   /** What to do with it, if that follows from what is known. */
@@ -10,28 +11,8 @@ export type Hint = {
   why: string;
 };
 
-/**
- * What an item is good for, by its name. Only those that are clear for any
- * account. A few seeds are not for planting.
- */
-const uses: { name: RegExp; except?: RegExp; hint: Hint }[] = [
-  {
-    name: / (seed|spore|sapling)$/i,
-    except: /crystal|yommi/i,
-    hint: { plan: "use", why: "it can be planted" },
-  },
-  {
-    name: /^Grimy /,
-    hint: { plan: "use", why: "it can be made into potions" },
-  },
-  {
-    name: /^Raw /,
-    hint: { plan: "use", why: "it can be cooked" },
-  },
-  {
-    name: /^(?:(?:big|baby\w*|wyvern|dragon|superior dragon|drake|hydra|wyrm|lava dragon|frost dragon|ourg|dagannoth) bones|ensouled .+ head)$/i,
-    hint: { plan: "use", why: "it gives Prayer experience" },
-  },
+/** What to carry an item for, by its name, if that is clear for any account. */
+const reasons: { name: RegExp; hint: Hint }[] = [
   {
     name: /^(?:prayer|prayer regeneration|(?:divine )?(?:super combat|ranging|magic)|super restore|sanfew serum|saradomin brew|extended stamina|stamina|antidote\+\+|anti-venom\+)(?: potion)? ?\(\d\)$/i,
     hint: { plan: "keep", why: "it helps on trips" },
@@ -60,7 +41,8 @@ export function hintFor(
   );
   if (container && stacksIn(storages, container[0]).length)
     return { plan: "keep", why: "there are things in it" };
-  return uses.find(
-    ({ name, except }) => name.test(item.name) && !except?.test(item.name),
-  )?.hint;
+  const purpose = purposeOf(item.id, items);
+  return purpose
+    ? { plan: "use", why: purpose }
+    : reasons.find(({ name }) => name.test(item.name))?.hint;
 }

@@ -1,0 +1,100 @@
+import { OptionSelect } from "../../shared/shell";
+import { fmt } from "../storage/storage";
+import type { ItemQuestion } from "./planner";
+import type { Use } from "./uses";
+
+const listed = new Intl.ListFormat("en");
+const some = (quantity: number, name: string) =>
+  quantity === 1 ? name : `${fmt(quantity)} × ${name}`;
+
+/** "25 minutes" or "3.5 hours", as none of it is known to the minute. */
+export function timeText(hours: number) {
+  if (hours < 1) {
+    const minutes = Math.max(1, Math.round(hours * 60));
+    return `${minutes} ${minutes === 1 ? "minute" : "minutes"}`;
+  }
+  const rounded = hours < 10 ? Math.round(hours * 2) / 2 : Math.round(hours);
+  return `${fmt(rounded)} ${rounded === 1 ? "hour" : "hours"}`;
+}
+
+/** Growing is known to the minute. */
+const growText = (minutes: number) =>
+  minutes < 120
+    ? `${minutes} minutes`
+    : minutes < 2880
+      ? `${fmt(Math.round(minutes / 60))} hours`
+      : `${(minutes / 1440).toFixed(1).replace(/\.0$/, "")} days`;
+
+/** What one way to use something up takes and gives, a sentence each. */
+function linesFor(use: Use, quantity: number) {
+  const { makes, experience, hours, runs, missing, locked, uses } = use;
+  const gives = [
+    ...(makes
+      ? [(makes.atLeast ? "at least " : "") + some(makes.quantity, makes.name)]
+      : []),
+    ...experience.map(({ skill, amount }) => `${fmt(amount)} ${skill} XP`),
+  ];
+  const left = quantity - uses;
+  return [
+    ...(locked.length
+      ? [`You can't yet: it needs ${listed.format(locked)}.`]
+      : []),
+    `Gives ${listed.format(gives)}. ` +
+      (hours === undefined
+        ? "How long it takes isn't known."
+        : `Takes about ${timeText(hours)}.`),
+    ...(runs && runs.patches > 0
+      ? [
+          `${fmt(runs.count)} ${runs.count === 1 ? "run" : "runs"} of ${runs.patches} ${runs.patches === 1 ? "patch" : "patches"}, ${runs.patches === 1 ? "which grows" : "which grow"} for ${growText(runs.growMinutes)}.`,
+        ]
+      : []),
+    ...(missing.length
+      ? [
+          `You still need ${listed.format(
+            missing.map(
+              ({ name, quantity, coins }) =>
+                some(quantity, name) +
+                (coins ? ` (${fmt(coins)} gp each in a shop)` : ""),
+            ),
+          )}.`,
+        ]
+      : []),
+    ...(left > 0 ? [`${fmt(left)} would be left over.`] : []),
+  ];
+}
+
+/** Asks how an item is used up, and says what that takes. */
+export function UseDetails({
+  question: { name, uses, using, stacks },
+  how,
+  setHow,
+}: {
+  question: ItemQuestion;
+  how?: string;
+  setHow: (how?: string) => void;
+}) {
+  if (!uses.length) return;
+  const total = stacks.reduce((sum, { quantity }) => sum + quantity, 0);
+  return (
+    <div className="planner-use">
+      {uses.length > 1 ? (
+        <OptionSelect
+          label={"How to use up " + name}
+          options={[
+            { value: "", label: "How?", muted: true },
+            ...uses.map(({ id, name, locked }) => ({
+              value: id,
+              label: name,
+              group: locked.length ? "Not unlocked yet" : undefined,
+            })),
+          ]}
+          value={uses.some(({ id }) => id === how) ? how! : ""}
+          onChange={(next) => setHow(next || undefined)}
+        />
+      ) : (
+        <p>{uses[0].name}.</p>
+      )}
+      {using && linesFor(using, total).map((line) => <p key={line}>{line}</p>)}
+    </div>
+  );
+}

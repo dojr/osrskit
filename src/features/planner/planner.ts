@@ -26,6 +26,8 @@ import { stashUnits } from "./stash-sets.ts";
 import { capacity, lootingBags } from "./storage-rules.ts";
 import {
   add,
+  copy,
+  inventory,
   label,
   lootingBag,
   nowhere,
@@ -37,6 +39,7 @@ import {
   type Storages,
 } from "./storages.ts";
 import { styles, suggestPotions } from "./supplies.ts";
+import { usesFor, type Use } from "./uses.ts";
 
 const itemSchema = z
   .union([z.int().positive(), z.string().min(1)])
@@ -182,6 +185,10 @@ export type ItemQuestion = {
   /** Which storage it is put away in. */
   place?: string;
   hint?: Hint;
+  /** Ways to use it up, the best first. Empty if none are known. */
+  uses: Use[];
+  /** The way that it is used up, if the player chose one or there is only one. */
+  using?: Use;
 };
 
 export type Suggested = {
@@ -191,9 +198,14 @@ export type Suggested = {
   questions: ItemQuestion[];
   /**
    * Slots for potions and food, now and once all that the player wants to use up
-   * is gone. What that is made into is not counted. Below zero if it does not fit.
+   * is gone and what it was made into is there. Below zero if it does not fit.
    */
   room: { now: number; usedUp: number };
+  /**
+   * How long it takes to use that up, without getting what is missing for it.
+   * `unknown` has the items that this leaves out.
+   */
+  prep: { hours: number; unknown: string[] };
   /** Where everything ends up that is not in the setup. */
   rest: Record<
     "worn" | "bag" | "inventory" | "left" | "dropped" | "sold" | "alongside",
@@ -249,8 +261,8 @@ export function openPlanner({
     }));
   const answersFor = (name: GrindName) => answers.activities?.[name] ?? {};
   /** What the player wants to do with an item, or with what a note is for. */
-  const planFor = (id: number): ItemPlan | undefined =>
-    answers.items?.[items.get(id)?.id ?? id]?.plan;
+  const answerFor = (id: number) => answers.items?.[items.get(id)?.id ?? id];
+  const planFor = (id: number): ItemPlan | undefined => answerFor(id)?.plan;
   const activityFor = (name: GrindName): Activity => {
     const { tripMinutes } = answersFor(name);
     const { activity } = grinds[name];
@@ -492,18 +504,18 @@ export function openPlanner({
       sell,
       convert: setup.convert?.flatMap(idsFor),
     };
-    const packWith = (more: Partial<Wanted>) =>
-      packAndStore(start, { ...wanted, ...more }, activity, context);
+    const packWith = (more: Partial<Wanted>, from = start) =>
+      packAndStore(from, { ...wanted, ...more }, activity, context);
     const roomIn = ({ checked }: Packed) =>
       checked.slots.free - (activity.freeSlots ?? 0);
     const bare = packWith({});
-    const using = answered("use");
     const now = roomIn(bare);
+    const prepared = answered("use").length
+      ? usedUp(questionsAbout(bare, owned, now))
+      : undefined;
     const room = {
       now,
-      usedUp: using.length
-        ? roomIn(packWith({ drop: [...(wanted.drop ?? []), ...using] }))
-        : now,
+      usedUp: prepared ? roomIn(packWith({}, prepared)) : now,
     };
     const potions = potionsFor(setup, wanted, now, (inventory) =>
       roomIn(packWith({ inventory })),
@@ -537,6 +549,7 @@ export function openPlanner({
       ...packed.checked.problems.filter(({ code }) => code === "not-owned"),
     ];
     const { extra, dropped, sold, bought, alongside, store } = packed;
+    const questions = questionsAbout(packed, owned, now);
     return {
       plan,
       simulated: {
@@ -544,8 +557,9 @@ export function openPlanner({
         ok: simulated.ok && !missing.length,
         problems: [...simulated.problems, ...missing],
       },
-      questions: questionsAbout(packed, owned),
+      questions,
       room,
+      prep: prepOf(questions),
       rest: {
         worn: named(extra.worn),
         bag: named(extra.bag),
@@ -570,14 +584,15 @@ export function openPlanner({
   function questionsAbout(
     { extra, dropped, store, step }: ReturnType<typeof packAndStore>,
     owned: Stack[],
-  ) {
+    slots: number,
+  ): ItemQuestion[] {
     // What was in the bag already and stays there.
     const inBag = stacksIn(start, lootingBag).map((stack) => ({ ...stack }));
     for (const move of step.moves)
       if (move.from === lootingBag) take(inBag, move);
     const questions = new Map<
       number,
-      Omit<ItemQuestion, "stacks"> & { stacks: Stack[] }
+      Omit<ItemQuestion, "stacks" | "uses" | "using"> & { stacks: Stack[] }
     >();
     const ask = (
       stacks: Stack[],
@@ -618,7 +633,64 @@ export function openPlanner({
     );
     return [...questions.values()]
       .toSorted((a, b) => order.get(a.id)! - order.get(b.id)!)
-      .map((question) => ({ ...question, stacks: named(question.stacks) }));
+      .map((question) => {
+        const { id, stacks } = question;
+        const quantity = stacks.reduce((sum, stack) => sum + stack.quantity, 0);
+        const uses = usesFor(
+          { id, quantity },
+          { items, account, owned, slots },
+        );
+        const { plan, how } = answerFor(id) ?? {};
+        const using =
+          plan !== "use"
+            ? undefined
+            : uses.length === 1
+              ? uses[0]
+              : uses.find((use) => use.id === how);
+        return {
+          ...question,
+          stacks: named(stacks),
+          uses,
+          ...(using && { using }),
+        };
+      });
+  }
+
+  /** The storages once the player used up what they want to, as far as they can. */
+  function usedUp(questions: ItemQuestion[]) {
+    const after = copy(start);
+    for (const { id, using } of questions) {
+      if (planFor(id) !== "use" || using?.locked.length) continue;
+      let left = using?.uses ?? Infinity;
+      for (const { stacks } of after.places.values())
+        for (const stack of [...stacks])
+          if (left > 0 && (items.get(stack.id)?.id ?? stack.id) === id)
+            left -= take(stacks, { id: stack.id, quantity: left });
+      if (!using?.makes) continue;
+      const { makes } = using;
+      const made = {
+        id: items.noteOf(makes.id) ?? makes.id,
+        quantity: makes.quantity,
+      };
+      // It goes with what there is of it already, so that it takes one slot.
+      const place = [lootingBag, inventory]
+        .map((name) => stacksIn(after, name))
+        .find((stacks) => stacks.some((stack) => stack.id === made.id));
+      add(place ?? stacksIn(after, inventory), made);
+    }
+    return after;
+  }
+
+  function prepOf(questions: ItemQuestion[]): Suggested["prep"] {
+    const using = questions.filter(
+      ({ id, using }) => planFor(id) === "use" && !using?.locked.length,
+    );
+    return {
+      hours: using.reduce((sum, { using }) => sum + (using?.hours ?? 0), 0),
+      unknown: using
+        .filter(({ using }) => using?.hours === undefined)
+        .map(({ name }) => name),
+    };
   }
 
   /**

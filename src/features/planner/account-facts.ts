@@ -38,3 +38,40 @@ export const accountFacts = ({
     ]),
   ),
 });
+
+/** What something takes that not every character has. */
+export type Needs = {
+  levels?: Partial<Record<Skill, number>>;
+  quests?: string[];
+  diaries?: [area: string, tier: DiaryTier][];
+};
+
+/** What a character lacks for something, to go after "needs". */
+export const unmet = (
+  { levels = {}, quests = [], diaries = [] }: Needs,
+  account: AccountFacts,
+): { code: "level" | "quest" | "diary"; what: string }[] => [
+  ...Object.entries(levels).flatMap(([skill, level]) => {
+    const has = account.levels[skill as Skill] ?? 1;
+    return has < level
+      ? [
+          {
+            code: "level" as const,
+            what: `${level} ${skill}, and it is ${has}`,
+          },
+        ]
+      : [];
+  }),
+  ...quests
+    .filter((quest) => !account.quests.includes(quest))
+    .map((quest) => ({
+      code: "quest" as const,
+      what: `${quest} to be finished`,
+    })),
+  ...diaries
+    .filter(([area, tier]) => !account.diaries[area]?.includes(tier))
+    .map(([area, tier]) => ({
+      code: "diary" as const,
+      what: `the ${tier} ${area} diary`,
+    })),
+];
