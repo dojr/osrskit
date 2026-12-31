@@ -1,9 +1,9 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult, ToolAnnotations } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
+import { answersSchema } from "../features/planner/answers.ts";
 import { grindNames } from "../features/planner/grinds.ts";
 import {
-  answersSchema,
   openPlanner,
   planSchema,
   setupSchema,
@@ -388,7 +388,9 @@ export function createOsrsKitMcpServer(
         setup: setupSchema,
         answers: answersSchema
           .optional()
-          .describe("Optional player answers (kills/hr, trip minutes, prayer usage, unsafeDeathpiles)."),
+          .describe(
+            "Optional player answers (kills/hr, trip minutes, prayer usage, unsafeDeathpiles, deathpileHours, and per-item plans).",
+          ),
         character: characterArg,
         source: sourceArg,
         useRuneProfile: useRuneProfileArg,
@@ -438,7 +440,9 @@ export function createOsrsKitMcpServer(
           .optional(),
         answers: answersSchema
           .optional()
-          .describe("Optional player answers (kills/hr, trip minutes, prayer usage, unsafeDeathpiles)."),
+          .describe(
+            "Optional player answers (kills/hr, trip minutes, prayer usage, unsafeDeathpiles, deathpileHours, and per-item plans).",
+          ),
         character: characterArg,
         source: sourceArg,
         useRuneProfile: useRuneProfileArg,
