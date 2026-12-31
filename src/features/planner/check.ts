@@ -753,7 +753,7 @@ export function checkStep(
       else if (most !== undefined && hours === undefined)
         problem(
           "no-time",
-          `Say how many kills ${name} is for, as deathpiles are only fine for up to ${amount(most, "hours")}.`,
+          `It is not known how long ${name} takes in all, and deathpiles are only fine for up to ${amount(most, "hours")}.`,
         );
       else if (most !== undefined && hours !== undefined && hours > most)
         problem(

@@ -67,6 +67,7 @@ const account: AccountFacts = {
   ultimate: true,
   updatedAt: "",
   levels: { Attack: 70, Strength: 60, Slayer: 50 },
+  xp: {},
   quests: ["Cook's Assistant"],
   diaries: { Karamja: ["easy"] },
 };

@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import type { Export } from "../storage/export-file";
 import { items } from "../../shared/items.ts";
+import { xpForLevel } from "../character/character.ts";
 import type { AccountFacts } from "./account-facts.ts";
 import { withChanges } from "./answers.ts";
 import { openPlanner, planSchema, setupSchema, type Plan } from "./planner.ts";
@@ -11,6 +12,7 @@ const demons = "Tormented Demons";
 const account: AccountFacts = {
   ultimate: true,
   levels: { Attack: 99, Defence: 99, Magic: 99, Prayer: 99, Slayer: 99 },
+  xp: {},
   quests: ["While Guthix Sleeps"],
   diaries: {},
 };
@@ -730,4 +732,106 @@ test("starts over from what is left once something is used up", () => {
   );
   // The one it came from stays as it was.
   assert.deepEqual(listed(planner), all);
+});
+
+const rift = "Guardians of the Rift";
+/** Someone who can train Runecraft, with this much XP in it. */
+const runecrafter = (xp?: number): AccountFacts => ({
+  ...account,
+  levels: { ...account.levels, Runecraft: 90 },
+  xp: xp === undefined ? {} : { Runecraft: xp },
+  quests: ["Temple of the Eye", "Sins of the Father"],
+});
+const nearly = (a: number | undefined, b: number) =>
+  assert.ok(a !== undefined && Math.abs(a - b) < 1e-9, `${a} is not ${b}`);
+
+test("works out training from the XP there is, by the rate of each level", () => {
+  const reach = (from: number | undefined, ...to: number[]) =>
+    open([], { account: runecrafter(from) }).check({
+      steps: to.map((xp) => ({ moves: [], activity: rift, xp })),
+    });
+  const [start, faster, last] = [75, 85, 99].map(xpForLevel);
+  const both = reach(start, last);
+  nearly(both.hours, (faster - start) / 50_000 + (last - faster) / 65_000);
+  const time = both.steps[0].time;
+  assert.ok(time && "left" in time);
+  assert.equal(time.left, last - start);
+  assert.equal(time.from, "wiki");
+  // The second step starts where the first one ends.
+  const split = reach(start, faster, last);
+  nearly(split.hours, both.hours!);
+  nearly(split.steps[1].time?.hours, (last - faster) / 65_000);
+  assert.equal(reach(last, faster).hours, 0);
+
+  // Nobody knows how long it takes without what they have now, and the wiki has
+  // no rate for the lowest levels.
+  assert.equal(reach(undefined, last).hours, undefined);
+  assert.equal(reach(xpForLevel(30), last).hours, undefined);
+  const plan = oneStep({ moves: [], activity: rift, xp: last });
+  assert.deepEqual(
+    codes(
+      open([], { account: runecrafter() }).check(plan, { hours: 9 }).problems,
+    ),
+    ["no-time"],
+  );
+  // Kills say nothing about it.
+  const kills = oneStep({ moves: [], activity: rift, kills: 5 });
+  assert.equal(
+    open([], { account: runecrafter(start) }).check(kills).hours,
+    undefined,
+  );
+
+  const own = open([], {
+    account: runecrafter(last - 100_000),
+    answers: { activities: { [rift]: { xpAnHour: 50_000 } } },
+  }).check(plan);
+  assert.equal(own.hours, 2);
+  assert.equal(own.steps[0].time?.from, "player");
+});
+
+test("suggests to use up what gives XP in the skill that is trained", () => {
+  const has = [storage("Inventory", { "Daeyalt shard": 1000 })];
+  const hint = (activity: typeof rift | typeof demons) =>
+    open(has, { account: runecrafter(xpForLevel(90)) })
+      .suggest({ activity, worn: [], inventory: [] })
+      .questions.find(({ name }) => name === "Daeyalt shard")?.hint;
+  assert.deepEqual(hint(rift), {
+    plan: "use",
+    why: "it gives Runecraft XP",
+  });
+  assert.notDeepEqual(hint(demons), hint(rift));
+});
+
+test("says how long training takes once the prep is done", () => {
+  const [start, last] = [90, 99].map(xpForLevel);
+  const prepFor = (made: string, activity: typeof rift | typeof demons) => {
+    const id = items.find("Daeyalt shard")!.id;
+    const how = "make-" + items.find(made)!.id;
+    return open([storage("Inventory", { "Daeyalt shard": 10_000 })], {
+      account: runecrafter(start),
+      answers: { items: { [id]: { plan: "use", how } } },
+    }).suggest({ activity, xp: last, worn: [], inventory: [] });
+  };
+  const { prep, questions } = prepFor("Blood rune", rift);
+  const [{ amount }] = questions[0].using!.experience;
+  nearly(prep.training, (last - start - amount) / 65_000);
+  // It is only about the skill that is trained, and what can be done already.
+  assert.equal(prepFor("Blood rune", demons).prep.training, undefined);
+  assert.equal(prepFor("Wrath rune", rift).prep.training, undefined);
+});
+
+test("leaves a deathbank alone for what is safe", () => {
+  const planner = open(
+    [
+      storage("Inventory", { Shark: 1 }),
+      storage("Deathbank (Hespori)", { "Abyssal whip": 1 }),
+    ],
+    { account: runecrafter(xpForLevel(90)) },
+  );
+  const setup = { worn: [], inventory: [] };
+  const safe = planner.suggest({ ...setup, activity: rift });
+  assert.deepEqual(codes(safe.simulated.steps[0].problems), []);
+  assert.ok(!safe.questions.some(({ name }) => name === "Abyssal whip"));
+  const unsafe = planner.suggest({ ...setup, activity: demons });
+  assert.ok(unsafe.questions.some(({ name }) => name === "Abyssal whip"));
 });

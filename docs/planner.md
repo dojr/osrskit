@@ -4,7 +4,7 @@ The planner works out what an Ultimate Ironman can carry for a goal, and what to
 
 ## The page
 
-`/planner` asks about one grind in four tabs. **Goal** has how many kills are left, how fast they are, how long trips take, how many hours a day they play, when they want to be done and when deathpiles are fine. **Gear** has what is worn and brought, and the potions, which are suggested until the player changes one. **Items** goes through everything that would still be carried, and shows what the inventory and looting bag would look like. **Routes** compares going now with using things up first. Each answer is used right away. The tab, the number of kills and the route that is shown are in the address.
+`/planner` asks about one grind in four tabs. **Goal** has which one it is, how many hours a day they play and when they want to be done. For something to kill it also asks how many, how fast, how long trips take and when deathpiles are fine. For training it asks which level they want and how much XP they get in an hour. **Gear** has what is worn and brought, and the potions, which are suggested until the player changes one. **Items** goes through everything that would still be carried, and shows what the inventory and looting bag would look like. **Routes** compares going now with using things up first. Each answer is used right away. The tab, the goal, the number of kills or the level, and the route that is shown are in the address.
 
 It runs in the browser, with the character that is open in the Storage Log and what [RuneProfile](character.md) knows about them. No model is asked. For anyone but an Ultimate Ironman it says that it can't help yet.
 
@@ -61,6 +61,14 @@ It assumes that they know the fight, swap without losing time, have read the scr
 
 It is not part of `openPlanner`, as it needs the wiki's calculator. A caller passes what it gives as `rates`, for the gear that the plan is about. The page loads it on its own and uses the wiki's number until then.
 
+## Training
+
+A grind in `grinds.ts` counts either `kills` or `xp`. The second kind trains a skill, and has XP an hour from each level and how many slots are free in the setup that those rates are for.
+
+A plan for it has the XP to reach in `xp`, not how much to gain. What is left goes by the XP that RuneProfile has, so there is no time without that, or below the first level that the wiki has a rate for. Several steps carry on from each other. The player's own `xpAnHour` goes before the wiki's rates. The page says so if a route has fewer free slots than those rates are for, as nobody knows how much slower that is.
+
+`prepared` counts the XP of what was used up, and the levels it gives. So prep in the same skill leaves less to train, and `prep.training` has how long is left after it. `questions` suggests to use up whatever gives XP in that skill.
+
 ## Using things up
 
 `uses.ts` has the ways to use an item up, each with what comes of it, the experience, how long it takes, what is still missing and what the character lacks for it. A herb is followed up to the potion, and an unfinished potion that is missing counts as what it is made of. Once a way is chosen, `room.usedUp` counts what it makes, as that takes a slot again. Something that the character can't do yet stays.
@@ -75,10 +83,11 @@ The facts are in `prep-facts.json`, which `npm run prep-facts` takes from the wi
 
 ## Routes
 
-`compareRoutes` in `routes.ts` puts up to four routes next to each other. Each is a plan from `suggest`, checked like any other.
+`compareRoutes` in `routes.ts` puts these routes next to each other, as far as they can be done. Each is a plan from `suggest`, checked like any other.
 
 - **Go now** uses nothing up first.
 - **Go now with a deathpile** leaves everything else in a pile. It is only there if the player allows unsafe deathpiles, said how long a trip is, and `check` finds nothing wrong with it, which includes their limit for the whole grind. Its trips stay under the 45 minutes that a pile can be left for.
+- **Go now with a deathbank** leaves everything that isn't in the setup at Hespori. It is only there for what is safe, with 65 Farming, if it frees a slot and nothing is in a deathbank yet.
 - **Balanced** only has prep that frees a slot, needs nothing that is missing and has a known time. All of it takes at most a tenth of the grind, or an hour if it isn't known how long the grind is.
 - **Full prep** has everything they want to use up and can. It is left out if Balanced has all of that.
 

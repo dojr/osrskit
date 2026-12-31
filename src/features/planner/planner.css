@@ -74,6 +74,9 @@
 .planner-row > :last-child {
   flex: none;
 }
+.planner-row .planner-goal {
+  width: calc(170 * var(--osrs-px));
+}
 
 /* ---------- Gear ---------- */
 .planner-gear {

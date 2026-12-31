@@ -12,6 +12,7 @@ import {
   splitCharacterMode,
   totalLevel,
   totalXp,
+  levelForXp,
   xpForLevel,
 } from "./character.ts";
 
@@ -186,6 +187,11 @@ test("skill totals, order, XP progress and combat level match the game", () => {
   assert.equal(xpForLevel(1), 0);
   assert.equal(xpForLevel(2), 83);
   assert.equal(xpForLevel(99), 13_034_431);
+  assert.equal(levelForXp(0), 1);
+  assert.equal(levelForXp(82), 1);
+  assert.equal(levelForXp(83), 2);
+  assert.equal(levelForXp(13_034_430), 98);
+  assert.equal(levelForXp(200_000_000), 99);
   assert.equal(nextLevel({ level: 99, xp: 15_000_000 }), undefined);
   assert.deepEqual(nextLevel({ level: 1, xp: 40 }), {
     left: 43,

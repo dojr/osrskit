@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { items } from "../../shared/items.ts";
+import { xpForLevel } from "../character/character.ts";
 import type { AccountFacts } from "./account-facts.ts";
 import type { Answers } from "./answers.ts";
 import { openPlanner, setupSchema } from "./planner.ts";
@@ -10,6 +11,7 @@ const demons = "Tormented Demons" as const;
 const account: AccountFacts = {
   ultimate: true,
   levels: { Prayer: 99, Farming: 99, Herblore: 99, Crafting: 99 },
+  xp: {},
   quests: ["While Guthix Sleeps"],
   diaries: {},
 };
@@ -295,4 +297,105 @@ test("goes by what the player says that prep takes", () => {
   assert.deepEqual(full().unknown, ["Toadflax"]);
   const said = full({ Toadflax: 6 });
   assert.deepEqual([said.prep, said.unknown, said.total], [6, [], 16]);
+});
+
+const rift = "Guardians of the Rift" as const;
+/** Routes for someone who wants level 99 from level 95. */
+function train({
+  has,
+  use = [],
+  farming = 99,
+  deathbank = {},
+}: {
+  has: Record<string, number>;
+  /** What to make blood runes of. */
+  use?: string[];
+  farming?: number;
+  deathbank?: Record<string, number>;
+}) {
+  const answers: Answers = {
+    items: Object.fromEntries(
+      use.map((name) => [
+        idOf(name),
+        { plan: "use", how: "make-" + idOf("Blood rune") },
+      ]),
+    ),
+  };
+  const account: AccountFacts = {
+    ultimate: true,
+    levels: { Runecraft: 95, Farming: farming },
+    xp: { Runecraft: xpForLevel(95) },
+    quests: ["Temple of the Eye", "Sins of the Father"],
+    diaries: {},
+  };
+  const storage = (
+    category: "carryable" | "death",
+    name: string,
+    has: Record<string, number>,
+  ) => ({
+    category,
+    name,
+    observed: true,
+    items: Object.entries(has).map(([name, quantity]) => ({
+      id: idOf(name),
+      name,
+      noted: false,
+      quantity,
+    })),
+  });
+  const planner = openPlanner({
+    from: {
+      version: 1,
+      character: "Zezima",
+      containers: [
+        storage("carryable", "Inventory", has),
+        storage("death", "Deathbank (Hespori)", deathbank),
+      ],
+    },
+    account,
+    answers,
+  });
+  const setup = {
+    activity: rift,
+    xp: xpForLevel(99),
+    worn: [],
+    inventory: [],
+  };
+  return compareRoutes({ planner, setup, account, answers });
+}
+
+test("prep that gives XP in the skill leaves less to train", () => {
+  const compared = train({
+    has: { "Daeyalt shard": 10_000 },
+    use: ["Daeyalt shard"],
+  });
+  const now = route(compared, "now");
+  const full = route(compared, "full");
+  const gained = full.experience.find(({ skill }) => skill === "Runecraft")!;
+  assert.ok(gained.amount > 100_000);
+  const left = xpForLevel(99) - xpForLevel(95);
+  const near = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-6);
+  near(now.hours.grind!, left / 65_000);
+  near(full.hours.grind!, (left - gained.amount) / 65_000);
+  assert.ok(full.hours.prep > 0);
+  near(full.hours.total!, full.hours.prep + full.hours.grind!);
+  // It takes no trips to a bank, so there is nothing to count between them.
+  assert.equal(now.trip, undefined);
+  assert.equal(now.hours.between, undefined);
+});
+
+test("only goes to a deathbank first if that is of use and loses nothing", () => {
+  const ids = ({ routes }: Compared) => routes.map(({ id }) => id);
+  const has = { "Abyssal whip": 1, "Imbued heart": 1, Shark: 5 };
+  const compared = train({ has });
+  assert.deepEqual(ids(compared), ["now", "bank"]);
+  const room = (id: "now" | "bank") => route(compared, id).suggested.room.now;
+  assert.ok(room("bank") > room("now"));
+  assert.deepEqual(ids(train({ has: {} })), ["now"]);
+  assert.deepEqual(ids(train({ has, farming: 64 })), ["now"]);
+  assert.deepEqual(ids(train({ has, deathbank: { "Dragon defender": 1 } })), [
+    "now",
+  ]);
+  // Never for something that is not safe.
+  assert.ok(!ids(compare({ has })).includes("bank"));
 });

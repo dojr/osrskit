@@ -31,7 +31,7 @@ type Fight = {
   phase?: string;
   killsAnHour: (fighter: Fighter, loadouts: Loadout[]) => number | undefined;
 };
-const fights: Record<GrindName, Fight> = {
+const fights: Partial<Record<GrindName, Fight>> = {
   "Tormented Demons": {
     monster: demons.name,
     phase: "Shielded",
@@ -149,6 +149,7 @@ export function estimateRate({
   if (!account || !styles.length) return;
   const { onTask, damagePrayer } = answers.activities?.[activity] ?? {};
   const fight = fights[activity];
+  if (!fight) return;
 
   const idsOf = (refs: ItemRef[]) =>
     refs.flatMap((ref) =>

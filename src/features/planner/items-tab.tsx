@@ -215,7 +215,10 @@ export function ItemsTab({
           </h2>
           {accept.length > 0 && (
             <div className="planner-accept">
-              <span>{fmt(accept.length)} have a suggestion.</span>
+              <span>
+                {accept.length === 1 ? "1 has" : fmt(accept.length) + " have"} a
+                suggestion.
+              </span>
               <Button size="sm" onClick={() => change(...accept)}>
                 Use all suggestions
               </Button>

@@ -20,6 +20,7 @@ const skills: Skill[] = [
 const account: AccountFacts = {
   ultimate: true,
   levels: Object.fromEntries(skills.map((skill) => [skill, 99])),
+  xp: {},
   quests: ["King's Ransom", "A Kingdom Divided", "While Guthix Sleeps"],
   diaries: {},
 };

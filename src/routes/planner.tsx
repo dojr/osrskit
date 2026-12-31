@@ -9,7 +9,14 @@ import "../features/planner/planner.css";
 const plannerSearchSchema = z.object({
   tab: z.enum(["gear", "items", "routes"]).optional().catch(undefined),
   /** Which one is shown on the last tab. */
-  route: z.enum(["pile", "balanced", "full"]).optional().catch(undefined),
+  route: z
+    .enum(["pile", "bank", "balanced", "full"])
+    .optional()
+    .catch(undefined),
+  /** What the plan is for. The page knows which there are. */
+  goal: z.string().optional().catch(undefined),
+  /** Which level to train to. */
+  level: z.coerce.number().int().min(2).max(99).optional().catch(undefined),
   /** How many to kill, which is only for this once. */
   kills: z.coerce
     .number()
@@ -57,9 +64,9 @@ function PlannerRoute() {
               character={character}
               from={from}
               search={search}
-              setKills={(kills) =>
+              setSearch={(changes) =>
                 void navigate({
-                  search: (last) => ({ ...last, kills }),
+                  search: (last) => ({ ...last, ...changes }),
                   replace: true,
                 })
               }

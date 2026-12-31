@@ -8,6 +8,7 @@ import type { WornSlot } from "../../shared/item-facts";
 import { items } from "../../shared/items";
 import { fmt, Sprite } from "../storage/storage";
 import type { ActivityAnswer } from "./answers";
+import type { Grind } from "./grinds";
 import { NumberField } from "./number-field";
 import { inventorySize } from "./storage-rules";
 
@@ -99,6 +100,7 @@ function BringList({
 
 /** What is worn and brought for the grind. */
 export function GearTab({
+  grind,
   worn,
   bring,
   custom,
@@ -109,6 +111,7 @@ export function GearTab({
   owned,
   setOwn,
 }: {
+  grind: Grind;
   worn: number[];
   bring: Brought;
   /** Whether it was picked here, rather than being what is worn now. */
@@ -200,7 +203,9 @@ export function GearTab({
             <BringList list={bring} onChange={setBring} />
           ) : (
             <p className="planner-note">
-              Weapons to switch to, a heart, runes or anything else you need.
+              {grind.counts === "kills"
+                ? "Weapons to switch to, a heart, runes or anything else you need."
+                : "Tools, pouches, runes or anything else you need."}
             </p>
           )}
           <Button
@@ -210,30 +215,37 @@ export function GearTab({
           >
             Add an item
           </Button>
-          <h2 className="log-title osrs-text-bold">Potions</h2>
-          {potions.length > 0 && (
-            <BringList list={potions} onChange={setPotions} />
-          )}
-          <p className="planner-note">
-            {potions.length > 0
-              ? (customPotions
-                  ? "These are your own amounts."
-                  : "Suggested for the styles you picked. Change them if you need more or less.") +
-                (food > 0
-                  ? ` They leave ${food} ${food === 1 ? "slot" : "slots"} for food.`
-                  : food === 0
-                    ? " They leave no slots for food."
-                    : ` There ${food === -1 ? "is 1 slot" : `are ${-food} slots`} too few.`)
-              : customPotions
-                ? "You're not bringing any potions."
-                : styled
-                  ? "There's no room for potions, or you have none for your styles."
-                  : "Pick your styles under 1. Goal to get potions suggested."}
-          </p>
-          {customPotions && (
-            <Button size="sm" onClick={() => setOwn({ potions: undefined })}>
-              Use suggested potions
-            </Button>
+          {grind.counts === "kills" && (
+            <>
+              <h2 className="log-title osrs-text-bold">Potions</h2>
+              {potions.length > 0 && (
+                <BringList list={potions} onChange={setPotions} />
+              )}
+              <p className="planner-note">
+                {potions.length > 0
+                  ? (customPotions
+                      ? "These are your own amounts."
+                      : "Suggested for the styles you picked. Change them if you need more or less.") +
+                    (food > 0
+                      ? ` They leave ${food} ${food === 1 ? "slot" : "slots"} for food.`
+                      : food === 0
+                        ? " They leave no slots for food."
+                        : ` There ${food === -1 ? "is 1 slot" : `are ${-food} slots`} too few.`)
+                  : customPotions
+                    ? "You're not bringing any potions."
+                    : styled
+                      ? "There's no room for potions, or you have none for your styles."
+                      : "Pick your styles under 1. Goal to get potions suggested."}
+              </p>
+              {customPotions && (
+                <Button
+                  size="sm"
+                  onClick={() => setOwn({ potions: undefined })}
+                >
+                  Use suggested potions
+                </Button>
+              )}
+            </>
           )}
         </section>
       </div>

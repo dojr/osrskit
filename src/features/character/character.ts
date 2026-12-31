@@ -119,9 +119,7 @@ const rawQuestSchema = z.object({
   type: questTypeSchema.optional().catch(undefined),
 });
 const rawDiaryTierSchema = z.object({
-  tier: nonEmptyText
-    .transform((s) => s.toLowerCase())
-    .pipe(z.enum(diaryTiers)),
+  tier: nonEmptyText.transform((s) => s.toLowerCase()).pipe(z.enum(diaryTiers)),
   completed: nonNegativeInt,
   total: nonNegativeInt,
 });
@@ -328,6 +326,9 @@ for (let level = 1, points = 0; level < maxLevel; level++) {
 
 export const xpForLevel = (level: number) =>
   xpTable[Math.max(1, Math.min(maxLevel, level)) - 1];
+
+export const levelForXp = (xp: number) =>
+  xpTable.findLastIndex((needed) => xp >= needed) + 1;
 
 /** Progress toward the next level, or nothing once at 99. */
 export function nextLevel({ level, xp }: Pick<Skill, "level" | "xp">) {
