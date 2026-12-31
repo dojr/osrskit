@@ -15,6 +15,7 @@
   },
   "include": [
     "src",
+    "scripts",
     ".cloudflare/types",
     "vite.config.ts",
     "cloudflare.config.ts"

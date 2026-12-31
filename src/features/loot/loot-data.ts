@@ -3,6 +3,7 @@
  * combines them. Loot Logger gets its loot from Loot Tracker, so where both have
  * a source, one of them just has more of it. They are never added together.
  */
+import { profileMode, readProfileFile } from "../../shared/runelite-profile.ts";
 
 export const lootTypes = [
   "NPC",
@@ -190,12 +191,6 @@ export function totalKills(kills: string[]): LogTotals {
   };
 }
 
-/** Undoes the escapes in a Java properties file. */
-const unescape = (text: string) =>
-  text.replace(/\\(?:u([0-9a-f]{4})|(.))/gi, (_, code, char) =>
-    code ? String.fromCharCode(parseInt(code, 16)) : char,
-  );
-
 export type TrackerFile = {
   sources: {
     character: string;
@@ -206,52 +201,17 @@ export type TrackerFile = {
   /** Character names by account hash. */
   names: Map<string, string>;
 };
-/**
- * Reads Loot Tracker's totals from a RuneLite profile file. The file also holds
- * other plugins' settings, so every other line is ignored.
- */
+/** Reads Loot Tracker's totals from a RuneLite profile file. */
 export function parseTracker(text: string): TrackerFile {
-  const profiles = new Map<string, Record<string, string>>();
-  const loot: { profile: string; json: string }[] = [];
-  for (const line of text.split(/\r?\n/)) {
-    const profile =
-      /^rsprofile\.rsprofile\.([\w-]+)\.(displayName|type|accountHash)=(.*)$/.exec(
-        line,
-      );
-    if (profile) {
-      const [, key, field, value] = profile;
-      profiles.set(key, { ...profiles.get(key), [field]: unescape(value) });
-      continue;
-    }
-    const drops =
-      /^loottracker\.rsprofile\.([\w-]+)\.drops_(?:\\.|[^=\\])*=(.*)$/.exec(
-        line,
-      );
-    if (drops) loot.push({ profile: drops[1], json: unescape(drops[2]) });
-  }
-  const names = new Map<string, string>();
-  for (const { accountHash, displayName, type } of profiles.values()) {
-    if (!accountHash || !displayName) continue;
-    // Other game modes can still have a name from before it was changed.
-    if (type === "STANDARD" || !names.has(accountHash))
-      names.set(accountHash, displayName);
-  }
-  const sources = loot.flatMap(({ profile, json }) => {
-    const { accountHash, type: mode = "STANDARD" } =
-      profiles.get(profile) ?? {};
-    if (!accountHash) return [];
+  const { profiles, characters, saved } = readProfileFile(text, "loottracker");
+  const sources = saved.flatMap(({ profile: id, key, value }) => {
+    const profile = profiles.get(id);
+    if (!profile || !key.startsWith("drops_")) return [];
     // Named the way Loot Logger names its folders.
-    const character =
-      mode === "STANDARD"
-        ? accountHash
-        : accountHash +
-          "-" +
-          mode
-            .toLowerCase()
-            .replaceAll("_", " ")
-            .replace(/\b\w/g, (letter) => letter.toUpperCase());
+    const mode = profileMode(profile);
+    const character = profile.accountHash + (mode ? "-" + mode : "");
     try {
-      const { type, name, kills, first, last, drops } = JSON.parse(json);
+      const { type, name, kills, first, last, drops } = JSON.parse(value);
       if (!lootTypes.includes(type) || typeof name !== "string") return [];
       const items: [number, number][] = [];
       for (let i = 0; i + 1 < drops.length; i += 2)
@@ -267,7 +227,7 @@ export function parseTracker(text: string): TrackerFile {
       return [];
     }
   });
-  return { sources, names };
+  return { sources, names: characters };
 }
 
 /**

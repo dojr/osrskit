@@ -1,5 +1,6 @@
 import type { Item } from "./data";
 import sets from "./costume-sets.json" with { type: "json" };
+import singles from "./costume-singles.json" with { type: "json" };
 
 // Piece order follows the OSRS Wiki costume room furniture tables.
 // https://oldschool.runescape.wiki/w/Costume_room (CC BY-NC-SA 3.0)
@@ -84,6 +85,45 @@ function choicesFor(item: Item) {
   return membership.get(key) ?? membership.get(aliases.get(base) ?? base) ?? [];
 }
 
+// What the furniture takes on its own. Items that hold others are left out, as
+// it is not known what happens to those, and so are ones that share a name.
+const singleHomes = new Map<string, string>();
+for (const [location, names] of Object.entries(singles))
+  for (const name of names) singleHomes.set(name.toLowerCase(), location);
+
+function singleFor(item: Item) {
+  const key = item.item_name.toLowerCase();
+  const base = key.replace(/ \((?:l|or)\)$/, "");
+  const name = [key, base].find((name) => singleHomes.has(name));
+  return name && { name, location: singleHomes.get(name)! };
+}
+
+const locationOf = (set: string) =>
+  [...locations].find(([, sets]) => sets.includes(set))![0];
+
+/** The spots that an item could take in the costume room. */
+const spots = (item: Item) => {
+  const single = singleFor(item);
+  return [
+    ...choicesFor(item).map(({ name, order }) => ({
+      key: `${name}/${order}`,
+      location: locationOf(name),
+    })),
+    ...(single ? [{ key: single.name, location: single.location }] : []),
+  ];
+};
+
+/** Whether a piece of costume room furniture takes something. */
+export const takesCostume = (location: string, item: Item) =>
+  spots(item).some((spot) => spot.location === location);
+
+/** Whether something is in every spot that an item could take. */
+export function alreadyStored(stored: Item[], item: Item) {
+  const taken = new Set(stored.flatMap(spots).map(({ key }) => key));
+  const own = spots(item);
+  return own.length > 0 && own.every(({ key }) => taken.has(key));
+}
+
 /**
  * The costume room pieces whose set is not all in there. A piece shared by
  * several sets only needs one of them.
@@ -109,6 +149,47 @@ export function incompletePieces(rows: Item[]) {
       )
       .map(({ item }) => item),
   );
+}
+
+/**
+ * The sets that would be complete if these items were put with what is already
+ * stored, each with the ones that would go in. What is stored on its own counts
+ * as a set of one. Pieces that are already there are left out, as an Ultimate
+ * Ironman can only store one of each.
+ */
+export function completableSets(stored: Item[], extra: Item[]) {
+  const choices = (items: Item[]) =>
+    items.map((item) => ({ item, slots: choicesFor(item) }));
+  const had = choices(stored);
+  const added = choices(extra);
+  const alone = new Map<string, { location: string; item: Item }>();
+  for (const item of extra) {
+    const single = singleFor(item);
+    if (single && !alone.has(single.name) && !alreadyStored(stored, item))
+      alone.set(single.name, { location: single.location, item });
+  }
+  const whole = [...catalog].flatMap(([name, pieces]) => {
+    const inSet = (from: typeof had, order: number) =>
+      from.find(({ slots }) =>
+        slots.some((slot) => slot.name === name && slot.order === order),
+      )?.item;
+    const items: Item[] = [];
+    for (const order of pieces.keys()) {
+      if (inSet(had, order)) continue;
+      const item = inSet(added, order);
+      if (!item) return [];
+      items.push(item);
+    }
+    return items.length ? [{ name, location: locationOf(name), items }] : [];
+  });
+  return [
+    ...whole,
+    ...[...alone.values()].map(({ location, item }) => ({
+      name: item.item_name,
+      location,
+      items: [item],
+    })),
+  ];
 }
 
 export function houseSets(

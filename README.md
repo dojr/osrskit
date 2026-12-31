@@ -52,6 +52,7 @@ The site is built with React, TanStack Start and TypeScript, and runs on Cloudfl
 - [Screenshots](docs/screenshots.md) - storage, uploads and automatic checks
 - [Dink](docs/dink.md) - receiving screenshots from the game
 - [Character](docs/character.md) - RuneProfile lookups
+- [Planner](docs/planner.md) - what an Ultimate Ironman can carry, which has no page yet
 - [Sharing](docs/sharing.md) - links to an export and their previews
 - [Accounts](docs/accounts.md) - Discord login, syncing and setup
 
@@ -67,3 +68,7 @@ The site is built with React, TanStack Start and TypeScript, and runs on Cloudfl
 The interface uses [OSRS UI](https://osrsui.com) by [Austin Robinson](https://github.com/austinmrobinson). The [Credits page](https://osrskit.diarrhea.dev/credits) names everyone else whose work the site uses.
 
 Created using intellectual property belonging to Jagex Limited under the terms of [Jagex's Fan Content Policy](https://legal.jagex.com/docs/policies/fan-content-policy). This content is not endorsed by or affiliated with Jagex.
+
+## License
+
+The code is under the [GNU General Public License, version 3](LICENSE) or later. That does not cover the game's artwork and names, which belong to Jagex, or what [`public/licenses.txt`](public/licenses.txt) lists under other licenses, such as the lists adapted from the OSRS Wiki.

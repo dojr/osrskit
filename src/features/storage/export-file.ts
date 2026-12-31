@@ -53,6 +53,14 @@ const exportSchema = z.object({
         }),
       ),
       boat: boatSchema.optional(),
+      deathbank: z.object({ type: z.string(), locked: z.boolean() }).optional(),
+      /** Only in what is read from Dude, Where's My Stuff?, not from the plugin. */
+      deathpile: z
+        .object({
+          /** Of being logged in until it is gone, as of when it was saved. */
+          minutesLeft: z.number().optional(),
+        })
+        .optional(),
     }),
   ),
 });
