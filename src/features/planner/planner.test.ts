@@ -802,6 +802,16 @@ test("suggests to use up what gives XP in the skill that is trained", () => {
   assert.notDeepEqual(hint(demons), hint(rift));
 });
 
+test("does not suggest to use up what only gives XP with things that are missing", () => {
+  // Runes go in splitbark for a little experience.
+  const { questions } = open(
+    [storage("Inventory", { "Blood rune": 100_000, "Nature rune": 100_000 })],
+    { account: runecrafter(xpForLevel(98)) },
+  ).suggest({ activity: rift, worn: [], inventory: [] });
+  assert.equal(questions.length, 2);
+  for (const { hint } of questions) assert.notEqual(hint?.plan, "use");
+});
+
 test("says how long training takes once the prep is done", () => {
   const [start, last] = [90, 99].map(xpForLevel);
   const prepFor = (made: string, activity: typeof rift | typeof demons) => {

@@ -728,8 +728,10 @@ export function openPlanner({
               ? uses[0]
               : uses.find((use) => use.id === how);
         const helps = uses.some(
-          ({ locked, experience }) =>
-            !locked.length && experience.some((gains) => gains.skill === skill),
+          ({ locked, missing, experience }) =>
+            !locked.length &&
+            !missing.length &&
+            experience.some((gains) => gains.skill === skill),
         );
         return {
           ...question,

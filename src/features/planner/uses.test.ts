@@ -155,6 +155,22 @@ test("counts the trips to an altar, with the pouches that they have", () => {
   assert.ok(uses("Daeyalt shard", 500).some(({ id }) => id === "trade"));
 });
 
+test("makes several runes of an essence at higher levels", () => {
+  const natures = (level?: number) =>
+    way(
+      uses("Daeyalt shard", 100, {
+        account: level ? account({ Runecraft: level }) : undefined,
+      }),
+      "Nature rune",
+    );
+  assert.equal(natures(90).makes?.quantity, 100);
+  assert.equal(natures(91).makes?.quantity, 200);
+  // It takes no more essence, so it gives no more experience.
+  assert.deepEqual(natures(91).experience, natures(90).experience);
+  // Without a character nobody knows.
+  assert.equal(natures().makes?.quantity, 100);
+});
+
 test("counts getting what is missing, or says that it is not known", () => {
   const toadflax = (has: Record<string, number> = {}) =>
     uses("Toadflax", 100, { has });

@@ -44,6 +44,8 @@ export type PrepData = {
   shops: [item: number, coins: number][];
   /** Runes, and how many trips to their altar fit in an hour. */
   altars: [rune: number, trips: number][];
+  /** The Runecraft level for each rune more that an essence makes. */
+  multiples: [rune: number, levels: number[]][];
 };
 // The file is written as PrepData, but its lists are not read as tuples.
 const facts = data as unknown as PrepData;
@@ -150,6 +152,7 @@ const plants = new Map(facts.plants.map((plant) => [plant[0], plant]));
 const offers = new Map(facts.offers.map((offer) => [offer[0], offer]));
 const prices = new Map(facts.shops);
 const altars = new Map(facts.altars);
+const multiples = new Map(facts.multiples);
 
 /**
  * What an item is only good for, if there is such a thing, so that it can be
@@ -310,6 +313,11 @@ export function usesFor(
     seconds?: number;
     steps: number;
   };
+  /** How many more runes an essence makes at their level. */
+  const extraRunes = (rune: number) =>
+    (multiples.get(rune) ?? []).filter(
+      (level) => account && (account.levels.Runecraft ?? 1) >= level,
+    ).length;
   function make(path: Path): Use[] {
     return (recipesWith.get(path.item) ?? []).flatMap((recipe) => {
       const [made, amount, ticks, needed, needs] = recipe;
@@ -342,7 +350,7 @@ export function usesFor(
             : making(times, ticks, needed);
       const next: Path = {
         item: made,
-        quantity: times * amount,
+        quantity: times * (amount + extraRunes(made)),
         uses: path.steps ? path.uses : times * each,
         materials,
         levels,
@@ -374,7 +382,7 @@ export function usesFor(
         id: path.item,
         name,
         quantity: path.quantity,
-        // Higher levels make several of most runes at once.
+        // The Raiments of the Eye and lit lanterns give more.
         ...(path.levels.Runecraft !== undefined && { atLeast: true }),
       },
       missing: missingOf(path.materials),

@@ -330,6 +330,27 @@ for (const { title, text } of await pagesWith("Mmgtable")) {
   altars.set(rune.id, Math.min(trips, altars.get(rune.id) ?? Infinity));
 }
 
+/** From which level an essence makes 2, 3 and so on of a rune. */
+const multiples: PrepData["multiples"] = [];
+const runecraft = await ask<{ parse: { wikitext: { "*": string } } }>({
+  action: "parse",
+  page: "Runecraft",
+  prop: "wikitext",
+});
+const [, table = ""] =
+  /==\s*Multiple runes\s*==([^]*?)\n\|\}/.exec(runecraft.parse.wikitext["*"]) ??
+  [];
+for (const row of table.split("\n|-")) {
+  const rune = itemIn(row);
+  // Some have a note behind the level.
+  const [, ...levels] = (/\n\|(\d+\|\|.+)/.exec(row)?.[1] ?? "")
+    .split("||")
+    .map((level) => parseInt(level));
+  const reached = levels.filter((level) => level <= 99);
+  if (rune && reached.length) multiples.push([rune.id, reached]);
+}
+if (!multiples.length) throw Error("The wiki has no table of multiple runes");
+
 const lines = (list: unknown[]) =>
   "[\n" + list.map((row) => JSON.stringify(row)).join(",\n") + "\n]";
 const byId = (a: { 0: number }, b: { 0: number }) => a[0] - b[0];
@@ -340,7 +361,8 @@ writeFileSync(
 "plants":${lines([...plants.values()].toSorted(byId))},
 "offers":${lines(offers.toSorted(byId))},
 "shops":${lines([...prices].toSorted(byId))},
-"altars":${lines([...altars].toSorted(byId))}}\n`,
+"altars":${lines([...altars].toSorted(byId))},
+"multiples":${lines(multiples.toSorted(byId))}}\n`,
 );
 console.log(
   `${recipes.length} recipes, ${plants.size} seeds, ${offers.length} offerings, ${prices.size} shop prices and ${altars.size} runes`,

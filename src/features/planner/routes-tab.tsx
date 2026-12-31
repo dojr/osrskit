@@ -141,7 +141,10 @@ function Card({
   const lines = [
     inTime(route),
     route === now ? undefined : verdict(route, now),
-    training && time?.from === "wiki" && room.now < training.slots
+    training &&
+    hours.grind &&
+    time?.from === "wiki" &&
+    room.now < training.slots
       ? `Expect it to take longer, as the wiki's setup leaves ${training.slots} slots free.`
       : undefined,
     schedule?.growing &&
