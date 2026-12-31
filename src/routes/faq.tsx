@@ -251,6 +251,43 @@ const sections: { title: string; questions: [string, ReactNode][] }[] = [
     ],
   },
   {
+    title: "History",
+    questions: [
+      [
+        "How does the history work?",
+        <p>
+          On each day you open this website with an export, your browser keeps
+          what you had. The <Link to="/history">History</Link> page then shows
+          your wealth over time, what changed between two days, and when you
+          last had an item. It can't look back to before you started, and
+          nothing is kept while the website is closed. Characters that only came
+          from your account aren't recorded, so look on the device you export
+          to.
+        </p>,
+      ],
+      [
+        "Why is a storage listed as newly recorded?",
+        <p>
+          The earlier export didn't have it, so the page can't know whether its
+          items are new. That happens the first time you open your bank with the
+          plugin on, or when you switch between OSRSKit and Dude, Where's My
+          Stuff?. Those items are listed apart from what you gained.
+        </p>,
+      ],
+      [
+        "Can I lose my history?",
+        <p>
+          Yes. It's only in this browser, so clearing the browser's website data
+          deletes it, and it can't be recorded again. Press <b>Backup</b> on the{" "}
+          <Link to="/history">History</Link> page, then <b>Download backup</b>{" "}
+          now and then. To add it back, or move it to another browser, drop the
+          file onto this website. The file has your character names and what
+          they owned. <b>Clear folder</b> doesn't delete your history.
+        </p>,
+      ],
+    ],
+  },
+  {
     title: "Loot",
     questions: [
       [
@@ -542,7 +579,9 @@ const sections: { title: string; questions: [string, ReactNode][] }[] = [
         <p>
           Your browser keeps a copy so it's there when you come back. To delete
           it, press <b>Storage folder</b> at the top right of the Storage Log,
-          then <b>Clear folder</b>. That closes every character. For loot, open{" "}
+          then <b>Clear folder</b>. That closes every character, but keeps their
+          history. To delete that too, open <b>Backup</b> on the History page
+          and press <b>Delete history</b> for each character. For loot, open{" "}
           <b>Loot files</b> on the Loot page and press <b>Clear saved loot</b>.
           Download a backup first if you want to keep it. If you're logged in,
           press <b>Account</b>, then <b>Log out</b> to close the characters that

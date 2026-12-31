@@ -37,6 +37,7 @@ import {
   type FolderHandle,
 } from "./linked-file-io";
 import {
+  addToHistory,
   closed,
   dismissProblem,
   getShown,
@@ -290,6 +291,7 @@ export function namePlayer(name: string) {
     );
   }
   void savePlayer(updated);
+  addToHistory(updated);
   show(updated, useLinkedFile.getState().link);
 }
 
@@ -307,6 +309,7 @@ export async function startLinkedFile() {
     .then(({ players, folders }) => {
       runtime.players = players;
       runtime.folders = folders;
+      players.forEach(addToHistory);
     })
     .catch(() => {});
   await runtime.loading;
@@ -359,7 +362,7 @@ export const openFiles = (files: File[]) =>
 
 /**
  * Opens dropped files, or the exports in dropped folders, and follows them if
- * the browser can. Backups of loot are left out. Returns whether there were any.
+ * the browser can. Backups are left out. Returns whether there were any.
  */
 export async function dropFiles(items: DataTransferItem[]) {
   const dropped = await Promise.all(
@@ -386,7 +389,8 @@ export async function dropFiles(items: DataTransferItem[]) {
         }
       if (!file) return [];
       const { isBackup } = await import("../loot/loot-backup");
-      if (await isBackup(file)) return [];
+      const { isHistory } = await import("../history/history-backup");
+      if ((await isBackup(file)) || (await isHistory(file))) return [];
       return [{ file, handle: linked }];
     }),
   );
@@ -425,7 +429,7 @@ export async function refresh() {
 export const closeOnline = (saved: string[] = []) =>
   closeOnlineAccounts(saved, showPlayer);
 
-/** Closes every file and deletes this browser's copies of them. */
+/** Closes every file and deletes this browser's copies of them. Keeps history. */
 export async function clearFiles() {
   const id = ++runtime.session;
   runtime.shownId = undefined;

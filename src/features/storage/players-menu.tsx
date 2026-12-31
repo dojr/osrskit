@@ -63,7 +63,7 @@ export function PlayersMenu() {
           {/* What is only here from the account would come right back. */}
           {players.some(({ online }) => !online) && (
             <DropdownMenuItem
-              title="Closes everyone listed and deletes this browser's copies. The files themselves are kept, and so is what's saved to your account."
+              title="Closes everyone listed and deletes this browser's copies. The files themselves, your history and what's saved to your account are kept."
               onClick={() => void clearFiles()}
             >
               {onPhone() ? "Clear files" : "Clear folder"}

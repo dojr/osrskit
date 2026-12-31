@@ -12,8 +12,8 @@ const mayBeLoot = (entry: FileSystemEntry) =>
   entry.isDirectory || /\.(log|properties)$/.test(entry.name);
 
 /**
- * Opens exports and adds loot, whichever were dropped. Returns the page that
- * shows them. Files that are neither are explained on the page they are for.
+ * Opens exports and adds loot and backups, whichever were dropped. Returns the
+ * page that shows them. Other files are explained on the page they are for.
  */
 async function openDrop(transfer: DataTransfer, page: string) {
   const onLoot = page === "/loot";
@@ -31,13 +31,25 @@ async function openDrop(transfer: DataTransfer, page: string) {
   // Folders can have either in them.
   const folders = dropped.filter(({ entry }) => entry.isDirectory);
   const opening = dropFiles([...files, ...folders].map(({ item }) => item));
-  // Backups of loot are JSON files too, which each of these tells apart.
+  // Backups are JSON files too, which each of these tells apart.
   const entries = dropped.map(({ entry }) => entry);
   const looking = import("../features/loot/loot-files").then(({ findLoot }) =>
     findLoot(entries),
   );
+  const candidates = files.map(({ item }) => item.getAsFile());
+  const finding = import("../features/history/history-state")
+    .then(async ({ addHistory, findBackups }) => {
+      const backups = await findBackups(candidates);
+      if (backups.length) void addHistory(backups);
+      return backups.length > 0;
+    })
+    .catch((error) => {
+      console.error(error);
+      return false;
+    });
   const opened = await opening;
-  if (onLoot && !opened) {
+  const restored = await finding;
+  if (onLoot && !opened && !restored) {
     const { addLoot } = await import("../features/loot/loot-state");
     void addLoot(looking);
     return page;
@@ -48,11 +60,12 @@ async function openDrop(transfer: DataTransfer, page: string) {
     void addLoot(loot);
     return "/loot";
   }
+  if (restored) return "/history";
   if (!opened) rejectFolder();
-  return page === "/ships" ? page : "/storage-log";
+  return page === "/ships" || page === "/history" ? page : "/storage-log";
 }
 
-/** Lets an export or loot be dropped anywhere, on every page. */
+/** Lets an export, loot or a backup be dropped anywhere, on every page. */
 export function FileDrop() {
   const [over, setOver] = useState(false);
   const navigate = useNavigate();

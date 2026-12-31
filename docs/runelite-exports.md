@@ -14,7 +14,7 @@ The browser reads the file itself. The site's server only receives it when it is
 - **Firefox on a computer** follows the file too, but only until the site is closed. Choose the folder again to resume. Firefox forgets chosen files on every reload, so a service worker, `public/keep-files.js`, holds on to them meanwhile. It stops about 30 seconds after the last page is closed, is not there in private windows and does not touch any requests. `src/features/storage/kept-files.ts` talks to it. This relies on Firefox reading the current contents of a file that was chosen earlier, which other browsers refuse and a later version might too.
 - **Safari and phones** cannot follow files. Choose the folder again to see changes, or on phones, which do not have it, the file. The same goes for browsers built into other apps that refuse file links. The page only finds out after the first pick, so it then asks once more with the ordinary picker.
 
-The browser keeps a copy of the last export in IndexedDB, so it is still there after a reload. **Clear folder**, in **Storage folder**, deletes it. The footer shows whether the page is live and how old the export is. `src/features/storage/linked-file.ts` and the `linked-file-*.ts` files beside it do all of this.
+The browser keeps a copy of the last export in IndexedDB, so it is still there after a reload. **Clear folder**, in **Storage folder**, deletes it, but keeps the [history](history.md). The footer shows whether the page is live and how old the export is. `src/features/storage/linked-file.ts` and the `linked-file-*.ts` files beside it do all of this.
 
 ## Several characters
 
