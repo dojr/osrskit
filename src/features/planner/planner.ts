@@ -11,6 +11,7 @@ import { stashLabel } from "../storage/stash.ts";
 import type { ItemBook } from "../../shared/item-facts.ts";
 import { items as allItems } from "../../shared/items.ts";
 import type { AccountFacts } from "./account-facts.ts";
+import type { Answers, ItemPlan } from "./answers.ts";
 import {
   checkStep,
   type Activity,
@@ -23,6 +24,7 @@ import { packAndStore, sourceRank, type Wanted } from "./pack.ts";
 import { stashUnits } from "./stash-sets.ts";
 import {
   label,
+  nowhere,
   readStorages,
   shop,
   stacksIn,
@@ -115,25 +117,6 @@ export const setupSchema = z.strictObject({
 });
 export type Setup = z.infer<typeof setupSchema>;
 
-/** What only the player knows, and what they allow. */
-export const answersSchema = z.object({
-  /** Deathpiles are also fine for activities that are not safe. */
-  unsafeDeathpiles: z.boolean().optional(),
-  /** By the name of the activity. */
-  activities: z
-    .record(
-      z.string(),
-      z.object({
-        killsAnHour: z.number().positive().optional(),
-        tripMinutes: z.number().positive().optional(),
-        /** Whether a damage prayer, such as Piety, is on the whole time. */
-        damagePrayer: z.enum(["always", "partly"]).optional(),
-      }),
-    )
-    .optional(),
-});
-export type Answers = z.infer<typeof answersSchema>;
-
 /** A storage as the game last showed it. */
 export type SeenStorage = {
   name: string;
@@ -197,6 +180,8 @@ export type Suggested = {
 /** STASH units go by where they are, as on the rest of the site. */
 const placeIds = new Map(stashUnits.map((id) => [stashLabel(id), id]));
 const placeId = (name: string) => placeIds.get(name) ?? name;
+/** Whether what goes there is not theirs anymore. */
+const isGone = (place: string) => place === nowhere || place === shop;
 
 /** Starts from one export. A newer one needs a new planner. */
 export function openPlanner({
@@ -223,7 +208,10 @@ export function openPlanner({
   const context = {
     items,
     account,
-    settings: { unsafeDeathpiles: answers.unsafeDeathpiles },
+    settings: {
+      unsafeDeathpiles: answers.unsafeDeathpiles,
+      deathpileHours: answers.deathpileHours,
+    },
   };
   const named = (stacks: Stack[]): NamedStack[] =>
     stacks.map(({ id, quantity }) => ({
@@ -232,6 +220,9 @@ export function openPlanner({
       quantity,
     }));
   const answersFor = (name: GrindName) => answers.activities?.[name] ?? {};
+  /** What the player wants to do with an item, or with what a note is for. */
+  const planFor = (id: number): ItemPlan | undefined =>
+    answers.items?.[items.get(id)?.id ?? id]?.plan;
   const activityFor = (name: GrindName): Activity => {
     const { tripMinutes } = answersFor(name);
     const { activity } = grinds[name];
@@ -318,6 +309,15 @@ export function openPlanner({
     };
   }
 
+  /** How long an activity takes over all of its steps, if they all say so. */
+  function hoursIn(plan: Plan, name: GrindName) {
+    const kills = plan.steps
+      .filter(({ activity }) => activity === name)
+      .map(({ kills = NaN }) => kills)
+      .reduce((sum, count) => sum + count, 0);
+    return timeFor(name, kills)?.hours;
+  }
+
   /** Every storage that is not as it was, with what is in it now. */
   const changedFrom = (now: Storages) =>
     [...now.places.values()].flatMap(({ name, stacks }) => {
@@ -339,25 +339,41 @@ export function openPlanner({
     const steps = plan.steps.map((step): SimulatedStep => {
       const { newBag, activity, kills } = step;
       const moves: Move[] = [];
-      const unread: Finding[] = [];
+      const wrong: Finding[] = [];
       for (const proposed of step.moves) {
         const move = readMove(proposed, now);
-        if ("code" in move) unread.push(move);
+        if ("code" in move) wrong.push(move);
         else moves.push(move);
       }
+      const kept = moves
+        .filter(({ id, to }) => isGone(to) && planFor(id) === "keep")
+        .map(({ id }) => id);
+      if (kept.length)
+        wrong.push({
+          code: "player-keeps",
+          message: `The player wants to keep ${named(
+            kept.map((id) => ({ id, quantity: 1 })),
+          )
+            .map(({ name }) => name)
+            .join(", ")}.`,
+          items: kept,
+        });
       const { after, problems, notes, slots } = checkStep(
         now,
         {
           moves,
           newBag,
-          activity: activity && activityFor(activity),
+          activity: activity && {
+            ...activityFor(activity),
+            hours: hoursIn(plan, activity),
+          },
         },
         context,
       );
       now = after;
       return {
         activity,
-        problems: [...unread, ...problems],
+        problems: [...wrong, ...problems],
         notes,
         slots,
         time: timeFor(activity, kills),
@@ -423,6 +439,15 @@ export function openPlanner({
         });
       return ids;
     };
+    const keep = setup.keep?.flatMap(idsFor) ?? [];
+    const drop = setup.drop?.flatMap(idsFor) ?? [];
+    const sell = setup.sell?.flatMap(idsFor) ?? [];
+    // What the setup says is for this once, so it goes before what was answered.
+    const said = new Set([...keep, ...drop, ...sell]);
+    const answered = (plan: "keep" | "discard") =>
+      owned
+        .map(({ id }) => id)
+        .filter((id) => planFor(id) === plan && !said.has(id));
     const bring = (item: ItemRef, quantity = 1): Stack[] =>
       idsFor(item)
         .slice(0, 1)
@@ -434,9 +459,9 @@ export function openPlanner({
       inventory: bringAll(setup.inventory),
       pouch: setup.pouch && bringAll(setup.pouch),
       leave: setup.leave,
-      keep: setup.keep?.flatMap(idsFor),
-      drop: setup.drop?.flatMap(idsFor),
-      sell: setup.sell?.flatMap(idsFor),
+      keep: [...keep, ...answered("keep")],
+      drop: [...drop, ...answered("discard")],
+      sell,
       convert: setup.convert?.flatMap(idsFor),
     };
     const potions = potionsFor(setup, wanted, activity);
