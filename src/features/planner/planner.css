@@ -279,6 +279,16 @@
   color: #c9c0ad;
   overflow-wrap: anywhere;
 }
+.planner-hours {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(4 * var(--osrs-px)) calc(8 * var(--osrs-px));
+  margin-top: calc(4 * var(--osrs-px));
+}
+.planner-hours .planner-number {
+  width: calc(72 * var(--osrs-px));
+}
 .planner-use .osrs-select-trigger {
   width: min(calc(220 * var(--osrs-px)), 100%);
   margin-bottom: calc(3 * var(--osrs-px));

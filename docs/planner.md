@@ -41,7 +41,7 @@ A test follows every import from here and fails if one needs more than Zod. It l
 
 ## Answers
 
-Some things only the player knows: what they want to do with an item, how many they kill in an hour, how long their trips are, whether a damage prayer is always on and when deathpiles are fine. `answers.ts` has what can be answered. An item can be something to `keep`, `use` up, `store` or `discard`, with a reason in the player's own words. `suggest` brings along what they keep, without putting it away, and leaves behind what they discard, also if it is in the looting bag now. `check` rejects a plan that throws away or sells something they keep. A setup can still keep something this once that they would discard. What they want to use up comes along until then, and `how` says which way if there are several. `store` says what they want, but the planner puts away whatever has a place either way.
+Some things only the player knows: what they want to do with an item, how many they kill in an hour, how long their trips are, whether a damage prayer is always on and when deathpiles are fine. `answers.ts` has what can be answered. An item can be something to `keep`, `use` up, `store` or `discard`, with a reason in the player's own words. `suggest` brings along what they keep, without putting it away, and leaves behind what they discard, also if it is in the looting bag now. `check` rejects a plan that throws away or sells something they keep. A setup can still keep something this once that they would discard. What they want to use up comes along until then, and `how` says which way if there are several. `hours` is how long that takes them, which goes before any estimate. `store` says what they want, but the planner puts away whatever has a place either way.
 
 For a grind they can also answer what they wear and bring, which potions, which styles they use and whether it is their Slayer task. `potions` has all of them, so nothing is added to it for the styles, and every route brings the same ones. The page makes its setup from those.
 
@@ -65,12 +65,13 @@ It is not part of `openPlanner`, as it needs the wiki's calculator. A caller pas
 
 `uses.ts` has the ways to use an item up, each with what comes of it, the experience, how long it takes, what is still missing and what the character lacks for it. A herb is followed up to the potion, and an unfinished potion that is missing counts as what it is made of. Once a way is chosen, `room.usedUp` counts what it makes, as that takes a slot again. Something that the character can't do yet stays.
 
-The facts are in `prep-facts.json`, which `npm run prep-facts` takes from the wiki: recipes with their ticks, seeds, bones and what shops ask for materials. Run it after `npm run item-facts`. `patches.ts` has where each kind of seed can be planted, and what that needs.
+The facts are in `prep-facts.json`, which `npm run prep-facts` takes from the wiki: recipes with their ticks, seeds, bones, trips to altars and what shops ask for materials. Run it after `npm run item-facts`. `patches.ts` has where each kind of seed can be planted, and what that needs.
 
 - An Ultimate Ironman works from notes, so recipes are done in batches of the slots that are free, with 15 seconds for each to use the notes on a banker. That is a guess.
 - A patch takes 45 seconds, as the wiki has five to ten minutes for a run of the ten herb patches. Growing is apart from that, in `runs`. Harvests are what to expect at their Farming level with ultracompost, without disease or magic secateurs. `atLeast` is set if the wiki doesn't say how much it is.
-- Getting what is missing is not in the time. Two ways that need the same material each count all of it.
-- Making runes has no time, as running to the altar is most of it. Spells, Construction and Sailing are left out, and so are the steps from a seed to a sapling.
+- Making runes goes by the trips an hour in the wiki's money making guides, of which it takes the slowest for each rune. A trip has as much essence as fits in the free slots and the pouches that they have. Runes without a guide, such as body runes, have no time.
+- `missing` has what there is not enough of. What a shop has counts as no time. `gathered` in `uses.ts` has how fast some of the rest can be found. `takesFor` adds that up, and sets `open` if nobody knows how long all of it takes. Two ways that need the same material each count all of it.
+- Spells, Construction and Sailing are left out, and so are the steps from a seed to a sapling.
 
 ## Routes
 

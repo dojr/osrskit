@@ -309,6 +309,27 @@ for (const shop of await rows("storeline", [
   prices.set(id, Math.min(price, prices.get(id) ?? Infinity));
 }
 
+// ---------- Runecraft ----------
+
+/** Trips to the altar for each rune. The slowest way is what most can do. */
+const altars = new Map<number, number>();
+for (const { title, text } of await pagesWith("Mmgtable")) {
+  if (!/\/Crafting .*\brunes\b/.test(title)) continue;
+  const trips = number(/^\|\s*kph\s*=\s*(\S+)/m.exec(text)?.[1]);
+  const perTrip = /^\|\s*kph name\s*=\s*(trips|laps|runs) per hour/im.test(
+    text,
+  );
+  const essence = /^\|\s*Input\d\s*=\s*Pure essence/m.test(text);
+  const rune = items.find(
+    /^\|\s*Output1\s*=\s*(.+)/m.exec(text)?.[1].trim() ?? "",
+  );
+  if (!trips || !perTrip || !essence || !rune) {
+    console.log("No trips:", title);
+    continue;
+  }
+  altars.set(rune.id, Math.min(trips, altars.get(rune.id) ?? Infinity));
+}
+
 const lines = (list: unknown[]) =>
   "[\n" + list.map((row) => JSON.stringify(row)).join(",\n") + "\n]";
 const byId = (a: { 0: number }, b: { 0: number }) => a[0] - b[0];
@@ -318,8 +339,9 @@ writeFileSync(
 "recipes":${lines(recipes.toSorted(byId))},
 "plants":${lines([...plants.values()].toSorted(byId))},
 "offers":${lines(offers.toSorted(byId))},
-"shops":${lines([...prices].toSorted(byId))}}\n`,
+"shops":${lines([...prices].toSorted(byId))},
+"altars":${lines([...altars].toSorted(byId))}}\n`,
 );
 console.log(
-  `${recipes.length} recipes, ${plants.size} seeds, ${offers.length} offerings and ${prices.size} shop prices`,
+  `${recipes.length} recipes, ${plants.size} seeds, ${offers.length} offerings, ${prices.size} shop prices and ${altars.size} runes`,
 );

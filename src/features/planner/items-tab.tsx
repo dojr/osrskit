@@ -100,8 +100,14 @@ const Question = memo(function Question({
           question={question}
           how={answer.how}
           setHow={(how) => {
-            const { how: _, ...rest } = answer;
+            // Another way takes another time.
+            const { how: _, hours: __, ...rest } = answer;
             say({ ...rest, ...(how && { how }) });
+          }}
+          hours={answer.hours}
+          setHours={(hours) => {
+            const { hours: _, ...rest } = answer;
+            say({ ...rest, ...(hours !== undefined && { hours }) });
           }}
         />
       )}

@@ -1,7 +1,9 @@
+import { useId } from "react";
 import { OptionSelect } from "../../shared/shell";
 import { fmt } from "../storage/storage";
 import type { ItemQuestion } from "./planner";
-import type { Use } from "./uses";
+import { NumberField } from "./number-field";
+import { takesFor, type Takes, type Use } from "./uses";
 
 export const listed = new Intl.ListFormat("en");
 export const some = (quantity: number, name: string) =>
@@ -33,7 +35,7 @@ const growText = (minutes: number) =>
       : `${(minutes / 1440).toFixed(1).replace(/\.0$/, "")} days`;
 
 /** What one way to use something up takes and gives, a sentence each. */
-export function linesFor(use: Use, quantity: number) {
+export function linesFor(use: Use, quantity: number, takes: Takes) {
   const { makes, experience, hours, runs, missing, locked, uses } = use;
   const gives = [
     ...(makes
@@ -47,9 +49,11 @@ export function linesFor(use: Use, quantity: number) {
       ? [`You can't yet: it needs ${listed.format(locked)}.`]
       : []),
     `Gives ${listed.format(gives)}. ` +
-      (hours === undefined
-        ? "How long it takes isn't known."
-        : `Takes about ${timeText(hours)}.`),
+      (takes.own
+        ? `You said it takes ${timeText(takes.hours)}.`
+        : hours === undefined
+          ? "How long it takes isn't known."
+          : `Takes about ${timeText(hours)}.`),
     ...(runs && runs.patches > 0
       ? [
           `${fmt(runs.count)} ${runs.count === 1 ? "run" : "runs"} of ${runs.patches} ${runs.patches === 1 ? "patch" : "patches"}, ${runs.patches === 1 ? "which grows" : "which grow"} for ${growText(runs.growMinutes)}.`,
@@ -64,22 +68,47 @@ export function linesFor(use: Use, quantity: number) {
                 (coins ? ` (${fmt(coins)} gp each in a shop)` : ""),
             ),
           )}.`,
+          ...(takes.own
+            ? []
+            : [
+                ...missing.flatMap(({ name, quantity, getting }) =>
+                  getting
+                    ? [
+                        `Getting ${some(quantity, name)} takes about ${timeText(getting.hours)} more, with ${getting.how}.`,
+                      ]
+                    : [],
+                ),
+                ...(missing.some(({ coins, getting }) => !coins && !getting)
+                  ? ["How long it takes to get those isn't known."]
+                  : []),
+              ]),
         ]
       : []),
     ...(left > 0 ? [`${fmt(left)} would be left over.`] : []),
   ];
 }
 
+const estimateText = ({ hours, open }: Takes) =>
+  open
+    ? "Not known"
+    : String(hours < 1 ? Math.round(hours * 100) / 100 : roundHours(hours));
+
 /** Asks how an item is used up, and says what that takes. */
 export function UseDetails({
-  question: { name, uses, using, stacks },
+  question: { name, uses, using, takes, stacks },
   how,
   setHow,
+  hours,
+  setHours,
 }: {
   question: ItemQuestion;
   how?: string;
   setHow: (how?: string) => void;
+  /** How long the player said it takes. */
+  hours?: number;
+  setHours: (hours?: number) => void;
 }) {
+  const id = useId();
   if (!uses.length) return;
   const total = stacks.reduce((sum, { quantity }) => sum + quantity, 0);
   return (
@@ -101,7 +130,27 @@ export function UseDetails({
       ) : (
         <p>{uses[0].name}.</p>
       )}
-      {using && linesFor(using, total).map((line) => <p key={line}>{line}</p>)}
+      {using && takes && (
+        <>
+          {linesFor(using, total, takes).map((line) => (
+            <p key={line}>{line}</p>
+          ))}
+          {!using.locked.length && (
+            <div className="planner-hours">
+              <label htmlFor={id}>
+                How many hours will all of it take you?
+              </label>
+              <NumberField
+                id={id}
+                value={hours}
+                placeholder={estimateText(takesFor(using, undefined))}
+                min={0}
+                onChange={setHours}
+              />
+            </div>
+          )}
+        </>
+      )}
     </div>
   );
 }

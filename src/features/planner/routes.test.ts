@@ -22,6 +22,7 @@ const idOf = (name: string) => {
 function compare({
   has,
   use = {},
+  hours = {},
   own = {},
   kills = 550,
   styles,
@@ -32,6 +33,8 @@ function compare({
   has: Record<string, number>;
   /** What to use up, with the way if there are several. */
   use?: Record<string, string | undefined>;
+  /** How long the player said that some of it takes. */
+  hours?: Record<string, number>;
   own?: NonNullable<Answers["activities"]>[typeof demons];
   kills?: number | null;
   styles?: ("melee" | "magic")[];
@@ -44,7 +47,7 @@ function compare({
     items: Object.fromEntries(
       Object.entries(use).map(([name, how]) => [
         idOf(name),
-        { plan: "use", how },
+        { plan: "use", how, hours: hours[name] },
       ]),
     ),
   };
@@ -279,4 +282,17 @@ test("says on which day each route is done", () => {
     route(compare({ ...seeds, today: undefined }), "now").schedule,
     undefined,
   );
+});
+
+test("goes by what the player says that prep takes", () => {
+  const brew = "make-" + idOf("Antidote+(4)");
+  const full = (hours?: Record<string, number>) =>
+    route(
+      compare({ has: { Toadflax: 100 }, use: { Toadflax: brew }, hours }),
+      "full",
+    ).hours;
+  // The roots and milk have to come from somewhere.
+  assert.deepEqual(full().unknown, ["Toadflax"]);
+  const said = full({ Toadflax: 6 });
+  assert.deepEqual([said.prep, said.unknown, said.total], [6, [], 16]);
 });

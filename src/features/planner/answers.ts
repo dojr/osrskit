@@ -12,6 +12,8 @@ const itemAnswerSchema = z.object({
   plan: z.enum(itemPlans),
   /** Which way to use it up, by the ID of it in uses.ts. */
   how: z.string().min(1).max(40).optional(),
+  /** How long that takes them, with getting what is missing for it. */
+  hours: z.number().nonnegative().optional(),
   /** In their own words, for whoever suggests something else. */
   why: z.string().trim().min(1).max(200).optional(),
 });

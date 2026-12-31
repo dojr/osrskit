@@ -4,7 +4,7 @@ import { items } from "../../shared/items.ts";
 import type { AccountFacts } from "./account-facts.ts";
 import { openPatches, patches } from "./patches.ts";
 import data from "./prep-facts.json" with { type: "json" };
-import { purposeOf, usesFor } from "./uses.ts";
+import { purposeOf, takesFor, usesFor } from "./uses.ts";
 
 const idOf = (name: string) => {
   const item = items.find(name);
@@ -120,13 +120,62 @@ test("puts what a character can do before what gives more", () => {
   ]);
 });
 
-test("does not know how long making runes takes", () => {
-  const shards = uses("Daeyalt shard", 500, { account: account({}) });
-  const blood = way(shards, "Blood rune");
-  assert.equal(blood.hours, undefined);
+test("counts the trips to an altar, with the pouches that they have", () => {
+  const shards = (
+    has: Record<string, number>,
+    level = 99,
+    slots = 13,
+    name = "Blood rune",
+  ) =>
+    way(
+      uses("Daeyalt shard", 530, {
+        has,
+        slots,
+        account: account({ Runecraft: level }),
+      }),
+      name,
+    );
+  const trips = (hours?: number) => Math.round(hours! * 55);
+  assert.equal(trips(shards({}).hours), 41);
+  assert.equal(trips(shards({ "Colossal pouch": 1 }).hours), 10);
+  // It holds less at a lower level.
+  assert.equal(trips(shards({ "Colossal pouch": 1 }, 80).hours), 14);
+  assert.equal(
+    trips(shards({ "Small pouch": 1, "Medium pouch": 1 }, 1).hours),
+    34,
+  );
+  assert.equal(trips(shards({}, 99, 0).hours), 530);
+
+  const blood = shards({});
   assert.equal(blood.makes?.atLeast, true);
   assert.ok(blood.locked.includes("Sins of the Father to be finished"));
-  assert.ok(shards.some(({ id }) => id === "trade"));
+  // The wiki has no trips for these.
+  assert.equal(shards({}, 99, 13, "Body rune").hours, undefined);
+  assert.ok(uses("Daeyalt shard", 500).some(({ id }) => id === "trade"));
+});
+
+test("counts getting what is missing, or says that it is not known", () => {
+  const toadflax = (has: Record<string, number> = {}) =>
+    uses("Toadflax", 100, { has });
+  const brew = way(toadflax(), "Saradomin brew(3)");
+  const nests = brew.missing.find(({ name }) => name === "Crushed nest");
+  assert.equal(nests?.getting?.hours, 5);
+  // The vials are from a shop, which takes no time worth counting.
+  assert.deepEqual(takesFor(brew, undefined), {
+    hours: brew.hours! + 5,
+    open: false,
+  });
+  const stocked = way(toadflax({ "Crushed nest": 80 }), "Saradomin brew(3)");
+  assert.equal(takesFor(stocked, undefined).hours, stocked.hours! + 1);
+
+  const antidote = way(toadflax(), "Antidote+(4)");
+  assert.deepEqual(takesFor(antidote, undefined), {
+    hours: antidote.hours!,
+    open: true,
+  });
+  // The player knows best.
+  assert.deepEqual(takesFor(antidote, 7), { hours: 7, open: false, own: true });
+  assert.equal(takesFor(antidote, 0).open, false);
 });
 
 test("offers bones and has nothing for what is not used up", () => {
