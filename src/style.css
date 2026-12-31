@@ -126,18 +126,30 @@ button {
   gap: calc(4 * var(--osrs-px));
 }
 .brand {
-  margin-right: calc(4 * var(--osrs-px));
+  align-items: center;
+  gap: calc(3 * var(--osrs-px));
+  min-height: calc(26 * var(--osrs-px));
+  margin-right: calc(2 * var(--osrs-px));
+  color: var(--osrs-orange);
 }
-.brand svg {
+.brand:is(:hover, :focus-visible, [data-popup-open]) {
+  color: var(--osrs-white);
+}
+.brand .chest {
   height: calc(24 * var(--osrs-px));
   /* The open lid goes above the chest. */
   overflow: visible;
+}
+.brand .brand-chevron {
+  width: calc(12 * var(--osrs-px));
+  height: calc(12 * var(--osrs-px));
+  filter: drop-shadow(var(--osrs-px) var(--osrs-px) 0 #000);
 }
 /* The lid lifts off the gold in it, in steps like the game's own animations. */
 .chest-lid {
   transition: transform 160ms steps(4);
 }
-.brand:is(:hover, :focus-visible) .chest-lid {
+.brand:is(:hover, :focus-visible, [data-popup-open]) .chest-lid {
   transform: translateY(-6px);
 }
 @media (prefers-reduced-motion: reduce) {
@@ -145,42 +157,9 @@ button {
     transition: none;
   }
 }
-/* One frame around all of the pages. */
-.pages {
-  display: flex;
-  /* Onto a second line where the names do not fit beside the rest. */
-  flex-wrap: wrap;
-  padding: calc(3 * var(--osrs-px));
-}
-.pages a {
-  display: flex;
-  flex: 1 0 auto;
-  align-items: center;
-  justify-content: center;
-  min-height: calc(20 * var(--osrs-px));
-  padding-inline: calc(7 * var(--osrs-px));
-  color: var(--osrs-orange);
-}
-.pages a span {
-  white-space: pre;
-}
-.pages a:is(:hover, [aria-current="page"]) {
-  color: var(--osrs-white);
-}
-/* Where game pixels are doubled, so that they still fit on one line. */
-@media (min-width: 1440px) {
-  .pages a {
-    padding-inline: calc(4 * var(--osrs-px));
-  }
-}
-/* The page is narrowest here for that pixel size. */
-@media (min-width: 1440px) and (max-width: 1519px) {
-  .pages a span {
-    display: none;
-  }
-}
-.pages a[aria-current="page"] {
+.osrs-window-menu-item[aria-current="page"] {
   background: rgb(255 255 255 / 0.16);
+  color: var(--osrs-white);
 }
 .bar-start,
 .bar-end {
@@ -189,9 +168,15 @@ button {
   align-items: center;
   gap: calc(4 * var(--osrs-px));
 }
-/* Many warnings go on under the pages, and leave the right end where it is. */
+/* Warnings wrap on their own, and leave the right end where it is. */
 .bar-start {
   flex: 1;
+}
+.bar-start:empty {
+  display: none;
+}
+.bar-end {
+  margin-left: auto;
 }
 .character-select {
   min-width: calc(110 * var(--osrs-px));
@@ -555,6 +540,9 @@ button {
 .page-fitted .bar-start {
   flex: none;
 }
+.page-fitted .bar-end {
+  margin-left: 0;
+}
 .page-fitted .page-window {
   flex: 0 1 auto;
 }
@@ -759,12 +747,11 @@ button {
   .about-links a {
     padding: calc(6 * var(--osrs-px));
   }
-  /* The right end joins the logo's row, with the pages under it. */
+  /* The right end joins the chest's row, with warnings under it. */
   .page-bar {
     flex-wrap: wrap;
   }
-  .page-bar .osrs-button,
-  .pages a {
+  .page-bar .osrs-button {
     padding-inline: calc(4 * var(--osrs-px));
   }
   .bar-start {
@@ -839,17 +826,5 @@ button {
   }
   .page-search {
     width: 100%;
-  }
-}
-
-/* Phones are too narrow for the names of all pages, so both lines of them are as
-   wide as the window. */
-@media (max-width: 600px) {
-  .pages {
-    width: 100%;
-  }
-  .pages a {
-    flex: auto;
-    justify-content: center;
   }
 }
