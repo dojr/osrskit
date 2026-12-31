@@ -5,7 +5,7 @@
  * https://oldschool.runescape.wiki/w/Tormented_Demon/Strategies
  */
 import { attacks, type Attack, type Fighter, type Loadout } from "./damage.ts";
-import type { Style } from "./supplies.ts";
+import { styles, type Style } from "./supplies.ts";
 
 const name = "Tormented Demon";
 const hitpoints = 600;
@@ -68,7 +68,6 @@ function roll({ chances }: Attack, random: () => number) {
 }
 
 const pace = ({ average, speed }: Attack) => average / speed;
-const styles: Style[] = ["melee", "ranged", "magic"];
 
 /**
  * Seconds from the first attack until it is dead, on average. Gear is swapped

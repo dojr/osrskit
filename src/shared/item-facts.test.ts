@@ -1,11 +1,6 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { itemBook } from "./item-facts.ts";
-
-const items = itemBook(
-  JSON.parse(readFileSync(new URL("item-facts.json", import.meta.url), "utf8")),
-);
+import { items } from "./items.ts";
 
 test("knows what can be traded, stacked and worn", () => {
   assert.deepEqual(items.get(4151), {

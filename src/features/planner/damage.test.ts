@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import {
   attacks,
@@ -10,18 +9,10 @@ import {
   type Loadout,
 } from "./damage.ts";
 import { grinds } from "./grinds.ts";
-import { itemBook } from "../../shared/item-facts.ts";
+import { items } from "../../shared/items.ts";
 import { boosts, type Style } from "./supplies.ts";
 import { killsAnHour, secondsToKill } from "./tormented-demons.ts";
 
-const items = itemBook(
-  JSON.parse(
-    readFileSync(
-      new URL("../../shared/item-facts.json", import.meta.url),
-      "utf8",
-    ),
-  ),
-);
 const demon = "Tormented Demon";
 const fighter = (more: Partial<Fighter> = {}): Fighter => ({
   levels: Object.fromEntries(
