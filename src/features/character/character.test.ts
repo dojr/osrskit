@@ -4,10 +4,13 @@ import {
   combatLevel,
   diaryDone,
   diaryTierDone,
+  isComplete,
+  logPages,
   logProgress,
   nextLevel,
   readRuneProfile,
   readRuneProfileTime,
+  searchLog,
   sortSkills,
   splitCharacterMode,
   totalLevel,
@@ -252,4 +255,51 @@ test("logProgress prefers reported totals and otherwise deduplicates items", () 
     }),
     { obtained: 1, total: 2 },
   );
+});
+
+test("searches items and pages of the whole collection log", () => {
+  const page = (
+    name: string,
+    observed: boolean,
+    items: [string, number][],
+  ) => ({
+    name,
+    observed,
+    counts: [],
+    items: items.map(([name, quantity], i) => ({ id: i + 1, name, quantity })),
+  });
+  const pages = logPages({
+    tabs: [
+      {
+        name: "Bosses",
+        entries: [
+          page("Kraken", true, [
+            ["Kraken tentacle", 3],
+            ["Jar of dirt", 0],
+          ]),
+          page("Zulrah", false, []),
+        ],
+      },
+      { name: "Other", entries: [page("Slayer", true, [["Trident", 1]])] },
+    ],
+  });
+  assert.deepEqual(pages.map(isComplete), [false, false, true]);
+  const found = (term: string, missing = false) =>
+    searchLog(pages, term, missing).map(({ page, items }) => [
+      page.tab,
+      page.name,
+      ...items.map(({ name }) => name),
+    ]);
+  assert.deepEqual(found("jar"), [["Bosses", "Kraken", "Jar of dirt"]]);
+  // All of a page's items, when it is the page that was searched for.
+  assert.deepEqual(found("kraken"), [
+    ["Bosses", "Kraken", "Kraken tentacle", "Jar of dirt"],
+  ]);
+  assert.deepEqual(found("kraken", true), [
+    ["Bosses", "Kraken", "Jar of dirt"],
+  ]);
+  assert.deepEqual(found("trident"), [["Other", "Slayer", "Trident"]]);
+  assert.deepEqual(found("trident", true), []);
+  // Nothing is known of its items, but the page is there.
+  assert.deepEqual(found("zul", true), [["Bosses", "Zulrah"]]);
 });

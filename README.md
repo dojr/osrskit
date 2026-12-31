@@ -12,6 +12,7 @@ A companion site for Old School RuneScape players who use RuneLite. Search every
 - **Timeline** - follow your progress month by month on a map made from your screenshots.
 - **Screenshots** - browse RuneLite's screenshots by month and by what they were taken for.
 - **Character** - view skills, quests, diaries and combat achievements from [RuneProfile](https://runeprofile.com).
+- **Collection Log** - browse and search what you have and what is missing, and where you keep it.
 
 You can share your storage or timeline with a link. Logging in with Discord is optional, and lets you save characters and screenshots to use on other devices.
 
@@ -26,7 +27,7 @@ CSV exports from [Dude, Where's My Stuff?](https://github.com/Thource/dude-where
 
 ## Privacy
 
-Your browser reads your exports, loot and screenshots itself. They stay on your computer unless you share them, save them to an account or upload them. If you set up the Dink plugin, it also sends new screenshots to your account. The Character page looks your character's name up on RuneProfile.
+Your browser reads your exports, loot and screenshots itself. They stay on your computer unless you share them, save them to an account or upload them. If you set up the Dink plugin, it also sends new screenshots to your account. The Character and Collection Log pages look your character's name up on RuneProfile.
 
 ## Run locally
 
@@ -51,7 +52,7 @@ The site is built with React, TanStack Start and TypeScript, and runs on Cloudfl
 - [Timeline](docs/timeline.md) - how it is worked out, sharing, and proving a character is yours
 - [Screenshots](docs/screenshots.md) - storage, uploads and automatic checks
 - [Dink](docs/dink.md) - receiving screenshots from the game
-- [Character](docs/character.md) - RuneProfile lookups
+- [Character and Collection Log](docs/character.md) - RuneProfile lookups
 - [Planner](docs/planner.md) - what an Ultimate Ironman can carry, and what they want to do with it
 - [MCP server](docs/mcp.md) - local read-only stdio MCP server for RuneLite storage and planning
 - [Sharing](docs/sharing.md) - links to an export and their previews

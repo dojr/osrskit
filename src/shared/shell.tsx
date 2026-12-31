@@ -1,4 +1,5 @@
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
+import { ScrollArea as ScrollAreaPrimitive } from "@base-ui/react/scroll-area";
 import { Select as SelectPrimitive } from "@base-ui/react/select";
 import { useEffect, useRef, type ReactNode } from "react";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -30,6 +31,7 @@ const pages: readonly {
     | "/timeline"
     | "/screenshots"
     | "/character"
+    | "/collection-log"
     | "/planner";
   label: string;
   extra?: string;
@@ -41,6 +43,7 @@ const pages: readonly {
   { to: "/timeline", label: "Timeline" },
   { to: "/screenshots", label: "Screenshots" },
   { to: "/character", label: "Character" },
+  { to: "/collection-log", label: "Collection", extra: "Log" },
   { to: "/planner", label: "Planner" },
 ];
 const aboutPages = [
@@ -104,7 +107,8 @@ export function Shell({
                     ? { share }
                     : to === "/timeline" ||
                         to === "/screenshots" ||
-                        to === "/character"
+                        to === "/character" ||
+                        to === "/collection-log"
                       ? { character }
                       : undefined
                 }
@@ -303,7 +307,10 @@ export function Panes({
     <div className="panes">
       {list && (
         <ScrollArea className="pane-list" role="navigation" aria-label={label}>
-          {list}
+          {/* Resizes the scrollbar when another list takes this one's place. */}
+          <ScrollAreaPrimitive.Content style={{ minWidth: 0 }}>
+            {list}
+          </ScrollAreaPrimitive.Content>
         </ScrollArea>
       )}
       {picker}
