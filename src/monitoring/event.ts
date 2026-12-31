@@ -24,6 +24,7 @@ export type Context = {
 /** Every page and address the site has, as `src/routeTree.gen.ts` lists them. */
 export const routes = [
   "/",
+  "/api/planner/answers",
   "/auth/callback",
   "/auth/login",
   "/character",

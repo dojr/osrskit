@@ -12,11 +12,14 @@ import type { ItemBook } from "../shared/item-facts.ts";
 import { items as defaultItems } from "../shared/items.ts";
 import {
   findStorageOptions,
+  formatSavedAnswers,
   getPlannerActivities,
   getStorages,
   listStorages,
+  mergeAnswers,
   searchItems,
   summarizeAccount,
+  summarizeAnswersStatus,
   summarizeProfile,
   summarizeProfileStatus,
 } from "./queries.ts";
@@ -60,6 +63,13 @@ const useRuneProfileArg = z
   .optional()
   .describe(
     "Whether to fetch RuneProfile levels, quests, and diaries for checks. Defaults to the server configuration.",
+  );
+
+const useSavedAnswersArg = z
+  .boolean()
+  .optional()
+  .describe(
+    "Whether to load saved planner answers from your OSRSKit account (when OSRSKIT_TOKEN is configured) and merge them beneath any per-call answers overrides. Defaults to true.",
   );
 
 const itemQuerySchema = z
@@ -354,6 +364,38 @@ export function createOsrsKitMcpServer(
   );
 
   server.registerTool(
+    "get_planner_answers",
+    {
+      title: "Get saved planner answers",
+      description:
+        "Loads the player's saved planner answers (item keep/use/store/discard decisions, activity settings, and deathpile limits) from their OSRSKit account when OSRSKIT_TOKEN is configured.",
+      inputSchema: {
+        character: characterArg,
+        source: sourceArg,
+        refresh: z
+          .boolean()
+          .optional()
+          .describe(
+            "When true, bypass the short saved-answers cache and fetch fresh data from OSRSKit.",
+          ),
+      },
+      annotations: networkOptionalReadOnlyAnnotations,
+    },
+    async ({ character, source, refresh }) =>
+      runTool(async () => {
+        const snapshot = await accountSource.loadAccount({ character, source });
+        const lookup = await accountSource.loadAnswers({
+          character: snapshot.meta.character,
+          refresh,
+        });
+        return {
+          snapshot: snapshot.meta,
+          savedAnswers: formatSavedAnswers(lookup, items),
+        };
+      }),
+  );
+
+  server.registerTool(
     "planner_observed",
     {
       title: "Planner observed state",
@@ -383,32 +425,50 @@ export function createOsrsKitMcpServer(
     {
       title: "Suggest a UIM plan",
       description:
-        "Uses openPlanner().suggest(setup) to work out a complete plan (moves, potions, food fill, storage placements) and simulate it without altering observed state.",
+        "Uses openPlanner().suggest(setup) to work out a complete plan (moves, potions, food fill, storage placements) and simulate it without altering observed state. Automatically merges saved planner answers from OSRSKit when OSRSKIT_TOKEN is configured.",
       inputSchema: {
         setup: setupSchema,
         answers: answersSchema
           .optional()
           .describe(
-            "Optional player answers (kills/hr, trip minutes, prayer usage, unsafeDeathpiles, deathpileHours, and per-item plans).",
+            "Optional temporary per-call answers overrides (kills/hr, trip minutes, prayer usage, unsafeDeathpiles, deathpileHours, and per-item plans). Merged on top of saved account answers.",
           ),
         character: characterArg,
         source: sourceArg,
         useRuneProfile: useRuneProfileArg,
+        useSavedAnswers: useSavedAnswersArg,
       },
       annotations: networkOptionalReadOnlyAnnotations,
     },
-    async ({ setup, answers, character, source, useRuneProfile }) =>
+    async ({
+      setup,
+      answers,
+      character,
+      source,
+      useRuneProfile,
+      useSavedAnswers,
+    }) =>
       runTool(async () => {
         const snapshot = await accountSource.loadAccount({ character, source });
-        const profile = await accountSource.loadProfile({
-          character: snapshot.export.character ?? snapshot.meta.character,
-          mode: snapshot.meta.mode,
-          useRuneProfile,
-        });
+        const [profile, answersLookup] = await Promise.all([
+          accountSource.loadProfile({
+            character: snapshot.export.character ?? snapshot.meta.character,
+            mode: snapshot.meta.mode,
+            useRuneProfile,
+          }),
+          accountSource.loadAnswers({
+            character: snapshot.meta.character,
+            useSavedAnswers,
+          }),
+        ]);
+        const effectiveAnswers = mergeAnswers(
+          answersLookup.loaded ? answersLookup.answers : undefined,
+          answers,
+        );
         const planner = openPlanner({
           from: snapshot.export,
           account: profile.checked ? profile.accountFacts : undefined,
-          answers,
+          answers: effectiveAnswers,
           items,
         });
         const suggested = planner.suggest(setup);
@@ -416,6 +476,10 @@ export function createOsrsKitMcpServer(
           state: "suggested" as const,
           snapshot: snapshot.meta,
           profile: summarizeProfileStatus(profile),
+          savedAnswers: summarizeAnswersStatus(
+            answersLookup,
+            answers !== undefined,
+          ),
           ...suggested,
         };
       }),
@@ -426,7 +490,7 @@ export function createOsrsKitMcpServer(
     {
       title: "Check a proposed UIM plan",
       description:
-        "Simulates a proposed multi-step plan via openPlanner().check(plan, limits) and returns structured findings, slot counts, duration, and changed storages without altering observed state.",
+        "Simulates a proposed multi-step plan via openPlanner().check(plan, limits) and returns structured findings, slot counts, duration, and changed storages without altering observed state. Automatically merges saved planner answers from OSRSKit when OSRSKIT_TOKEN is configured.",
       inputSchema: {
         plan: planSchema,
         limits: z
@@ -441,26 +505,45 @@ export function createOsrsKitMcpServer(
         answers: answersSchema
           .optional()
           .describe(
-            "Optional player answers (kills/hr, trip minutes, prayer usage, unsafeDeathpiles, deathpileHours, and per-item plans).",
+            "Optional temporary per-call answers overrides (kills/hr, trip minutes, prayer usage, unsafeDeathpiles, deathpileHours, and per-item plans). Merged on top of saved account answers.",
           ),
         character: characterArg,
         source: sourceArg,
         useRuneProfile: useRuneProfileArg,
+        useSavedAnswers: useSavedAnswersArg,
       },
       annotations: networkOptionalReadOnlyAnnotations,
     },
-    async ({ plan, limits, answers, character, source, useRuneProfile }) =>
+    async ({
+      plan,
+      limits,
+      answers,
+      character,
+      source,
+      useRuneProfile,
+      useSavedAnswers,
+    }) =>
       runTool(async () => {
         const snapshot = await accountSource.loadAccount({ character, source });
-        const profile = await accountSource.loadProfile({
-          character: snapshot.export.character ?? snapshot.meta.character,
-          mode: snapshot.meta.mode,
-          useRuneProfile,
-        });
+        const [profile, answersLookup] = await Promise.all([
+          accountSource.loadProfile({
+            character: snapshot.export.character ?? snapshot.meta.character,
+            mode: snapshot.meta.mode,
+            useRuneProfile,
+          }),
+          accountSource.loadAnswers({
+            character: snapshot.meta.character,
+            useSavedAnswers,
+          }),
+        ]);
+        const effectiveAnswers = mergeAnswers(
+          answersLookup.loaded ? answersLookup.answers : undefined,
+          answers,
+        );
         const planner = openPlanner({
           from: snapshot.export,
           account: profile.checked ? profile.accountFacts : undefined,
-          answers,
+          answers: effectiveAnswers,
           items,
         });
         const simulated = planner.check(plan, limits);
@@ -468,6 +551,10 @@ export function createOsrsKitMcpServer(
           state: "simulated" as const,
           snapshot: snapshot.meta,
           profile: summarizeProfileStatus(profile),
+          savedAnswers: summarizeAnswersStatus(
+            answersLookup,
+            answers !== undefined,
+          ),
           simulated,
         };
       }),

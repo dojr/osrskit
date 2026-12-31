@@ -47,7 +47,7 @@ For a grind they can also answer what they wear and bring, which potions, which 
 
 Two answers are about deathpiles, on top of the limit for how long a trip can be. `deathpileHours` is how long a whole grind can take for them to be fine, whether it is safe or not. It counts every step of a plan that does the same grind, so splitting a long one up does not get around it, and a plan has to say how many kills it is for. Without an answer there is no limit, and with 0 they are turned off. `unsafeDeathpiles` also has to be on for grinds that are not safe.
 
-Answers are kept in the [account](accounts.md), for characters that are saved to it, so that every device has them. Each is a row of its own in the `answers` table, so changing one never undoes another that was changed elsewhere. `saved-answers.ts` loads and saves them for a page, and `answers.server.ts` is the part for the database, which only needs to know whose character it is. Answers that a version does not know are skipped.
+Answers are kept in the [account](accounts.md), for characters that are saved to it, so that every device has them. Each is a row of its own in the `answers` table, so changing one never undoes another that was changed elsewhere. `saved-answers.ts` loads and saves them for a page, and `answers.server.ts` is the part for the database, which only needs to know whose character it is. The [local MCP server](mcp.md) can also read them live with a read-only personal token via `GET /api/planner/answers`. Answers that a version does not know are skipped.
 
 `use-answers.ts` gives them to the page. While the character is not in an account, they are held in the browser tab, so that they are still there after logging in. Once the character is saved, they move to the account.
 

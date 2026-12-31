@@ -89,15 +89,23 @@ test("parseLocalConfig reads flags and env vars and isolates explicit file flags
     OSRSKIT_CHARACTER: "Bobs Builder",
     OSRSKIT_SOURCE: "export",
     OSRSKIT_RUNEPROFILE: "false",
+    OSRSKIT_URL: "http://localhost:5174/",
+    OSRSKIT_TOKEN: "osrskit_test_token",
   });
   assert.equal(fromEnv.runeliteDir, "/tmp/rl");
   assert.equal(fromEnv.character, "Bobs Builder");
   assert.equal(fromEnv.source, "export");
   assert.equal(fromEnv.runeProfile, false);
+  assert.equal(fromEnv.apiUrl, "http://localhost:5174");
+  assert.equal(fromEnv.apiToken, "osrskit_test_token");
 
   assert.throws(
     () => parseLocalConfig(["--source", "invalid"], {}),
     /Invalid source/,
+  );
+  assert.throws(
+    () => parseLocalConfig(["--api-url", "file:///etc/passwd"], {}),
+    /Invalid OSRSKit URL/,
   );
   assert.throws(
     () => parseLocalConfig([], { OSRSKIT_RUNEPROFILE: "maybe" }),
@@ -538,5 +546,118 @@ test("caches RuneProfile lookups with TTL, deduplicates concurrent calls, skips 
   const recovered = await source.loadProfile({ character: "Iron Al" });
   assert.equal(recovered.checked, true);
   assert.equal(recovered.accountFacts.levels.Slayer, 97);
+  assert.equal(fetchCount, 4);
+});
+
+test("loadAnswers fetches with Bearer token, caches with TTL, deduplicates, and handles errors", async () => {
+  let clock = 2_000_000;
+  let fetchCount = 0;
+  let nextStatus = 200;
+  let deathpileHours = 3;
+  let lastAuth: string | null = null;
+  let lastUrl = "";
+
+  const mockFetch: typeof fetch = async (input, init) => {
+    fetchCount += 1;
+    lastUrl =
+      typeof input === "string"
+        ? input
+        : input instanceof URL
+          ? input.href
+          : input.url;
+    lastAuth = new Headers(init?.headers).get("Authorization");
+    if (nextStatus !== 200) {
+      return new Response(null, { status: nextStatus });
+    }
+    return new Response(
+      JSON.stringify({
+        character: "Iron Al",
+        answers: {
+          deathpileHours,
+          items: { "4151": { plan: "keep", why: "Best melee" } },
+        },
+      }),
+      { status: 200, headers: { "content-type": "application/json" } },
+    );
+  };
+
+  // Unconfigured when no token is set
+  const unconfigured = createLocalAccountSource(
+    { source: "auto", runeProfile: false },
+    { fetch: mockFetch },
+  );
+  assert.equal(unconfigured.savedAnswersEnabled, false);
+  assert.equal(
+    (await unconfigured.loadAnswers({ character: "Iron Al" })).status,
+    "unconfigured",
+  );
+  assert.equal(fetchCount, 0);
+
+  const source = createLocalAccountSource(
+    {
+      source: "auto",
+      runeProfile: false,
+      apiUrl: "http://localhost:5174",
+      apiToken: "osrskit_secret",
+    },
+    { fetch: mockFetch, answersCacheMs: 30_000, now: () => clock },
+  );
+  assert.equal(source.savedAnswersEnabled, true);
+
+  // Disabled per call makes no fetch
+  assert.equal(
+    (
+      await source.loadAnswers({
+        character: "Iron Al",
+        useSavedAnswers: false,
+      })
+    ).status,
+    "disabled",
+  );
+  assert.equal(fetchCount, 0);
+
+  // Concurrent requests share one fetch
+  const [a, b] = await Promise.all([
+    source.loadAnswers({ character: "Iron Al" }),
+    source.loadAnswers({ character: "iron_al" }),
+  ]);
+  assert.equal(fetchCount, 1);
+  assert.equal(lastAuth, "Bearer osrskit_secret");
+  assert.equal(
+    lastUrl,
+    "http://localhost:5174/api/planner/answers?character=Iron%20Al",
+  );
+  assert.equal(a.loaded, true);
+  assert.equal(b.loaded, true);
+  assert.equal(a.answers.deathpileHours, 3);
+
+  // Cached within TTL
+  clock += 15_000;
+  const cached = await source.loadAnswers({ character: "Iron Al" });
+  assert.equal(fetchCount, 1);
+  assert.equal(cached.loaded, true);
+
+  // refresh: true bypasses cache
+  deathpileHours = 1;
+  const refreshed = await source.loadAnswers({
+    character: "Iron Al",
+    refresh: true,
+  });
+  assert.equal(fetchCount, 2);
+  assert.equal(refreshed.loaded, true);
+  assert.equal(refreshed.answers.deathpileHours, 1);
+
+  // Unauthorized (401) is not cached
+  clock += 31_000;
+  nextStatus = 401;
+  assert.equal(
+    (await source.loadAnswers({ character: "Iron Al" })).status,
+    "unauthorized",
+  );
+  nextStatus = 404;
+  assert.equal(
+    (await source.loadAnswers({ character: "Iron Al" })).status,
+    "not-saved",
+  );
   assert.equal(fetchCount, 4);
 });

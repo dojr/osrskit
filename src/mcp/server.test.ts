@@ -6,6 +6,14 @@ import { test } from "node:test";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { drizzle } from "drizzle-orm/d1";
+import { d1Shim, migratedDb } from "../db/testing.ts";
+import {
+  generateApiToken,
+  insertApiToken,
+  servePlannerAnswers,
+} from "../features/account/api-tokens-db.server.ts";
+import { storeAnswers } from "../features/planner/answers.server.ts";
 import type { Export } from "../features/storage/export-file.ts";
 import { createLocalAccountSource } from "./local/files.ts";
 import { createOsrsKitMcpServer } from "./server.ts";
@@ -97,6 +105,7 @@ test("real stdio MCP server lists tools, queries storage, plans, and sees live f
           "get_account_summary",
           "get_character_profile",
           "get_planner_activities",
+          "get_planner_answers",
           "get_storage",
           "list_storage",
           "planner_check",
@@ -113,7 +122,16 @@ test("real stdio MCP server lists tools, queries storage, plans, and sees live f
             (tool.inputSchema as { properties?: Record<string, unknown> })
               .properties ?? {},
           );
-          for (const forbidden of ["path", "file", "filePath", "dir", "command"]) {
+          for (const forbidden of [
+            "path",
+            "file",
+            "filePath",
+            "dir",
+            "command",
+            "token",
+            "apiToken",
+            "apiUrl",
+          ]) {
             assert.ok(
               !props.includes(forbidden),
               `${tool.name} must not accept "${forbidden}"`,
@@ -391,6 +409,167 @@ test("supplies RuneProfile AccountFacts to openPlanner and surfaces quest checks
         simulated.steps[0].problems.map((p) => p.code),
         ["quest"],
       );
+    } finally {
+      await client.close();
+      await server.close();
+    }
+  });
+});
+
+test("loads live saved planner answers from D1 via Bearer token and merges per-call overrides", async () => {
+  await withTempDir(async (dir) => {
+    const exportPath = join(dir, "storage.json");
+    await writeFile(
+      exportPath,
+      JSON.stringify(sampleExport(2, "2026-12-10T10:00:00.000Z")),
+    );
+
+    const sqlite = migratedDb();
+    sqlite.exec(`
+      INSERT INTO users (id, name) VALUES ('u1', 'Alice');
+      INSERT INTO characters (id, user_id, key, name) VALUES ('c1', 'u1', 'iron al', 'Iron Al');
+      INSERT INTO exports (character_id, modified, text) VALUES ('c1', 1, '{}');`);
+    const database = drizzle(d1Shim(sqlite));
+    const token = generateApiToken();
+    await insertApiToken(database, {
+      userId: "u1",
+      name: "Local MCP",
+      token,
+    });
+    await storeAnswers(database, { userId: "u1", character: "Iron Al" }, [
+      { about: "item", id: 4151, answer: { plan: "keep", why: "Best melee" } },
+      {
+        about: "activity",
+        name: "Tormented Demons",
+        answer: { killsAnHour: 40 },
+      },
+    ]);
+
+    // Route fetch directly into the real servePlannerAnswers handler backed by SQLite.
+    const liveFetch: typeof fetch = async (input, init) =>
+      servePlannerAnswers(new Request(input, init), {
+        database,
+        checkLimit: async () => true,
+      });
+
+    const source = createLocalAccountSource(
+      {
+        exportFile: exportPath,
+        source: "auto",
+        runeProfile: false,
+        apiUrl: "https://osrskit.test",
+        apiToken: token,
+      },
+      { fetch: liveFetch },
+    );
+    const server = createOsrsKitMcpServer(source);
+    const client = new Client({ name: "saved-answers-test", version: "1.0.0" });
+    const [clientTransport, serverTransport] =
+      InMemoryTransport.createLinkedPair();
+
+    await Promise.all([
+      server.connect(serverTransport),
+      client.connect(clientTransport),
+    ]);
+
+    try {
+      const answersRes = await client.callTool({
+        name: "get_planner_answers",
+        arguments: {},
+      });
+      assert.ok(!answersRes.isError);
+      const answersBody = parseToolJson(answersRes);
+      const saved = answersBody.savedAnswers as {
+        loaded: boolean;
+        items: { id: number; name: string; plan: string; why?: string }[];
+      };
+      assert.equal(saved.loaded, true);
+      assert.deepEqual(saved.items, [
+        { id: 4151, name: "Abyssal whip", plan: "keep", why: "Best melee" },
+      ]);
+
+      // planner_check enforces saved keep decision and uses saved 40 kills/hr rate.
+      const dropCheckRes = await client.callTool({
+        name: "planner_check",
+        arguments: {
+          plan: {
+            steps: [
+              {
+                moves: [
+                  {
+                    item: "Abyssal whip",
+                    quantity: 1,
+                    from: "Inventory",
+                    to: "Nowhere",
+                  },
+                ],
+                activity: "Tormented Demons",
+                kills: 40,
+              },
+            ],
+          },
+        },
+      });
+      assert.ok(!dropCheckRes.isError);
+      const dropChecked = parseToolJson(dropCheckRes);
+      assert.equal(
+        (dropChecked.savedAnswers as { loaded: boolean }).loaded,
+        true,
+      );
+      const sim = dropChecked.simulated as {
+        ok: boolean;
+        hours: number;
+        steps: {
+          problems: { code: string }[];
+          time?: { killsAnHour: number; from: string };
+        }[];
+      };
+      assert.equal(sim.ok, false);
+      assert.equal(sim.hours, 1);
+      assert.equal(sim.steps[0].time?.killsAnHour, 40);
+      assert.equal(sim.steps[0].time?.from, "player");
+      assert.ok(sim.steps[0].problems.some((p) => p.code === "player-keeps"));
+
+      // Temporary per-call override changes kills/hr while still keeping saved item rules.
+      const overrideRes = await client.callTool({
+        name: "planner_check",
+        arguments: {
+          plan: {
+            steps: [{ moves: [], activity: "Tormented Demons", kills: 50 }],
+          },
+          answers: { activities: { "Tormented Demons": { killsAnHour: 50 } } },
+        },
+      });
+      assert.ok(!overrideRes.isError);
+      const overridden = parseToolJson(overrideRes);
+      assert.equal(
+        (
+          overridden.savedAnswers as {
+            loaded: boolean;
+            hasOverrides: boolean;
+          }
+        ).hasOverrides,
+        true,
+      );
+      assert.equal((overridden.simulated as { hours: number }).hours, 1);
+
+      // useSavedAnswers: false skips saved answers and falls back to wiki rate (55/hr).
+      const skippedRes = await client.callTool({
+        name: "planner_check",
+        arguments: {
+          plan: {
+            steps: [{ moves: [], activity: "Tormented Demons", kills: 55 }],
+          },
+          useSavedAnswers: false,
+        },
+      });
+      assert.ok(!skippedRes.isError);
+      const skipped = parseToolJson(skippedRes);
+      assert.equal(
+        (skipped.savedAnswers as { status: string }).status,
+        "disabled",
+      );
+      assert.equal((skipped.simulated as { hours: number }).hours, 1);
     } finally {
       await client.close();
       await server.close();
