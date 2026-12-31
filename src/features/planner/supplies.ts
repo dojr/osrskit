@@ -88,6 +88,9 @@ export function suggestPotions({
   return picked;
 }
 
+/** Minutes to the bank for new supplies and back. A guess that players change. */
+export const usualReset = 5;
+
 /** How fast these drain prayer, next to each other. */
 export const drains = {
   /** Protection from one style. */

@@ -3,7 +3,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ItemSlot } from "@/components/ui/item-slot";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { items } from "../../shared/items";
 import { fmt, Sprite } from "../storage/storage";
 import {
   itemPlans,
@@ -12,7 +11,8 @@ import {
   type ItemPlan,
 } from "./answers";
 import type { ItemQuestion, Observed, Suggested } from "./planner";
-import { bagSize, inventorySize, lootingBags } from "./storage-rules";
+import { bagSize, inventorySize } from "./storage-rules";
+import { cellsOf, Slots } from "./slots";
 import { inventory, lootingBag } from "./storages";
 import { UseDetails } from "./use-details";
 
@@ -23,117 +23,12 @@ const planNames: Record<ItemPlan, string> = {
   discard: "Get rid of",
 };
 type ItemAnswer = NonNullable<Answers["items"]>[string];
-type Cell = {
-  id: number;
-  name: string;
-  quantity: number;
-  /** The item that is asked about, unless it is part of the setup. */
-  question?: number;
-};
-
 const rowId = (id: number) => "planner-item-" + id;
 /** Goes to the question about an item that was pressed. */
 function showQuestion(id: number) {
   const row = document.getElementById(rowId(id));
   row?.scrollIntoView({ block: "center" });
   row?.querySelector("button")?.focus({ preventScroll: true });
-}
-
-/** What would be in a storage, with a cell for every slot that it takes. */
-function cellsOf(name: string, suggested: Suggested, observed: Observed) {
-  const [step] = suggested.simulated.steps;
-  const content =
-    step.changed.find((place) => place.name === name)?.items ??
-    observed.storages.find((place) => place.name === name)?.items ??
-    [];
-  // Something repaired or uncharged is asked about as what it was before.
-  const before = new Map(
-    suggested.plan.steps[0].moves.flatMap(({ item, as }) =>
-      typeof as === "number" && typeof item === "number" ? [[as, item]] : [],
-    ),
-  );
-  const asked = new Set(suggested.questions.map(({ id }) => id));
-  // More of the same can be carried as notes, which are asked about.
-  const potions = new Set(suggested.potions.map(({ id }) => id));
-  return content.flatMap(({ id, name, quantity }): Cell[] => {
-    if (id === undefined) return [];
-    const item = items.get(id);
-    const was = before.get(id) ?? id;
-    const question = potions.has(id)
-      ? undefined
-      : [item?.id ?? id, items.get(was)?.id ?? was].find((id) => asked.has(id));
-    return item?.stackable
-      ? [{ id, name, quantity, question }]
-      : Array.from({ length: quantity }, () => ({
-          id,
-          name,
-          quantity: 1,
-          question,
-        }));
-  });
-}
-
-function Slots({
-  title,
-  cells,
-  size,
-  answers,
-}: {
-  title: string;
-  cells: Cell[];
-  size: number;
-  answers: NonNullable<Answers["items"]>;
-}) {
-  return (
-    <section>
-      <h2 className="osrs-text-bold">
-        {title}{" "}
-        <b>
-          {cells.length}/{size}
-        </b>
-      </h2>
-      <div className="planner-slots">
-        {cells.map(({ id, name, quantity, question }, index) => {
-          const label = name + (quantity > 1 ? " × " + fmt(quantity) : "");
-          const slot = (
-            <ItemSlot quantity={quantity}>
-              {/* The icon of the item itself, as a note's is of paper. */}
-              <Sprite id={String(items.get(id)?.id ?? id)} />
-            </ItemSlot>
-          );
-          return question === undefined ? (
-            <div
-              key={index}
-              title={label}
-              data-kind={lootingBags.includes(id) ? undefined : "setup"}
-            >
-              <span className="sr-only">{label}</span>
-              {slot}
-            </div>
-          ) : (
-            <button
-              key={index}
-              type="button"
-              title={label}
-              aria-label={"Show " + label}
-              data-kind={answers[question] ? undefined : "open"}
-              onClick={() => showQuestion(question)}
-            >
-              {slot}
-            </button>
-          );
-        })}
-        {Array.from(
-          { length: Math.max(0, size - cells.length) },
-          (_, index) => (
-            <div key={"free" + index}>
-              <ItemSlot />
-            </div>
-          ),
-        )}
-      </div>
-    </section>
-  );
 }
 
 const goesText = ({ goes, place }: ItemQuestion) =>
@@ -252,6 +147,19 @@ const Question = memo(function Question({
 /** Said beside the item already. */
 const saidBeside = new Set(["easy-to-replace", "spare", "thrown-away"]);
 
+/** What there is to do before the first trip. */
+export function todoFor({ rest, simulated }: Suggested) {
+  return [
+    ...rest.stored.map(
+      ({ name, items }) =>
+        `Put ${items.map(({ name, quantity }) => name + (quantity > 1 ? " × " + fmt(quantity) : "")).join(", ")} in ${name}.`,
+    ),
+    ...simulated.steps[0].notes
+      .filter(({ code }) => !saidBeside.has(code))
+      .map(({ message }) => message),
+  ];
+}
+
 /** Asks what to do with each item that is carried and not in the setup. */
 export function ItemsTab({
   suggested,
@@ -264,22 +172,14 @@ export function ItemsTab({
   answers: Answers;
   change: (...changes: AnswerChange[]) => void;
 }) {
-  const { questions, rest, simulated } = suggested;
+  const { questions } = suggested;
   const answered = answers.items ?? {};
   const accept = questions.flatMap(({ id, hint }): AnswerChange[] =>
     hint?.plan && !answered[id]
       ? [{ about: "item", id, answer: { plan: hint.plan } }]
       : [],
   );
-  const todo = [
-    ...rest.stored.map(
-      ({ name, items }) =>
-        `Put ${items.map(({ name, quantity }) => name + (quantity > 1 ? " × " + fmt(quantity) : "")).join(", ")} in ${name}.`,
-    ),
-    ...simulated.steps[0].notes
-      .filter(({ code }) => !saidBeside.has(code))
-      .map(({ message }) => message),
-  ];
+  const todo = todoFor(suggested);
   return (
     <ScrollArea className="pane-scroll">
       <div className="planner-items">
@@ -289,12 +189,14 @@ export function ItemsTab({
             cells={cellsOf(inventory, suggested, observed)}
             size={inventorySize}
             answers={answered}
+            onShow={showQuestion}
           />
           <Slots
             title="Looting bag"
             cells={cellsOf(lootingBag, suggested, observed)}
             size={bagSize}
             answers={answered}
+            onShow={showQuestion}
           />
           <p className="planner-key">
             <span data-kind="setup">Setup and potions</span>
