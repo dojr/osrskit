@@ -33,6 +33,22 @@ export const sessions = sqliteTable(
   ],
 );
 
+/** Personal read-only API tokens (for example for the local MCP server). */
+export const apiTokens = sqliteTable(
+  "api_tokens",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    tokenHash: text("token_hash").notNull().unique(),
+    created: integer("created").notNull(),
+    lastUsed: integer("last_used"),
+  },
+  (table) => [index("api_tokens_by_user").on(table.userId)],
+);
+
 /**
  * Everyone in an account. Their name can change in the game, so all that is
  * theirs goes by the ID. The key is the name as the game compares it.

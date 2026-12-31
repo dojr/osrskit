@@ -3,9 +3,11 @@ import { test } from "node:test";
 import type { Export } from "../features/storage/export-file.ts";
 import {
   findStorageOptions,
+  formatSavedAnswers,
   getPlannerActivities,
   getStorages,
   listStorages,
+  mergeAnswers,
   searchItems,
   summarizeAccount,
   summarizeProfile,
@@ -300,4 +302,81 @@ test("summarizeProfile and getPlannerActivities return structured compact data",
   assert.equal(activities.activities[0].unsafe, true);
   assert.ok(activities.activities[0].advice.length > 0);
   assert.ok(activities.activities[0].ask.length > 0);
+});
+
+test("mergeAnswers merges saved answers with per-call overrides without mutation", () => {
+  const saved = {
+    unsafeDeathpiles: false,
+    deathpileHours: 2,
+    activities: {
+      "Tormented Demons": {
+        killsAnHour: 45,
+        damagePrayer: "always" as const,
+      },
+    },
+    items: {
+      "4151": { plan: "keep" as const, why: "Best melee" },
+      "385": { plan: "discard" as const },
+    },
+  };
+  const overrides = {
+    unsafeDeathpiles: true,
+    activities: {
+      "Tormented Demons": { killsAnHour: 50 },
+    },
+    items: {
+      "385": { plan: "keep" as const },
+    },
+  };
+
+  const merged = mergeAnswers(saved, overrides);
+  assert.deepEqual(merged, {
+    unsafeDeathpiles: true,
+    deathpileHours: 2,
+    activities: {
+      "Tormented Demons": {
+        killsAnHour: 50,
+        damagePrayer: "always",
+      },
+    },
+    items: {
+      "4151": { plan: "keep", why: "Best melee" },
+      "385": { plan: "keep" },
+    },
+  });
+  // Originals untouched
+  assert.equal(saved.unsafeDeathpiles, false);
+  assert.equal(saved.activities["Tormented Demons"].killsAnHour, 45);
+});
+
+test("formatSavedAnswers resolves item IDs to readable names", () => {
+  const formatted = formatSavedAnswers({
+    status: "loaded",
+    loaded: true,
+    character: "Iron Al",
+    fetchedAt: "2026-12-30T10:00:00.000Z",
+    answers: {
+      activities: {
+        "Tormented Demons": {
+          killsAnHour: 48,
+          worn: [4151],
+          bring: [{ id: 385, quantity: 4 }],
+        },
+      },
+      items: {
+        "4151": { plan: "keep", why: "Main weapon" },
+        "385": { plan: "use" },
+      },
+    },
+  });
+  assert.equal(formatted.loaded, true);
+  assert.deepEqual(formatted.items, [
+    { id: 4151, name: "Abyssal whip", plan: "keep", why: "Main weapon" },
+    { id: 385, name: "Shark", plan: "use" },
+  ]);
+  assert.deepEqual(formatted.activities["Tormented Demons"], {
+    killsAnHour: 48,
+    worn: [{ id: 4151, name: "Abyssal whip" }],
+    bring: [{ id: 385, name: "Shark", quantity: 4 }],
+  });
 });

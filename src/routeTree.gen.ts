@@ -28,6 +28,7 @@ import { Route as ScreenshotFileRouteImport } from './routes/screenshot.$file'
 import { Route as ShareImageIdRouteImport } from './routes/share-image.$id'
 import { Route as TimelineDataIdRouteImport } from './routes/timeline-data.$id'
 import { Route as TimelineNameRouteImport } from './routes/timeline_.$name'
+import { Route as ApiPlannerAnswersRouteImport } from './routes/api.planner.answers'
 import { Route as ConvertUserHashRouteImport } from './routes/convert.$user.$hash'
 import { Route as TimelinePictureIdFileRouteImport } from './routes/timeline-picture.$id.$file'
 import { Route as TimelineLinkIdRouteImport } from './routes/timeline_.link.$id'
@@ -127,6 +128,11 @@ const TimelineNameRoute = TimelineNameRouteImport.update({
   path: '/timeline/$name',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPlannerAnswersRoute = ApiPlannerAnswersRouteImport.update({
+  id: '/api/planner/answers',
+  path: '/api/planner/answers',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ConvertUserHashRoute = ConvertUserHashRouteImport.update({
   id: '/convert/$user/$hash',
   path: '/convert/$user/$hash',
@@ -163,6 +169,7 @@ export interface FileRoutesByFullPath {
   '/timeline-data/$id': typeof TimelineDataIdRoute
   '/timeline/$name': typeof TimelineNameRoute
   '/convert/': typeof ConvertIndexRoute
+  '/api/planner/answers': typeof ApiPlannerAnswersRoute
   '/convert/$user/$hash': typeof ConvertUserHashRoute
   '/timeline-picture/$id/$file': typeof TimelinePictureIdFileRoute
   '/timeline/link/$id': typeof TimelineLinkIdRoute
@@ -187,6 +194,7 @@ export interface FileRoutesByTo {
   '/timeline-data/$id': typeof TimelineDataIdRoute
   '/timeline/$name': typeof TimelineNameRoute
   '/convert': typeof ConvertIndexRoute
+  '/api/planner/answers': typeof ApiPlannerAnswersRoute
   '/convert/$user/$hash': typeof ConvertUserHashRoute
   '/timeline-picture/$id/$file': typeof TimelinePictureIdFileRoute
   '/timeline/link/$id': typeof TimelineLinkIdRoute
@@ -212,6 +220,7 @@ export interface FileRoutesById {
   '/timeline-data/$id': typeof TimelineDataIdRoute
   '/timeline_/$name': typeof TimelineNameRoute
   '/convert/': typeof ConvertIndexRoute
+  '/api/planner/answers': typeof ApiPlannerAnswersRoute
   '/convert/$user/$hash': typeof ConvertUserHashRoute
   '/timeline-picture/$id/$file': typeof TimelinePictureIdFileRoute
   '/timeline_/link/$id': typeof TimelineLinkIdRoute
@@ -238,6 +247,7 @@ export interface FileRouteTypes {
     | '/timeline-data/$id'
     | '/timeline/$name'
     | '/convert/'
+    | '/api/planner/answers'
     | '/convert/$user/$hash'
     | '/timeline-picture/$id/$file'
     | '/timeline/link/$id'
@@ -262,6 +272,7 @@ export interface FileRouteTypes {
     | '/timeline-data/$id'
     | '/timeline/$name'
     | '/convert'
+    | '/api/planner/answers'
     | '/convert/$user/$hash'
     | '/timeline-picture/$id/$file'
     | '/timeline/link/$id'
@@ -286,6 +297,7 @@ export interface FileRouteTypes {
     | '/timeline-data/$id'
     | '/timeline_/$name'
     | '/convert/'
+    | '/api/planner/answers'
     | '/convert/$user/$hash'
     | '/timeline-picture/$id/$file'
     | '/timeline_/link/$id'
@@ -311,6 +323,7 @@ export interface RootRouteChildren {
   TimelineDataIdRoute: typeof TimelineDataIdRoute
   TimelineNameRoute: typeof TimelineNameRoute
   ConvertIndexRoute: typeof ConvertIndexRoute
+  ApiPlannerAnswersRoute: typeof ApiPlannerAnswersRoute
   ConvertUserHashRoute: typeof ConvertUserHashRoute
   TimelinePictureIdFileRoute: typeof TimelinePictureIdFileRoute
   TimelineLinkIdRoute: typeof TimelineLinkIdRoute
@@ -451,6 +464,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TimelineNameRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/planner/answers': {
+      id: '/api/planner/answers'
+      path: '/api/planner/answers'
+      fullPath: '/api/planner/answers'
+      preLoaderRoute: typeof ApiPlannerAnswersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/convert/$user/$hash': {
       id: '/convert/$user/$hash'
       path: '/convert/$user/$hash'
@@ -495,6 +515,7 @@ const rootRouteChildren: RootRouteChildren = {
   TimelineDataIdRoute: TimelineDataIdRoute,
   TimelineNameRoute: TimelineNameRoute,
   ConvertIndexRoute: ConvertIndexRoute,
+  ApiPlannerAnswersRoute: ApiPlannerAnswersRoute,
   ConvertUserHashRoute: ConvertUserHashRoute,
   TimelinePictureIdFileRoute: TimelinePictureIdFileRoute,
   TimelineLinkIdRoute: TimelineLinkIdRoute,

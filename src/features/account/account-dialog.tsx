@@ -27,6 +27,7 @@ import {
 import { useAction } from "./account-action";
 import { ConfirmButton } from "../../shared/confirm-button";
 import { useServiceError } from "../../shared/query-client";
+import { ApiTokensSection } from "./api-tokens-section";
 import { DinkSection } from "./dink-section";
 import { formatTimestamp } from "../storage/export-file";
 import { nameShown } from "../storage/file-status";
@@ -259,6 +260,7 @@ function LoggedIn({ account }: { account: Account }) {
         )}
       </section>
       <DinkSection account={account} />
+      <ApiTokensSection account={account} />
       <section>
         <div className="account-actions">
           <Button

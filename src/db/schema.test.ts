@@ -11,6 +11,7 @@ test("Drizzle schema mirrors all tables and columns in migrations/", () => {
   const tables = [
     schema.users,
     schema.sessions,
+    schema.apiTokens,
     schema.characters,
     schema.pastNames,
     schema.exportsTable,

@@ -1,5 +1,6 @@
 import type { Profile } from "../features/character/character.ts";
 import type { AccountFacts } from "../features/planner/account-facts.ts";
+import type { Answers } from "../features/planner/answers.ts";
 import type { Export } from "../features/storage/export-file.ts";
 
 export const dataSourceKinds = ["dwms", "export"] as const;
@@ -63,6 +64,26 @@ export type ProfileLookup =
       message: string;
     };
 
+export type AnswersLookup =
+  | {
+      status: "loaded";
+      loaded: true;
+      character: string;
+      answers: Answers;
+      fetchedAt: string;
+    }
+  | {
+      status:
+        | "unconfigured"
+        | "disabled"
+        | "not-saved"
+        | "unauthorized"
+        | "rate-limited"
+        | "error";
+      loaded: false;
+      message: string;
+    };
+
 export const accountLoadErrorCodes = [
   "no-data-found",
   "file-missing",
@@ -107,8 +128,16 @@ export type AccountSource = {
     useRuneProfile?: boolean;
     refresh?: boolean;
   }) => Promise<ProfileLookup>;
+  /** Optionally loads saved planner answers from the user's OSRSKit account. */
+  loadAnswers: (options: {
+    character: string;
+    useSavedAnswers?: boolean;
+    refresh?: boolean;
+  }) => Promise<AnswersLookup>;
   /** Whether RuneProfile lookups are enabled by default in this server instance. */
   runeProfileEnabled: boolean;
+  /** Whether a saved-answers token is configured in this server instance. */
+  savedAnswersEnabled: boolean;
 };
 
 /** Latest container updatedAt ISO timestamp across an export, matching openPlanner's source.seen. */

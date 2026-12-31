@@ -8,6 +8,7 @@ OSRSKit includes a local-first, read-only [Model Context Protocol](https://model
 - **No path arguments:** filesystem paths are configured only at startup (CLI flags or environment variables), never via tool arguments.
 - **Stat-validated file cache:** parsed RuneLite files are cached in memory by file metadata (`ino`, `size`, `mtimeNs`) so repeated tool calls skip re-parsing unchanged files while picking up any new export or profile save immediately without restarting the server.
 - **Short RuneProfile cache:** optional RuneProfile responses are cached in memory for 5 minutes with concurrent request deduplication (transient errors and rate limits are never cached; pass `refresh: true` to `get_character_profile` to force a fresh check).
+- **Live saved planner answers:** when `OSRSKIT_TOKEN` is configured with a read-only token from your OSRSKit **Account** dialog, the server loads your saved `/planner` answers from `GET /api/planner/answers` (cached for 1 minute with in-flight deduplication; pass `refresh: true` to `get_planner_answers` to bypass cache) and merges them beneath any temporary per-call `answers` overrides on `planner_suggest` and `planner_check`.
 - **Explicit character selection:** if more than one character is present locally, pass `--character` / `OSRSKIT_CHARACTER` or supply the `character` tool argument. Legacy top-level `plugin-data/osrskit/storage.json` is not read silently.
 - **Observed vs planned vs simulated:** observed storage (`known: false` is kept distinct from empty), proposed plans, and simulated results are always returned separately with exact timestamps.
 
@@ -29,6 +30,7 @@ In the default `auto` source mode, it picks whichever source has the newer conta
 | `find_storage_options`   | Look up UIM storage rules, looting bag/repair forms, and immediate `homesFor` placements          |
 | `get_character_profile`  | Optional RuneProfile skills, quests, diaries, combat achievements, and `AccountFacts`             |
 | `get_planner_activities` | Supported planner activities with requirements, kill rates, wiki advice, and player questions     |
+| `get_planner_answers`    | Load saved `/planner` answers from your OSRSKit account (with resolved item names)                |
 | `planner_observed`       | Canonical `openPlanner().observed()` snapshot                                                     |
 | `planner_suggest`        | Generate and simulate a full UIM plan from a setup via `openPlanner().suggest()`                  |
 | `planner_check`          | Simulate and validate a proposed multi-step plan via `openPlanner().check()`                      |
@@ -49,8 +51,10 @@ node src/mcp/local/main.ts --character "Iron Al"
 | `-s, --source <mode>`    | `OSRSKIT_SOURCE`       | `auto`        | `auto`, `dwms`, or `export`                         |
 | `--runelite-dir <path>`  | `OSRSKIT_RUNELITE_DIR` | `~/.runelite` | RuneLite data directory                             |
 | `--profile-file <path>`  | `OSRSKIT_PROFILE_FILE` | —             | Explicit `$rsprofile--1.properties` path (isolated) |
-| `--export-file <path>`   | `OSRSKIT_EXPORT_FILE`  | —             | Explicit `storage.json` path (isolated)             |
-| `--no-runeprofile`       | `OSRSKIT_RUNEPROFILE`  | `true`        | Disable RuneProfile lookups (`false` / `0`)         |
+| `--export-file <path>`   | `OSRSKIT_EXPORT_FILE`  | —                           | Explicit `storage.json` path (isolated)                         |
+| `--api-url <url>`        | `OSRSKIT_URL`          | `https://osrskit.diarrhea.dev` | OSRSKit base URL for loading saved planner answers           |
+| `--api-token <token>`    | `OSRSKIT_TOKEN`        | —                           | Read-only personal API token (prefer setting via env var)       |
+| `--no-runeprofile`       | `OSRSKIT_RUNEPROFILE`  | `true`                      | Disable RuneProfile lookups (`false` / `0`)                     |
 
 > Invoke `node /absolute/path/to/osrskit/src/mcp/local/main.ts` directly in MCP client configs rather than `npm run mcp`, because `npm` prints a banner to `stdout` unless `--silent` is passed.
 
@@ -95,7 +99,8 @@ Or using environment variables:
       "args": ["/absolute/path/to/osrskit/src/mcp/local/main.ts"],
       "env": {
         "OSRSKIT_CHARACTER": "Iron Al",
-        "OSRSKIT_SOURCE": "auto"
+        "OSRSKIT_SOURCE": "auto",
+        "OSRSKIT_TOKEN": "osrskit_..."
       }
     }
   }

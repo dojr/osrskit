@@ -13,6 +13,8 @@ import {
   saveExport,
 } from "./account.server";
 import { nextSync, type SavedExport } from "./account-sync";
+import { apiTokenNameSchema, type ApiToken } from "./api-tokens";
+import { addApiToken, removeApiToken } from "./api-tokens.server";
 import { addWebhook, removeWebhook } from "./dink.server";
 import {
   closeOnline,
@@ -37,12 +39,16 @@ import {
   sharedExportSchema,
 } from "../../shared/schemas";
 
+export type { ApiToken };
+
 /** Who is logged in, by their name at Discord, and what they saved. */
 export type Account = {
   name: string;
   characters: SavedCharacter[];
   /** Where Dink sends screenshots, by name. */
   webhooks: Webhook[];
+  /** Read-only personal tokens for the local MCP server. */
+  tokens: ApiToken[];
   /** How many screenshots Dink has added. */
   sent: number;
   /** How many were uploaded on the site. */
@@ -86,6 +92,12 @@ const addWebhookFn = createServerFn({ method: "POST" })
 const removeWebhookFn = createServerFn({ method: "POST" })
   .validator(z.object({ id: z.string() }))
   .handler(({ data }) => removeWebhook(data.id));
+const addApiTokenFn = createServerFn({ method: "POST" })
+  .validator(z.object({ name: apiTokenNameSchema }))
+  .handler(({ data }) => addApiToken(data.name));
+const removeApiTokenFn = createServerFn({ method: "POST" })
+  .validator(z.object({ id: z.string().min(1) }))
+  .handler(({ data }) => removeApiToken(data.id));
 const endSessionFn = createServerFn({ method: "POST" }).handler(() =>
   endSession(),
 );
@@ -361,6 +373,21 @@ export const deleteWebhook = (id: string) =>
   runAccountAction(() => removeWebhookFn({ data: { id } }));
 export const webhookUrl = ({ token }: Webhook) =>
   location.origin + "/dink/" + token;
+
+/** Creates a read-only personal API token and returns the raw secret once. */
+export async function createApiToken(name: string): Promise<string> {
+  let created = "";
+  await runAccountAction(async () => {
+    const result = await addApiTokenFn({ data: { name } });
+    created = result.token;
+    return result.account;
+  });
+  return created;
+}
+
+/** Revokes a personal API token so it can no longer be used. */
+export const deleteApiToken = (id: string) =>
+  runAccountAction(() => removeApiTokenFn({ data: { id } }));
 
 /** Logs out this browser, which then no longer has what is only saved online. */
 export const logOut = () =>
