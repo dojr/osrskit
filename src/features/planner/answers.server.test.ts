@@ -16,7 +16,12 @@ function setup() {
   return { sqlite, database: drizzle(d1Shim(sqlite)) };
 }
 const hers = { userId: "u1", character: "Zezima" };
-const nothing = { activities: {}, items: {}, unsafeDeathpiles: undefined };
+const nothing = {
+  activities: {},
+  items: {},
+  unsafeDeathpiles: undefined,
+  deathpileHours: undefined,
+};
 const item = (
   id: number,
   plan: "keep" | "use" | null,
@@ -39,6 +44,7 @@ test("changes the answers that it is given and leaves the others", async () => {
       answer: { killsAnHour: 49.5, damagePrayer: "always" },
     },
     { about: "unsafeDeathpiles", answer: false },
+    { about: "deathpileHours", answer: 0 },
   ]);
   const after = await storeAnswers(
     database,
@@ -47,6 +53,7 @@ test("changes the answers that it is given and leaves the others", async () => {
   );
   assert.deepEqual(after, {
     unsafeDeathpiles: false,
+    deathpileHours: 0,
     activities: {
       "Tormented Demons": { killsAnHour: 49.5, damagePrayer: "always" },
     },
@@ -109,6 +116,7 @@ test("skips answers that this version cannot read", async () => {
   add.run("item/2", '{"plan":"use","new":true}');
   add.run("item/x", '{"plan":"use"}');
   add.run("activity/Something new", "{}");
+  add.run("deathpileHours", "-1");
   add.run("theme", '"dark"');
   assert.deepEqual(await loadAnswers(database, hers), {
     ...nothing,

@@ -208,7 +208,10 @@ export function openPlanner({
   const context = {
     items,
     account,
-    settings: { unsafeDeathpiles: answers.unsafeDeathpiles },
+    settings: {
+      unsafeDeathpiles: answers.unsafeDeathpiles,
+      deathpileHours: answers.deathpileHours,
+    },
   };
   const named = (stacks: Stack[]): NamedStack[] =>
     stacks.map(({ id, quantity }) => ({
@@ -306,6 +309,15 @@ export function openPlanner({
     };
   }
 
+  /** How long an activity takes over all of its steps, if they all say so. */
+  function hoursIn(plan: Plan, name: GrindName) {
+    const kills = plan.steps
+      .filter(({ activity }) => activity === name)
+      .map(({ kills = NaN }) => kills)
+      .reduce((sum, count) => sum + count, 0);
+    return timeFor(name, kills)?.hours;
+  }
+
   /** Every storage that is not as it was, with what is in it now. */
   const changedFrom = (now: Storages) =>
     [...now.places.values()].flatMap(({ name, stacks }) => {
@@ -351,7 +363,10 @@ export function openPlanner({
         {
           moves,
           newBag,
-          activity: activity && activityFor(activity),
+          activity: activity && {
+            ...activityFor(activity),
+            hours: hoursIn(plan, activity),
+          },
         },
         context,
       );

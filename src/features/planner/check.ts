@@ -76,6 +76,8 @@ export type Activity = {
   unsafe: boolean;
   /** How long a trip is, away from anything left in a deathpile. */
   tripMinutes?: number;
+  /** How long all of it takes, over every trip and step. */
+  hours?: number;
   /** Empty inventory slots it takes at least. */
   freeSlots?: number;
   needs?: {
@@ -97,6 +99,8 @@ export type Step = {
 export type Settings = {
   /** Deathpiles are also fine for activities that are not safe. */
   unsafeDeathpiles?: boolean;
+  /** The longest that a whole activity can take for deathpiles to be fine. */
+  deathpileHours?: number;
 };
 
 /** What a finding can be. They stay the same, so that a program can go by them. */
@@ -146,6 +150,7 @@ export const findingCodes = [
   "only-coins",
   "opens-bag",
   "pile-gone",
+  "pile-grind-too-long",
   "pile-risk",
   "pile-too-long",
   "pile-unsafe",
@@ -737,7 +742,9 @@ export function checkStep(
       );
   }
 
-  function checkActivity({ name, unsafe, tripMinutes, needs }: Activity) {
+  function checkActivity(activity: Activity) {
+    const { name, unsafe, tripMinutes, hours, needs } = activity;
+    const { deathpileHours: most } = settings;
     for (const place of after.places.values()) {
       if (!place.stacks.length) continue;
       if (unsafe && isDeathbank(place))
@@ -746,7 +753,19 @@ export function checkStep(
           `Dying at ${name} would lose everything in ${place.name}, so take it out first.`,
         );
       if (!isPile(place)) continue;
-      if (tripMinutes === undefined || tripMinutes >= pileTripMinutes)
+      if (most === 0)
+        problem("pile-grind-too-long", "Deathpiles are turned off.");
+      else if (most !== undefined && hours === undefined)
+        problem(
+          "no-time",
+          `Say how many kills ${name} is for, as deathpiles are only fine for up to ${amount(most, "hours")}.`,
+        );
+      else if (most !== undefined && hours !== undefined && hours > most)
+        problem(
+          "pile-grind-too-long",
+          `${name} takes ${Number(hours.toFixed(2))} hours in all, and deathpiles are only fine for up to ${amount(most, "hours")}.`,
+        );
+      else if (tripMinutes === undefined || tripMinutes >= pileTripMinutes)
         problem(
           "pile-too-long",
           `A deathpile is gone after ${pileMinutes} minutes, so trips have to be under ${pileTripMinutes} minutes${tripMinutes === undefined ? ", and it is not known how long this one is" : ""}.`,

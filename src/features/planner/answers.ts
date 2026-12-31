@@ -18,9 +18,15 @@ const activityAnswerSchema = z.object({
 });
 /** Whether deathpiles are also fine for activities that are not safe. */
 const deathpilesSchema = z.boolean();
+/**
+ * How many hours a whole grind can take for deathpiles to be fine, safe or not.
+ * They never are with 0, and always without an answer.
+ */
+const deathpileHoursSchema = z.number().nonnegative();
 
 export const answersSchema = z.object({
   unsafeDeathpiles: deathpilesSchema.optional(),
+  deathpileHours: deathpileHoursSchema.optional(),
   activities: z
     .partialRecord(z.enum(grindNames), activityAnswerSchema)
     .optional(),
@@ -45,6 +51,10 @@ export const answerChangeSchema = z.discriminatedUnion("about", [
     about: z.literal("unsafeDeathpiles"),
     answer: deathpilesSchema.nullable(),
   }),
+  z.strictObject({
+    about: z.literal("deathpileHours"),
+    answer: deathpileHoursSchema.nullable(),
+  }),
 ]);
 export type AnswerChange = z.infer<typeof answerChangeSchema>;
 
@@ -61,6 +71,7 @@ export function questionOf(change: AnswerChange) {
     case "activity":
       return "activity/" + change.name;
     case "unsafeDeathpiles":
+    case "deathpileHours":
       return change.about;
   }
 }
@@ -75,6 +86,7 @@ export function answersFrom(rows: AnswerRow[]): Answers {
     items: {} as NonNullable<Answers["items"]>,
   };
   let unsafeDeathpiles: boolean | undefined;
+  let deathpileHours: number | undefined;
   for (const { question, answer } of rows) {
     const [, about, subject = ""] = /^(\w+)(?:\/(.+))?$/.exec(question) ?? [];
     const value: unknown = JSON.parse(answer);
@@ -86,8 +98,10 @@ export function answersFrom(rows: AnswerRow[]): Answers {
       if (activity.success) answers.activities[subject] = activity.data;
     } else if (about === "unsafeDeathpiles")
       unsafeDeathpiles = deathpilesSchema.safeParse(value).data;
+    else if (about === "deathpileHours")
+      deathpileHours = deathpileHoursSchema.safeParse(value).data;
   }
-  return { ...answers, unsafeDeathpiles };
+  return { ...answers, unsafeDeathpiles, deathpileHours };
 }
 
 /** The answers as they are with these changes, to show before they are saved. */
@@ -100,6 +114,8 @@ export const withChanges = (answers: Answers, changes: AnswerChange[]) => {
   for (const change of changes)
     if (change.about === "unsafeDeathpiles")
       next.unsafeDeathpiles = change.answer ?? undefined;
+    else if (change.about === "deathpileHours")
+      next.deathpileHours = change.answer ?? undefined;
     else if (change.about === "item")
       if (change.answer) next.items[change.id] = change.answer;
       else delete next.items[change.id];

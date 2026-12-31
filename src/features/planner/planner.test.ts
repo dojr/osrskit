@@ -344,6 +344,62 @@ test("keeps and gets rid of what the player said", () => {
   );
 });
 
+test("only leaves deathpiles for grinds as long as the player is fine with", () => {
+  const has = [storage("Inventory", { "Fire cape": 1 })];
+  const pile = { item: "Fire cape", from: "Inventory", to: "Deathpile" };
+  /** One step for each number of kills, at 55 an hour. */
+  const go = (deathpileHours: number | undefined, ...kills: unknown[]) => {
+    const planner = open(has, {
+      answers: {
+        unsafeDeathpiles: true,
+        deathpileHours,
+        activities: { [demons]: { killsAnHour: 55, tripMinutes: 20 } },
+      },
+    });
+    const steps = kills.map((kills, index) => ({
+      moves: index ? [] : [{ ...pile, quantity: 1 }],
+      activity: demons,
+      kills,
+    }));
+    return planner
+      .check(planSchema.parse({ steps }))
+      .steps.map(({ problems }) => codes(problems));
+  };
+  assert.deepEqual(go(5, 275), [[]]);
+  assert.deepEqual(go(5, 276), [["pile-grind-too-long"]]);
+  assert.deepEqual(go(undefined, 5500), [[]]);
+  assert.deepEqual(go(undefined, undefined), [[]]);
+  assert.deepEqual(go(0, 1), [["pile-grind-too-long"]]);
+  // Splitting it up does not make it any shorter.
+  assert.deepEqual(go(5, 100, 175), [[], []]);
+  assert.deepEqual(go(5, 200, 200), [
+    ["pile-grind-too-long"],
+    ["pile-grind-too-long"],
+  ]);
+  assert.deepEqual(go(5, 200, undefined), [["no-time"], ["no-time"]]);
+
+  const suggest = (leave: "Deathpile" | undefined) =>
+    open(has, {
+      answers: {
+        unsafeDeathpiles: true,
+        deathpileHours: 5,
+        activities: { [demons]: { tripMinutes: 20 } },
+      },
+    }).suggest(
+      setupSchema.parse({
+        activity: demons,
+        kills: 5500,
+        worn: [],
+        inventory: [],
+        leave,
+      }),
+    ).simulated;
+  assert.deepEqual(codes(suggest("Deathpile").steps[0].problems), [
+    "pile-grind-too-long",
+  ]);
+  assert.equal(suggest(undefined).ok, true);
+});
+
 test("shows changed answers before they are saved", () => {
   const answers = { items: { 385: { plan: "use" } } } as const;
   const next = withChanges(answers, [
@@ -351,9 +407,11 @@ test("shows changed answers before they are saved", () => {
     { about: "item", id: 4151, answer: { plan: "keep" } },
     { about: "activity", name: demons, answer: { tripMinutes: 20 } },
     { about: "unsafeDeathpiles", answer: true },
+    { about: "deathpileHours", answer: 5 },
   ]);
   assert.deepEqual(next, {
     unsafeDeathpiles: true,
+    deathpileHours: 5,
     activities: { [demons]: { tripMinutes: 20 } },
     items: { 4151: { plan: "keep" } },
   });
