@@ -52,7 +52,7 @@ The site is built with React, TanStack Start and TypeScript, and runs on Cloudfl
 - [Screenshots](docs/screenshots.md) - storage, uploads and automatic checks
 - [Dink](docs/dink.md) - receiving screenshots from the game
 - [Character](docs/character.md) - RuneProfile lookups
-- [Planner](docs/planner.md) - what an Ultimate Ironman can carry, which has no page yet
+- [Planner](docs/planner.md) - what an Ultimate Ironman can carry, and what they want to do with it
 - [Sharing](docs/sharing.md) - links to an export and their previews
 - [Accounts](docs/accounts.md) - Discord login, syncing and setup
 

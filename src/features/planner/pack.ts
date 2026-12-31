@@ -213,6 +213,10 @@ function packOnce(
       } else missing.push({ id, quantity: left });
     }
 
+  // Dying empties the bag. Otherwise only what has to go comes out of it.
+  const unwanted = ({ id }: Stack) =>
+    !!wanted.sell?.includes(id) || !!wanted.drop?.includes(id);
+  const inBag = wanted.leave ? [] : stacksIn(pool, lootingBag);
   // Whatever else is carried now has to go somewhere.
   const rest: { stack: Stack; from: string }[] = [];
   for (const place of sources) {
@@ -222,7 +226,6 @@ function packOnce(
       place.name === worn ||
       place.name === inventory ||
       (place.name === runePouch && wanted.pouch) ||
-      // Dying empties the bag as well.
       (place.name === lootingBag && wanted.leave) ||
       (isDeathbank(place) && activity.unsafe)
     )
@@ -231,10 +234,15 @@ function packOnce(
         if (comesAlong) alongside.push({ ...stack });
       }
   }
+  for (const stack of inBag.filter(unwanted))
+    rest.push({ stack: { ...stack }, from: lootingBag });
   const isBag = ({ id }: Stack) => lootingBags.includes(id);
-  const bagOpened = moves.some(({ from }) => from === lootingBag);
+  const bagOpened =
+    moves.some(({ from }) => from === lootingBag) || inBag.some(unwanted);
   const newBag = bagOpened || !rest.some(({ stack }) => isBag(stack));
-  let bag = stacksIn(pool, lootingBag).map((stack) => ({ ...stack }));
+  let bag = inBag
+    .filter((stack) => !unwanted(stack))
+    .map((stack) => ({ ...stack }));
   const extra: Packed["extra"] = { worn: [], bag: [], inventory: [], left: [] };
   const move = (stack: Stack, from: string, to: string) => {
     if (stack.quantity > 0 && from !== to) moves.push({ ...stack, from, to });
@@ -385,6 +393,7 @@ export function packAndStore(
       [...on, ...bag, ...loose],
       packed.checked.after,
       context,
+      wanted.keep,
     );
     if (!best) return { ...packed, store };
     const had = left();
@@ -428,14 +437,18 @@ export type Home = {
 
 /**
  * Storages that would take things that are carried but not wanted. Only whole
- * sets are listed, as others could not be taken out again.
+ * sets are listed, as others could not be taken out again. What the player keeps
+ * only goes in what is carried along.
  */
 export function homesFor(
   extra: Stack[],
   storages: Storages,
   { items, account }: Context,
+  keep: number[] = [],
 ): Home[] {
-  const loose = extra.filter(({ id }) => !items.get(id)?.noted);
+  const loose = extra.filter(
+    ({ id }) => !items.get(id)?.noted && !keep.includes(id),
+  );
   const homes: Home[] = [];
   // One that was never seen may not have been built.
   const known = (place: string) => storages.places.get(place)?.observed;
@@ -487,7 +500,7 @@ export function homesFor(
     const tool = loose.find(({ id }) => takes.test(items.get(id)!.name));
     if (tool) home(place, [one(tool.id)]);
   }
-  const money = extra.find(({ id }) => id === coins);
+  const money = loose.find(({ id }) => id === coins);
   if (money) home("LMS Coffer", [money]);
   return homes.sort((a, b) => b.slots - a.slots);
 }

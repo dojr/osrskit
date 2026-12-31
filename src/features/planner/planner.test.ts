@@ -400,6 +400,136 @@ test("only leaves deathpiles for grinds as long as the player is fine with", () 
   assert.equal(suggest(undefined).ok, true);
 });
 
+/** What is asked about what is carried, by the name of the item. */
+const asked = (suggested: ReturnType<ReturnType<typeof open>["suggest"]>) =>
+  Object.fromEntries(
+    suggested.questions.map(({ name, goes, hint }) => [
+      name,
+      [goes, hint?.plan],
+    ]),
+  );
+const bare = { activity: demons, worn: [], inventory: [] } as const;
+const bareSetup = () => setupSchema.parse(bare);
+
+test("asks about what takes a slot and is not in the setup", () => {
+  const { questions, ...rest } = open([
+    storage("Inventory", {
+      "Looting bag": 1,
+      "Abyssal whip": 1,
+      "Rune pouch": 1,
+      Sled: 1,
+      "Torstol seed": 26,
+      "Fire cape": 1,
+      "Saradomin brew(4)": 2,
+      "Saradomin brew(4) (noted)": 90,
+    }),
+    storage("Looting Bag", { "Dragon claws": 1 }),
+    storage("Rune Pouch", { "Blood rune": 100 }),
+    storage("Seed Box", { "Attas seed": 13 }),
+  ]).suggest({ ...bareSetup(), worn: ["Abyssal whip"] });
+  assert.deepEqual(asked({ questions, ...rest }), {
+    "Rune pouch": ["inventory", "keep"],
+    Sled: ["behind", "discard"],
+    "Torstol seed": ["bag", "use"],
+    "Saradomin brew(4)": ["bag", "keep"],
+    // It was in there already.
+    "Dragon claws": ["bag", undefined],
+  });
+  // Notes are of the same item, so there is one question about both.
+  const brews = questions.find(({ name }) => name === "Saradomin brew(4)");
+  assert.deepEqual(
+    brews?.stacks.map(({ quantity }) => quantity),
+    [2, 90],
+  );
+});
+
+test("keeps the questions in the same order, whatever is answered", () => {
+  const has = [
+    storage("Inventory", { "Looting bag": 1, "Dragon claws": 1, Sled: 1 }),
+    storage("Looting Bag", { "Torstol seed": 5, "Granite maul": 1 }),
+  ];
+  const order = ["Dragon claws", "Sled", "Torstol seed", "Granite maul"];
+  const id = (name: string) => items.find(name)!.id;
+  for (const plan of ["keep", "use", "store", "discard"] as const)
+    for (const name of order) {
+      const answers = { items: { [id(name)]: { plan } } };
+      const { questions } = open(has, { answers }).suggest(bareSetup());
+      assert.deepEqual(
+        questions.map(({ name }) => name),
+        order,
+      );
+    }
+});
+
+test("gets rid of what is in the looting bag, which takes a new one", () => {
+  const has = [
+    storage("Inventory", { "Looting bag": 1, "Granite maul": 1 }),
+    storage("Looting Bag", {
+      "Dragon claws": 1,
+      ...Object.fromEntries(
+        ["Guam", "Marrentill", "Tarromin", "Harralander", "Ranarr"].map(
+          (herb) => [`${herb} seed`, 5],
+        ),
+      ),
+      "Shark (noted)": 5,
+    }),
+  ];
+  const claws = items.find("Dragon claws")!.id;
+  const { simulated, rest } = open(has, {
+    answers: { items: { [claws]: { plan: "discard" } } },
+  }).suggest(bareSetup());
+  assert.equal(simulated.ok, true);
+  assert.deepEqual(
+    rest.dropped.map(({ name }) => name),
+    ["Dragon claws"],
+  );
+  const [step] = simulated.steps;
+  assert.ok(codes(step.notes).includes("new-bag"));
+  const bag = step.changed.find(({ name }) => name === "Looting Bag")?.items;
+  assert.ok(!bag?.some(({ id }) => id === claws));
+  assert.ok(bag?.some(({ name }) => name === "Granite maul"));
+  // Nothing has to be done to a bag that nothing comes out of.
+  const { steps } = open(has).suggest(bareSetup()).simulated;
+  assert.ok(!codes(steps[0].notes).includes("new-bag"));
+});
+
+test("says how much room there is, now and once things are used up", () => {
+  const untradeable = { "Fire cape": 1, Sled: 1, "Book of the dead": 1 };
+  const has = [
+    storage("Inventory", { ...untradeable, "Barrows gloves": 1 }),
+    storage("Equipment", { "Ava's assembler": 1, "Dragon gloves": 1 }),
+  ];
+  const id = (name: string) => items.find(name)!.id;
+  const room = (answers: NonNullable<Parameters<typeof open>[1]>["answers"]) =>
+    open(has, { answers }).suggest(bareSetup()).room;
+  const { now } = room({});
+  assert.deepEqual(room({}), { now, usedUp: now });
+  const keep = { [id("Sled")]: { plan: "keep" } } as const;
+  assert.deepEqual(room({ items: keep }), { now: now - 1, usedUp: now - 1 });
+  const use = { [id("Sled")]: { plan: "use" } } as const;
+  assert.equal(room({ items: use }).usedUp, now);
+});
+
+test("does not put away what the player keeps", () => {
+  const has = [
+    storage("Inventory", { "Dragon pickaxe": 1 }),
+    storage("Pickaxe Statue (ToA)", {}, { category: "world" }),
+  ];
+  const pickaxe = items.find("Dragon pickaxe")!.id;
+  const quests = [...account.quests, "Beneath Cursed Sands"];
+  const goes = (plan?: "keep" | "store") => {
+    const { questions, rest } = open(has, {
+      account: { ...account, quests },
+      answers: plan && { items: { [pickaxe]: { plan } } },
+    }).suggest(bareSetup());
+    return [questions[0]?.goes, questions[0]?.place, rest.stored.length];
+  };
+  const statue = "Pickaxe Statue (ToA)";
+  assert.deepEqual(goes(), ["stored", statue, 1]);
+  assert.deepEqual(goes("store"), ["stored", statue, 1]);
+  assert.deepEqual(goes("keep"), ["bag", undefined, 0]);
+});
+
 test("shows changed answers before they are saved", () => {
   const answers = { items: { 385: { plan: "use" } } } as const;
   const next = withChanges(answers, [

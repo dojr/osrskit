@@ -76,14 +76,27 @@ const aliases = new Map([
   ["woodcut. cape", "woodcutting cape"],
 ]);
 
-function choicesFor(item: Item) {
+/** Remembers what was found for an item, as that never changes. */
+const perItem = <T>(find: (item: Item) => T) => {
+  const found = new Map<string, T>();
+  return (item: Item) => {
+    const key = item.item_id + "/" + item.item_name;
+    const known = found.get(key);
+    if (known !== undefined) return known;
+    const value = find(item);
+    found.set(key, value);
+    return value;
+  };
+};
+
+const choicesFor = perItem((item): Slot[] => {
   const exact = byId.get(item.item_id);
   if (exact) return exact;
   if (item.item_name.startsWith("Graceful ")) return [];
   const key = item.item_name.toLowerCase();
   const base = key.replace(/ ?(?:\(l\))?\((?:or|t)\)$/, "");
   return membership.get(key) ?? membership.get(aliases.get(base) ?? base) ?? [];
-}
+});
 
 // What the furniture takes on its own. Items that hold others are left out, as
 // it is not known what happens to those, and so are ones that share a name.
@@ -106,7 +119,7 @@ const setLocations = new Map(
 const locationOf = (set: string) => setLocations.get(set)!;
 
 /** The spots that an item could take in the costume room. */
-const spots = (item: Item) => {
+const spots = perItem((item) => {
   const single = singleFor(item);
   return [
     ...choicesFor(item).map(({ name, order }) => ({
@@ -115,7 +128,7 @@ const spots = (item: Item) => {
     })),
     ...(single ? [{ key: single.name, location: single.location }] : []),
   ];
-};
+});
 
 /** Whether a piece of costume room furniture takes something. */
 export const takesCostume = (location: string, item: Item) =>

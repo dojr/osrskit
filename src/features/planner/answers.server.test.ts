@@ -41,7 +41,14 @@ test("changes the answers that it is given and leaves the others", async () => {
     {
       about: "activity",
       name: "Tormented Demons",
-      answer: { killsAnHour: 49.5, damagePrayer: "always" },
+      answer: {
+        killsAnHour: 49.5,
+        damagePrayer: "always",
+        onTask: "always",
+        styles: ["melee", "magic"],
+        worn: [4151],
+        bring: [{ id: 385, quantity: 2 }],
+      },
     },
     { about: "unsafeDeathpiles", answer: false },
     { about: "deathpileHours", answer: 0 },
@@ -55,7 +62,14 @@ test("changes the answers that it is given and leaves the others", async () => {
     unsafeDeathpiles: false,
     deathpileHours: 0,
     activities: {
-      "Tormented Demons": { killsAnHour: 49.5, damagePrayer: "always" },
+      "Tormented Demons": {
+        killsAnHour: 49.5,
+        damagePrayer: "always",
+        onTask: "always",
+        styles: ["melee", "magic"],
+        worn: [4151],
+        bring: [{ id: 385, quantity: 2 }],
+      },
     },
     items: {
       995: { plan: "keep" },

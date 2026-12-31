@@ -20,14 +20,19 @@ import {
   type Move,
 } from "./check.ts";
 import { grindNames, grinds, type GrindName } from "./grinds.ts";
-import { packAndStore, sourceRank, type Wanted } from "./pack.ts";
+import { hintFor, type Hint } from "./item-hints.ts";
+import { packAndStore, sourceRank, type Packed, type Wanted } from "./pack.ts";
 import { stashUnits } from "./stash-sets.ts";
+import { capacity, lootingBags } from "./storage-rules.ts";
 import {
+  add,
   label,
+  lootingBag,
   nowhere,
   readStorages,
   shop,
   stacksIn,
+  take,
   type Stack,
   type Storages,
 } from "./storages.ts";
@@ -163,9 +168,32 @@ export type Simulated = {
   steps: SimulatedStep[];
 };
 
+/** An item that is carried and not in the setup, so the player has to say why. */
+export type ItemQuestion = {
+  /** The item itself, which an answer is about, also if they are notes. */
+  id: number;
+  name: string;
+  stacks: NamedStack[];
+  /**
+   * Where it ends up with the answers so far. It only takes no slot if it is put
+   * away or left behind.
+   */
+  goes: "inventory" | "bag" | "left" | "stored" | "behind";
+  /** Which storage it is put away in. */
+  place?: string;
+  hint?: Hint;
+};
+
 export type Suggested = {
   plan: Plan;
   simulated: Simulated;
+  /** In the order that things were found in, whatever was answered. */
+  questions: ItemQuestion[];
+  /**
+   * Slots for potions and food, now and once all that the player wants to use up
+   * is gone. What that is made into is not counted. Below zero if it does not fit.
+   */
+  room: { now: number; usedUp: number };
   /** Where everything ends up that is not in the setup. */
   rest: Record<
     "worn" | "bag" | "inventory" | "left" | "dropped" | "sold" | "alongside",
@@ -444,7 +472,7 @@ export function openPlanner({
     const sell = setup.sell?.flatMap(idsFor) ?? [];
     // What the setup says is for this once, so it goes before what was answered.
     const said = new Set([...keep, ...drop, ...sell]);
-    const answered = (plan: "keep" | "discard") =>
+    const answered = (plan: ItemPlan) =>
       owned
         .map(({ id }) => id)
         .filter((id) => planFor(id) === plan && !said.has(id));
@@ -464,17 +492,27 @@ export function openPlanner({
       sell,
       convert: setup.convert?.flatMap(idsFor),
     };
-    const potions = potionsFor(setup, wanted, activity);
-    const packed = packAndStore(
-      start,
-      {
-        ...wanted,
-        inventory: [...wanted.inventory, ...potions],
-        fill: setup.fill === undefined ? undefined : idsFor(setup.fill)[0],
-      },
-      activity,
-      context,
+    const packWith = (more: Partial<Wanted>) =>
+      packAndStore(start, { ...wanted, ...more }, activity, context);
+    const roomIn = ({ checked }: Packed) =>
+      checked.slots.free - (activity.freeSlots ?? 0);
+    const bare = packWith({});
+    const using = answered("use");
+    const now = roomIn(bare);
+    const room = {
+      now,
+      usedUp: using.length
+        ? roomIn(packWith({ drop: [...(wanted.drop ?? []), ...using] }))
+        : now,
+    };
+    const potions = potionsFor(setup, wanted, now, (inventory) =>
+      roomIn(packWith({ inventory })),
     );
+    const fill = setup.fill === undefined ? undefined : idsFor(setup.fill)[0];
+    const packed =
+      potions.length || fill !== undefined
+        ? packWith({ inventory: [...wanted.inventory, ...potions], fill })
+        : bare;
     const { moves, newBag } = packed.step;
     const plan: Plan = {
       steps: [
@@ -506,6 +544,8 @@ export function openPlanner({
         ok: simulated.ok && !missing.length,
         problems: [...simulated.problems, ...missing],
       },
+      questions: questionsAbout(packed, owned),
+      room,
       rest: {
         worn: named(extra.worn),
         bag: named(extra.bag),
@@ -526,18 +566,75 @@ export function openPlanner({
     };
   }
 
+  /** What is carried besides the setup, in the order that it was found in. */
+  function questionsAbout(
+    { extra, dropped, store, step }: ReturnType<typeof packAndStore>,
+    owned: Stack[],
+  ) {
+    // What was in the bag already and stays there.
+    const inBag = stacksIn(start, lootingBag).map((stack) => ({ ...stack }));
+    for (const move of step.moves)
+      if (move.from === lootingBag) take(inBag, move);
+    const questions = new Map<
+      number,
+      Omit<ItemQuestion, "stacks"> & { stacks: Stack[] }
+    >();
+    const ask = (
+      stacks: Stack[],
+      goes: ItemQuestion["goes"],
+      place?: string,
+    ) => {
+      for (const stack of stacks) {
+        const id = items.get(stack.id)?.id ?? stack.id;
+        if (lootingBags.includes(id)) continue;
+        const same = questions.get(id);
+        const hint = hintFor(id, start, items);
+        if (same) add(same.stacks, stack);
+        else
+          questions.set(id, {
+            id,
+            name: label(id, items),
+            stacks: [{ ...stack }],
+            goes,
+            ...(place && { place: stashLabel(place) }),
+            ...(hint && { hint }),
+          });
+      }
+    };
+    // Where it takes the most room goes first, if it is in several.
+    ask(extra.inventory, "inventory");
+    ask(extra.bag, "bag");
+    if (!extra.left.length) ask(inBag, "bag");
+    ask(extra.left, "left");
+    // What goes in something that is carried takes no slot, so nobody has to say.
+    for (const { place, stacks } of store)
+      if (!Object.hasOwn(capacity, place)) ask(stacks, "stored", place);
+    ask(dropped, "behind");
+    const order = new Map(
+      owned
+        .map(({ id }) => items.get(id)?.id ?? id)
+        .toReversed()
+        .map((id, index) => [id, -index]),
+    );
+    return [...questions.values()]
+      .toSorted((a, b) => order.get(a.id)! - order.get(b.id)!)
+      .map((question) => ({ ...question, stacks: named(question.stacks) }));
+  }
+
   /**
    * Potions for the slots that a setup leaves. Taking them out of a storage can
    * need slots of its own, so it asks for fewer until they fit.
    */
-  function potionsFor(setup: Setup, wanted: Wanted, activity: Activity) {
+  function potionsFor(
+    setup: Setup,
+    wanted: Wanted,
+    room: number,
+    roomWith: (inventory: Stack[]) => number,
+  ) {
     if (!setup.styles) return [];
     const { prayerShare } = grinds[setup.activity];
     const { damagePrayer = "always" } = answersFor(setup.activity);
-    const open = (inventory: Stack[]) =>
-      packAndStore(start, { ...wanted, inventory }, activity, context).checked
-        .slots.free - (activity.freeSlots ?? 0);
-    let slots = open(wanted.inventory);
+    let slots = room;
     while (slots > 0) {
       const potions = suggestPotions({
         slots,
@@ -547,7 +644,7 @@ export function openPlanner({
         storages: start,
         items,
       });
-      const left = open([...wanted.inventory, ...potions]);
+      const left = roomWith([...wanted.inventory, ...potions]);
       if (left >= 0) return potions;
       slots += left;
     }
