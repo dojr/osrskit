@@ -1,6 +1,12 @@
 import { Link } from "@tanstack/react-router";
 import { TriangleAlert } from "lucide-react";
-import { useDeferredValue, useMemo, type ReactNode } from "react";
+import {
+  lazy,
+  Suspense,
+  useDeferredValue,
+  useMemo,
+  type ReactNode,
+} from "react";
 import { Button } from "@/components/ui/button";
 import { items } from "../../shared/items";
 import { PaneHeading, tabClass } from "../../shared/shell";
@@ -15,13 +21,20 @@ import type { GrindName } from "./grinds";
 import { ItemsTab } from "./items-tab";
 import { openPlanner, type Observed, type Setup } from "./planner";
 import { worn as wornPlace } from "./storages";
+import type { PlannerSearch } from "../../routes/planner";
 import { useAnswers } from "./use-answers";
 import { timeText } from "./use-details";
+
+// It estimates prayer with the wiki's calculator, which knows all gear.
+const RoutesTab = lazy(() =>
+  import("./routes-tab").then((m) => ({ default: m.RoutesTab })),
+);
 
 const tabs = [
   { tab: undefined, label: "1. Goal" },
   { tab: "gear", label: "2. Gear" },
   { tab: "items", label: "3. Items" },
+  { tab: "routes", label: "4. Routes" },
 ] as const;
 
 /** Everything that is owned, with where it is. Notes count as the item. */
@@ -54,7 +67,7 @@ export function PlannerPage({
 }: {
   character?: string;
   from: Export;
-  search: { tab?: "gear" | "items"; kills?: number };
+  search: PlannerSearch;
   setKills: (kills?: number) => void;
 }) {
   // The only one there is so far.
@@ -81,9 +94,9 @@ export function PlannerPage({
     [observed],
   );
   const { kills } = search;
-  const suggested = useMemo(() => {
+  const setup = useMemo((): Setup => {
     const { worn, bring, styles } = settled?.activities?.[goal] ?? {};
-    const setup: Setup = {
+    return {
       activity: goal,
       kills,
       worn: worn ?? wearing,
@@ -93,8 +106,8 @@ export function PlannerPage({
       })),
       styles,
     };
-    return planner.suggest(setup);
-  }, [planner, settled, wearing, kills, goal]);
+  }, [settled, wearing, kills, goal]);
+  const suggested = useMemo(() => planner.suggest(setup), [planner, setup]);
 
   if (retry)
     return (
@@ -229,6 +242,22 @@ export function PlannerPage({
             owned={owned}
             setOwn={setOwn}
           />
+        ) : search.tab === "routes" ? (
+          <Suspense
+            fallback={
+              <div className="empty" role="status">
+                Loading...
+              </div>
+            }
+          >
+            <RoutesTab
+              planner={planner}
+              setup={setup}
+              account={account}
+              answers={settled ?? answers}
+              search={search}
+            />
+          </Suspense>
         ) : (
           <ItemsTab
             suggested={suggested}

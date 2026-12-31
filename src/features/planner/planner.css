@@ -308,6 +308,61 @@
   background: rgb(255 255 255 / 0.06);
 }
 
+.planner-todo h3 {
+  color: var(--osrs-orange);
+}
+
+/* ---------- Routes ---------- */
+.planner-routes {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(min(calc(190 * var(--osrs-px)), 100%), 1fr)
+  );
+  gap: calc(6 * var(--osrs-px));
+  padding: calc(6 * var(--osrs-px));
+}
+.planner-route {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: calc(4 * var(--osrs-px));
+  padding: calc(6 * var(--osrs-px)) calc(8 * var(--osrs-px));
+  background: rgb(0 0 0 / 0.16);
+  color: #c9c0ad;
+  text-wrap: pretty;
+}
+.planner-route[data-shown] {
+  background: rgb(255 255 255 / 0.08);
+  box-shadow: inset 0 0 0 var(--osrs-px) var(--osrs-highlight);
+}
+.planner-route h2 {
+  color: var(--osrs-orange);
+}
+.planner-route dl {
+  width: 100%;
+}
+.planner-route dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: calc(8 * var(--osrs-px));
+}
+.planner-route dt {
+  color: var(--osrs-orange);
+}
+.planner-route dd {
+  text-align: right;
+  color: var(--osrs-yellow);
+}
+/* At the bottom of every card, however long the others are. */
+.planner-route > .osrs-button {
+  margin-top: auto;
+}
+.planner-note a {
+  color: var(--osrs-yellow);
+  text-decoration: underline;
+}
+
 @media (max-width: 760px) {
   .planner-row {
     flex-wrap: wrap;

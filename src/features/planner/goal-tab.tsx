@@ -5,7 +5,7 @@ import { OptionSelect } from "../../shared/shell";
 import type { ActivityAnswer, AnswerChange, Answers } from "./answers";
 import { grinds, type GrindName } from "./grinds";
 import { NumberField } from "./number-field";
-import { styles } from "./supplies";
+import { styles, usualReset } from "./supplies";
 
 const styleNames = { melee: "Melee", ranged: "Ranged", magic: "Magic" };
 
@@ -122,6 +122,19 @@ export function GoalTab({
             placeholder="Not sure"
             min={1}
             onChange={(tripMinutes) => setOwn({ tripMinutes })}
+          />
+        </Row>
+        <Row
+          label="How long between trips, in minutes?"
+          hint="To the bank for supplies and back."
+          htmlFor={id + "reset"}
+        >
+          <NumberField
+            id={id + "reset"}
+            value={own.resetMinutes}
+            placeholder={String(usualReset)}
+            min={0}
+            onChange={(resetMinutes) => setOwn({ resetMinutes })}
           />
         </Row>
         {task && (

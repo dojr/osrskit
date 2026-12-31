@@ -4,19 +4,20 @@ The planner works out what an Ultimate Ironman can carry for a goal, and what to
 
 ## The page
 
-`/planner` asks about one grind in three tabs. **Goal** has how many kills are left, how fast they are and when deathpiles are fine. **Gear** has what is worn and brought. **Items** goes through everything that would still be carried, and shows what the inventory and looting bag would look like. Each answer is used right away. The tab and the number of kills are in the address.
+`/planner` asks about one grind in four tabs. **Goal** has how many kills are left, how fast they are, how long trips take and when deathpiles are fine. **Gear** has what is worn and brought. **Items** goes through everything that would still be carried, and shows what the inventory and looting bag would look like. **Routes** compares going now with using things up first. Each answer is used right away. The tab, the number of kills and the route that is shown are in the address.
 
 It runs in the browser, with the character that is open in the Storage Log and what [RuneProfile](character.md) knows about them. No model is asked. For anyone but an Ultimate Ironman it says that it can't help yet.
 
-`planner-page.tsx` turns the answers into a setup for `suggest`, and the tabs are in `goal-tab.tsx`, `gear-tab.tsx` and `items-tab.tsx`.
+`planner-page.tsx` turns the answers into a setup for `suggest`, and the tabs are in `goal-tab.tsx`, `gear-tab.tsx`, `items-tab.tsx` and `routes-tab.tsx`.
 
 ## Using it
 
-Everything goes through `src/features/planner/planner.ts`, whether it is for a page, an MCP server or a model. `openPlanner` takes one export, what [RuneProfile](character.md) knows and the player's answers, such as their kills an hour. It gives back three functions. What goes in and comes out can be sent as JSON.
+Everything goes through `src/features/planner/planner.ts`, whether it is for a page, an MCP server or a model. `openPlanner` takes one export, what [RuneProfile](character.md) knows and the player's answers, such as their kills an hour. It gives back four functions. What goes in and comes out can be sent as JSON.
 
 - `observed` lists every storage as the export has it, with when it was last seen. `known` is false for one that was never looked into, which is not the same as empty.
 - `suggest` takes a setup and works out a whole plan for it, with potions and a place for everything that is not in the setup. `questions` has each item that a player should say something about, where it would go and, if it is clear, what to do with it. `room` has how many slots are free for potions and food, now and once what they want to use up is gone. `prep` has how long that takes.
 - `check` takes a plan and says what would happen and what is wrong with it. `changed` has the storages that would no longer be as they were observed.
+- `prepared` takes questions of `suggest` that have a way to use the item up, and gives a planner that starts once that is done. What it calls observed is only expected.
 
 ```ts
 const planner = openPlanner({ from: storageJson, account, answers });
@@ -60,6 +61,21 @@ The facts are in `prep-facts.json`, which `npm run prep-facts` takes from the wi
 - A patch takes 45 seconds, as the wiki has five to ten minutes for a run of the ten herb patches. Growing is apart from that, in `runs`. Harvests are what to expect at their Farming level with ultracompost, without disease or magic secateurs. `atLeast` is set if the wiki doesn't say how much it is.
 - Getting what is missing is not in the time. Two ways that need the same material each count all of it.
 - Making runes has no time, as running to the altar is most of it. Spells, Construction and Sailing are left out, and so are the steps from a seed to a sapling.
+
+## Routes
+
+`compareRoutes` in `routes.ts` puts up to four routes next to each other. Each is a plan from `suggest`, checked like any other.
+
+- **Go now** uses nothing up first.
+- **Go now with a deathpile** leaves everything else in a pile. It is only there if the player allows unsafe deathpiles, said how long a trip is, and `check` finds nothing wrong with it, which includes their limit for the whole grind. Its trips stay under the 45 minutes that a pile can be left for.
+- **Balanced** only has prep that frees a slot, needs nothing that is missing and has a known time. All of it takes at most a tenth of the grind, or an hour if it isn't known how long the grind is.
+- **Full prep** has everything they want to use up and can. It is left out if Balanced has all of that.
+
+`waiting` has what they want to use up that no route has, because no way is chosen or the character can't do it yet.
+
+The time of a route is its prep, the grind and the time between trips. That last one takes `resetMinutes` from the answers for each, or 5 minutes, which is a guess. Trips are only counted if the player said how long theirs are, as monsters drop supplies too and potions alone would make them look far too short. Their answer is about how it is now. A route that brings more prayer potions gets trips that are longer by as much as the potions last longer.
+
+`short` has the potions that all trips together need more of than there are. How long the prep takes is at least that much if `unknown` has anything in it.
 
 ## Inside
 

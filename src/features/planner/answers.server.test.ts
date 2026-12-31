@@ -48,6 +48,7 @@ test("changes the answers that it is given and leaves the others", async () => {
       name: "Tormented Demons",
       answer: {
         killsAnHour: 49.5,
+        resetMinutes: 0,
         damagePrayer: "always",
         onTask: "always",
         styles: ["melee", "magic"],
@@ -69,6 +70,7 @@ test("changes the answers that it is given and leaves the others", async () => {
     activities: {
       "Tormented Demons": {
         killsAnHour: 49.5,
+        resetMinutes: 0,
         damagePrayer: "always",
         onTask: "always",
         styles: ["melee", "magic"],

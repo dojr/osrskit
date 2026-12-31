@@ -1,0 +1,229 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { items } from "../../shared/items.ts";
+import type { AccountFacts } from "./account-facts.ts";
+import type { Answers } from "./answers.ts";
+import { openPlanner, setupSchema } from "./planner.ts";
+import { compareRoutes, type Compared } from "./routes.ts";
+
+const demons = "Tormented Demons" as const;
+const account: AccountFacts = {
+  ultimate: true,
+  levels: { Prayer: 99, Farming: 99, Herblore: 99, Crafting: 99 },
+  quests: ["While Guthix Sleeps"],
+  diaries: {},
+};
+const idOf = (name: string) => {
+  const item = items.find(name);
+  assert.ok(item, name);
+  return item.id;
+};
+/** Routes for 550 demons at 55 an hour, which is 10 hours. */
+function compare({
+  has,
+  use = {},
+  own = {},
+  kills = 550,
+  styles,
+  levels = account.levels,
+  ...more
+}: {
+  has: Record<string, number>;
+  /** What to use up, with the way if there are several. */
+  use?: Record<string, string | undefined>;
+  own?: NonNullable<Answers["activities"]>[typeof demons];
+  kills?: number | null;
+  styles?: ("melee" | "magic")[];
+  levels?: AccountFacts["levels"];
+} & Pick<Answers, "unsafeDeathpiles" | "deathpileHours">) {
+  const answers: Answers = {
+    ...more,
+    activities: { [demons]: { killsAnHour: 55, ...own } },
+    items: Object.fromEntries(
+      Object.entries(use).map(([name, how]) => [
+        idOf(name),
+        { plan: "use", how },
+      ]),
+    ),
+  };
+  const facts = { ...account, levels };
+  const planner = openPlanner({
+    from: {
+      version: 1,
+      character: "Zezima",
+      containers: [
+        {
+          category: "carryable",
+          name: "Inventory",
+          observed: true,
+          updatedAt: "2026-12-01T10:00:00Z",
+          items: Object.entries(has).map(([name, quantity]) => ({
+            id: idOf(name),
+            name,
+            noted: false,
+            quantity,
+          })),
+        },
+      ],
+    },
+    account: facts,
+    answers,
+  });
+  const setup = setupSchema.parse({
+    activity: demons,
+    worn: [],
+    inventory: [],
+    ...(kills !== null && { kills }),
+    styles,
+  });
+  return compareRoutes({ planner, setup, account: facts, answers });
+}
+const ids = ({ routes }: Compared) => routes.map(({ id }) => id);
+const route = ({ routes }: Compared, id: string) => {
+  const found = routes.find((route) => route.id === id);
+  assert.ok(found, id);
+  return found;
+};
+
+test("only has going now if there is nothing to use up", () => {
+  const compared = compare({ has: { "Gorilla bones": 3 } });
+  assert.deepEqual(ids(compared), ["now"]);
+  const now = route(compared, "now");
+  assert.deepEqual(now.hours, {
+    prep: 0,
+    unknown: [],
+    grind: 10,
+    between: undefined,
+    total: 10,
+  });
+  assert.equal(now.trip, undefined);
+  assert.deepEqual(compared.waiting, []);
+});
+
+test("counts trips and the time between them once their length is known", () => {
+  const trips = (own: { tripMinutes?: number; resetMinutes?: number }) => {
+    const { hours, trip } = route(compare({ has: {}, own }), "now");
+    return [trip?.count, hours.between, hours.total];
+  };
+  assert.deepEqual(trips({}), [undefined, undefined, 10]);
+  // 20 trips, with 5 minutes between them unless the player says otherwise.
+  assert.deepEqual(trips({ tripMinutes: 30 }), [20, 95 / 60, 10 + 95 / 60]);
+  assert.deepEqual(
+    trips({ tripMinutes: 30, resetMinutes: 12 }),
+    [20, 3.8, 13.8],
+  );
+  assert.deepEqual(trips({ tripMinutes: 30, resetMinutes: 0 }), [20, 0, 10]);
+
+  const open = route(
+    compare({ has: {}, own: { tripMinutes: 30 }, kills: null }),
+    "now",
+  );
+  assert.deepEqual(open.trip, { minutes: 30, count: undefined });
+  assert.equal(open.hours.total, undefined);
+});
+
+test("starts a route with what the prep leaves", () => {
+  const compared = compare({
+    has: { "Gorilla bones": 3 },
+    use: { "Gorilla bones": "bury" },
+  });
+  // Burying takes seconds and frees slots, so there is no more to it.
+  assert.deepEqual(ids(compared), ["now", "balanced"]);
+  const now = route(compared, "now");
+  const balanced = route(compared, "balanced");
+  assert.equal(balanced.suggested.room.now, now.suggested.room.now + 3);
+  assert.deepEqual(
+    balanced.prep.map(({ name, use }) => [name, use.id]),
+    [["Gorilla bones", "bury"]],
+  );
+  const { hours } = balanced;
+  assert.ok(hours.prep > 0);
+  assert.equal(hours.total, hours.prep + 10);
+  assert.deepEqual(
+    balanced.experience.map(({ skill }) => skill),
+    ["Prayer"],
+  );
+  assert.deepEqual(balanced.storages.storages[0].items, []);
+  assert.equal(now.storages.storages[0].items[0].quantity, 3);
+});
+
+test("keeps slow prep and what still needs something for the full one", () => {
+  const brew = "make-" + idOf("Saradomin brew(3)");
+  const compared = compare({
+    has: { "Gorilla bones": 3, "Irit seed": 200, Toadflax: 2 },
+    use: { "Gorilla bones": "bury", "Irit seed": undefined, Toadflax: brew },
+  });
+  assert.deepEqual(ids(compared), ["now", "balanced", "full"]);
+  const names = (id: string) =>
+    route(compared, id)
+      .prep.map(({ name }) => name)
+      .toSorted();
+  assert.deepEqual(names("balanced"), ["Gorilla bones"]);
+  assert.deepEqual(names("full"), ["Gorilla bones", "Irit seed", "Toadflax"]);
+  assert.ok(route(compared, "full").hours.prep > 1);
+});
+
+test("has no prep that takes longer than a tenth of the grind", () => {
+  const go = (kills: number) =>
+    ids(
+      compare({
+        has: { "Gorilla bones": 25 },
+        use: { "Gorilla bones": "bury" },
+        kills,
+      }),
+    );
+  assert.deepEqual(go(550), ["now", "balanced"]);
+  // This is about a minute.
+  assert.deepEqual(go(1), ["now", "full"]);
+});
+
+test("says why something can't be used up yet", () => {
+  const compared = compare({
+    has: { Toadflax: 2, "Irit seed": 5 },
+    use: { Toadflax: undefined, "Irit seed": undefined },
+    levels: { Prayer: 99, Farming: 1 },
+  });
+  assert.deepEqual(ids(compared), ["now"]);
+  assert.deepEqual(
+    Object.fromEntries(compared.waiting.map(({ name, why }) => [name, why])),
+    { Toadflax: "no-way", "Irit seed": "locked" },
+  );
+});
+
+test("only leaves a deathpile if the player is fine with it", () => {
+  const go = (more: Partial<Parameters<typeof compare>[0]>) =>
+    compare({
+      has: { "Fire cape": 1, "Prayer potion(4)": 20 },
+      own: { tripMinutes: 30 },
+      styles: ["melee"],
+      ...more,
+    });
+  assert.deepEqual(ids(go({})), ["now"]);
+  assert.deepEqual(ids(go({ unsafeDeathpiles: true, own: {} })), ["now"]);
+  assert.deepEqual(ids(go({ unsafeDeathpiles: true, deathpileHours: 9 })), [
+    "now",
+  ]);
+  const compared = go({ unsafeDeathpiles: true, deathpileHours: 10 });
+  assert.deepEqual(ids(compared), ["now", "pile"]);
+  const pile = route(compared, "pile");
+  assert.ok(
+    pile.suggested.room.now > route(compared, "now").suggested.room.now,
+  );
+  // They have to be back before it is gone, however long the potions last.
+  assert.ok(pile.trip && pile.trip.minutes < 45);
+  // More trips of 60 minutes would be too long for one at all.
+  assert.deepEqual(
+    ids(go({ unsafeDeathpiles: true, own: { tripMinutes: 60 } })),
+    ["now"],
+  );
+});
+
+test("says what all the trips together need more of", () => {
+  const short = (own: { tripMinutes?: number }) =>
+    route(
+      compare({ has: { "Prayer potion(4)": 25 }, own, styles: ["melee"] }),
+      "now",
+    ).short.map(({ name }) => name);
+  assert.ok(!short({}).includes("Prayer potion(4)"));
+  assert.ok(short({ tripMinutes: 30 }).includes("Prayer potion(4)"));
+});

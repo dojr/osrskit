@@ -630,3 +630,47 @@ test("counts what is made of something as well once it is used up", () => {
   const how = "make-" + id("Saradomin brew(3)");
   assert.equal(suggest("Toadflax", how).using?.id, how);
 });
+
+test("starts over from what is left once something is used up", () => {
+  const planner = open(
+    [
+      storage("Inventory", { "Gorilla bones": 3, Shark: 2 }),
+      // Some storages are exported in parts with the same name.
+      storage("Menagerie", { "Fire cape": 1 }, { category: "poh" }),
+      storage("Menagerie", { "Abyssal whip": 1 }, { category: "poh" }),
+      storage("Seed Box", {}, { observed: false, updatedAt: undefined }),
+      {
+        ...storage("LMS"),
+        items: [{ id: 0, name: "LMS points", noted: false, quantity: 7 }],
+      },
+    ],
+    {
+      answers: {
+        items: {
+          [items.find("Gorilla bones")!.id]: { plan: "use", how: "bury" },
+        },
+      },
+    },
+  );
+  const listed = ({ observed }: typeof planner) =>
+    observed().storages.flatMap(({ name, items }) =>
+      items.map((item) => `${name}: ${item.quantity} ${item.name}`),
+    );
+  const others = [
+    "Menagerie: 1 Fire cape",
+    "Menagerie: 1 Abyssal whip",
+    "LMS: 7 LMS points",
+  ];
+  const all = ["Inventory: 3 Gorilla bones", "Inventory: 2 Shark", ...others];
+  assert.deepEqual(listed(planner.prepared([])), all);
+
+  const { questions } = planner.suggest(bareSetup());
+  const after = planner.prepared(questions.filter(({ using }) => using));
+  assert.deepEqual(listed(after), ["Inventory: 2 Shark", ...others]);
+  assert.equal(
+    after.observed().storages.find(({ name }) => name === "Seed Box")?.known,
+    false,
+  );
+  // The one it came from stays as it was.
+  assert.deepEqual(listed(planner), all);
+});

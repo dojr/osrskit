@@ -234,8 +234,9 @@ export function openPlanner({
   account?: AccountFacts;
   answers?: Answers;
   items?: ItemBook;
-}) {
+}): Planner {
   const start = readStorages(from, items);
+  const { points } = start;
   const source: Source = {
     character: from.character,
     seen: from.containers
@@ -656,6 +657,41 @@ export function openPlanner({
       });
   }
 
+  /**
+   * A planner that starts once these are used up, as far as they can be. Nothing
+   * of it was seen in the game, so what it calls observed is only expected.
+   */
+  function prepared(questions: ItemQuestion[]): Planner {
+    const { places } = usedUp(questions);
+    const written = new Set<string>();
+    const containers = from.containers.map((container) => {
+      const { name, items: list } = container;
+      // Parts of a storage that share a name are read as one.
+      const stacks = written.has(name)
+        ? []
+        : stacksIn({ places, points }, name);
+      written.add(name);
+      return {
+        ...container,
+        items: [
+          ...list.filter(({ id, name }) => id <= 0 && points.has(name)),
+          ...stacks.map(({ id, quantity }) => ({
+            id,
+            name: items.get(id)?.name ?? label(id, items),
+            noted: !!items.get(id)?.noted,
+            quantity,
+          })),
+        ],
+      };
+    });
+    return openPlanner({
+      from: { ...from, containers },
+      account,
+      answers,
+      items,
+    });
+  }
+
   /** The storages once the player used up what they want to, as far as they can. */
   function usedUp(questions: ItemQuestion[]) {
     const after = copy(start);
@@ -723,6 +759,11 @@ export function openPlanner({
     return [];
   }
 
-  return { observed, check, suggest };
+  return { observed, check, suggest, prepared };
 }
-export type Planner = ReturnType<typeof openPlanner>;
+export type Planner = {
+  observed: () => Observed;
+  check: (plan: Plan, limits?: { hours?: number }) => Simulated;
+  suggest: (setup: Setup) => Suggested;
+  prepared: (questions: ItemQuestion[]) => Planner;
+};

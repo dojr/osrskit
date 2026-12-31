@@ -18,6 +18,8 @@ const itemAnswerSchema = z.object({
 const activityAnswerSchema = z.object({
   killsAnHour: z.number().positive().optional(),
   tripMinutes: z.number().positive().optional(),
+  /** From the end of a trip until the next one starts. */
+  resetMinutes: z.number().nonnegative().optional(),
   /** Whether a damage prayer, such as Piety, is on the whole time. */
   damagePrayer: z.enum(["always", "partly"]).optional(),
   /** Whether it is done while it is the Slayer task. */

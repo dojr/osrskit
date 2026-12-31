@@ -7,7 +7,9 @@ import "../features/storage/storage-log.css";
 import "../features/planner/planner.css";
 
 const plannerSearchSchema = z.object({
-  tab: z.enum(["gear", "items"]).optional().catch(undefined),
+  tab: z.enum(["gear", "items", "routes"]).optional().catch(undefined),
+  /** Which one is shown on the last tab. */
+  route: z.enum(["pile", "balanced", "full"]).optional().catch(undefined),
   /** How many to kill, which is only for this once. */
   kills: z.coerce
     .number()

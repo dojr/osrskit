@@ -3,17 +3,24 @@ import { fmt } from "../storage/storage";
 import type { ItemQuestion } from "./planner";
 import type { Use } from "./uses";
 
-const listed = new Intl.ListFormat("en");
-const some = (quantity: number, name: string) =>
+export const listed = new Intl.ListFormat("en");
+export const some = (quantity: number, name: string) =>
   quantity === 1 ? name : `${fmt(quantity)} × ${name}`;
 
-/** "25 minutes" or "3.5 hours", as none of it is known to the minute. */
+/** As exact as an estimate is shown: to the minute, half an hour or an hour. */
+export const roundHours = (hours: number) =>
+  hours < 1
+    ? Math.max(1, Math.round(hours * 60)) / 60
+    : hours < 10
+      ? Math.round(hours * 2) / 2
+      : Math.round(hours);
+
 export function timeText(hours: number) {
-  if (hours < 1) {
-    const minutes = Math.max(1, Math.round(hours * 60));
+  const rounded = roundHours(hours);
+  if (rounded < 1) {
+    const minutes = Math.round(rounded * 60);
     return `${minutes} ${minutes === 1 ? "minute" : "minutes"}`;
   }
-  const rounded = hours < 10 ? Math.round(hours * 2) / 2 : Math.round(hours);
   return `${fmt(rounded)} ${rounded === 1 ? "hour" : "hours"}`;
 }
 
@@ -26,7 +33,7 @@ const growText = (minutes: number) =>
       : `${(minutes / 1440).toFixed(1).replace(/\.0$/, "")} days`;
 
 /** What one way to use something up takes and gives, a sentence each. */
-function linesFor(use: Use, quantity: number) {
+export function linesFor(use: Use, quantity: number) {
   const { makes, experience, hours, runs, missing, locked, uses } = use;
   const gives = [
     ...(makes

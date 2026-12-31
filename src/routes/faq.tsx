@@ -576,8 +576,9 @@ const sections: { title: string; questions: [string, ReactNode][] }[] = [
             It helps Ultimate Ironmen fit a long grind in their inventory. The{" "}
             <Link to="/planner">Planner</Link> takes the character open in your
             Storage Log, asks how you want to do it and what each item you carry
-            is for, and shows how much room that leaves. It then lists what to
-            do before you go. It only has Tormented Demons so far.
+            is for, and shows how much room that leaves. It then compares going
+            now with using things up first, and lists what to do before you go.
+            It only has Tormented Demons so far.
           </p>
           <p>
             It follows rules from the OSRS Wiki and doesn't use AI. It can still
