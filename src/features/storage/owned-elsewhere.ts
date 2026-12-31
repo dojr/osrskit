@@ -64,16 +64,16 @@ export const stashUnits = new Map(
 
 type Stored = Pick<Snapshot, "rows" | "storages">;
 
-/** Everything that can be fetched to go in a set or STASH unit. */
-function withinReach({ rows, storages }: Stored) {
+/** Everything that can be fetched, such as to go in a set or STASH unit. */
+export function withinReach({ rows, storages }: Stored) {
   // Only Ultimate Ironmen have no bank. They cannot take a piece out of the
   // costume room until its whole set is in there, or anything out of a looting
   // bag without destroying it.
   const banked = storages.some(({ name }) => name === "Bank");
   const stuck = banked ? undefined : incompletePieces(rows);
   return rows.filter((item) => {
-    const { category, storage, item_id, copy } = item;
-    if (!item_id || copy || stuck?.has(item)) return false;
+    const { category, storage, copy } = item;
+    if (copy || stuck?.has(item)) return false;
     if (category === "poh") return inCostumeRoom(storage);
     return (
       // In use already, not an item, or lost unless it is fetched in time.
@@ -119,7 +119,9 @@ function finder(items: Item[]) {
     map.set(key, [...(map.get(key) ?? []), item]);
   for (const item of items) {
     const noted = item.noted === "True";
-    add(byId, (noted && notedItems.get(item.item_id)) || item.item_id, item);
+    // Some are only known by name.
+    if (item.item_id)
+      add(byId, (noted && notedItems.get(item.item_id)) || item.item_id, item);
     if (noted) add(notedByName, item.item_name.toLowerCase(), item);
   }
   // Taking a piece out of the costume room breaks up a set.

@@ -1,6 +1,6 @@
 # Sharing
 
-**Share all** in the footer uploads a copy of the open export and creates a link to it, such as `/storage-log?share=<id>`. The link opens the Storage Log and Ships as they were then, for anyone who has it. Later exports do not change it. The character's name is removed before uploading unless the box is ticked.
+**Share all** in the footer uploads a copy of the open export and creates a link to it, such as `/storage-log?share=<id>`. The link opens the Storage Log, Ships and Tidy Up as they were then, for anyone who has it. Later exports do not change it. The character's name is removed before uploading unless the box is ticked.
 
 **Share this location**, under the sort, does the same for the location being viewed. The browser cuts the export down to that container before uploading it, so nothing else leaves the computer. A boat's cargo hold is shared without the boat itself. The link then shows that location alone, without the tabs and sidebar. Locations with nothing in them have no button, and neither does **Bank Coins**, which is part of the bank.
 

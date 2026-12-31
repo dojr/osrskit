@@ -21,6 +21,7 @@ import { Route as PlannerRouteImport } from './routes/planner'
 import { Route as ScreenshotsRouteImport } from './routes/screenshots'
 import { Route as ShipsRouteImport } from './routes/ships'
 import { Route as StorageLogRouteImport } from './routes/storage-log'
+import { Route as TidyRouteImport } from './routes/tidy'
 import { Route as TimelineRouteImport } from './routes/timeline'
 import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
 import { Route as AuthLoginRouteImport } from './routes/auth.login'
@@ -93,6 +94,11 @@ const ShipsRoute = ShipsRouteImport.update({
 const StorageLogRoute = StorageLogRouteImport.update({
   id: '/storage-log',
   path: '/storage-log',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TidyRoute = TidyRouteImport.update({
+  id: '/tidy',
+  path: '/tidy',
   getParentRoute: () => rootRouteImport,
 } as any)
 const TimelineRoute = TimelineRouteImport.update({
@@ -174,6 +180,7 @@ export interface FileRoutesByFullPath {
   '/screenshots': typeof ScreenshotsRoute
   '/ships': typeof ShipsRoute
   '/storage-log': typeof StorageLogRoute
+  '/tidy': typeof TidyRoute
   '/timeline': typeof TimelineRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/login': typeof AuthLoginRoute
@@ -201,6 +208,7 @@ export interface FileRoutesByTo {
   '/screenshots': typeof ScreenshotsRoute
   '/ships': typeof ShipsRoute
   '/storage-log': typeof StorageLogRoute
+  '/tidy': typeof TidyRoute
   '/timeline': typeof TimelineRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/login': typeof AuthLoginRoute
@@ -229,6 +237,7 @@ export interface FileRoutesById {
   '/screenshots': typeof ScreenshotsRoute
   '/ships': typeof ShipsRoute
   '/storage-log': typeof StorageLogRoute
+  '/tidy': typeof TidyRoute
   '/timeline': typeof TimelineRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/login': typeof AuthLoginRoute
@@ -258,6 +267,7 @@ export interface FileRouteTypes {
     | '/screenshots'
     | '/ships'
     | '/storage-log'
+    | '/tidy'
     | '/timeline'
     | '/auth/callback'
     | '/auth/login'
@@ -285,6 +295,7 @@ export interface FileRouteTypes {
     | '/screenshots'
     | '/ships'
     | '/storage-log'
+    | '/tidy'
     | '/timeline'
     | '/auth/callback'
     | '/auth/login'
@@ -312,6 +323,7 @@ export interface FileRouteTypes {
     | '/screenshots'
     | '/ships'
     | '/storage-log'
+    | '/tidy'
     | '/timeline'
     | '/auth/callback'
     | '/auth/login'
@@ -340,6 +352,7 @@ export interface RootRouteChildren {
   ScreenshotsRoute: typeof ScreenshotsRoute
   ShipsRoute: typeof ShipsRoute
   StorageLogRoute: typeof StorageLogRoute
+  TidyRoute: typeof TidyRoute
   TimelineRoute: typeof TimelineRoute
   AuthCallbackRoute: typeof AuthCallbackRoute
   AuthLoginRoute: typeof AuthLoginRoute
@@ -439,6 +452,13 @@ declare module '@tanstack/react-router' {
       path: '/storage-log'
       fullPath: '/storage-log'
       preLoaderRoute: typeof StorageLogRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tidy': {
+      id: '/tidy'
+      path: '/tidy'
+      fullPath: '/tidy'
+      preLoaderRoute: typeof TidyRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/timeline': {
@@ -548,6 +568,7 @@ const rootRouteChildren: RootRouteChildren = {
   ScreenshotsRoute: ScreenshotsRoute,
   ShipsRoute: ShipsRoute,
   StorageLogRoute: StorageLogRoute,
+  TidyRoute: TidyRoute,
   TimelineRoute: TimelineRoute,
   AuthCallbackRoute: AuthCallbackRoute,
   AuthLoginRoute: AuthLoginRoute,
