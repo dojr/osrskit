@@ -142,7 +142,7 @@ export const ItemGrid = memo(function ItemGrid({
         const n = missing ? 1 : item.quantity;
         const locked = !missing && item.storage === deathsCoffer;
         const label = missing
-          ? item.name + " · Missing"
+          ? item.name + (item.unread ? " · Not synced yet" : " · Missing")
           : item.item_name +
             " × " +
             fmt(n) +
@@ -153,7 +153,13 @@ export const ItemGrid = memo(function ItemGrid({
           <button
             key={i}
             className={
-              missing ? "log-missing" : locked ? "log-locked" : undefined
+              missing
+                ? item.unread
+                  ? "log-unread"
+                  : "log-missing"
+                : locked
+                  ? "log-locked"
+                  : undefined
             }
             aria-label={label}
             title={label}

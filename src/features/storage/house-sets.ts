@@ -4,7 +4,12 @@ import singles from "./costume-singles.json" with { type: "json" };
 
 // Piece order follows the OSRS Wiki costume room furniture tables.
 // https://oldschool.runescape.wiki/w/Costume_room (CC BY-NC-SA 3.0)
-export type MissingPiece = { name: string; id: string };
+export type MissingPiece = {
+  name: string;
+  id: string;
+  /** Set when it may not be missing, as nothing has looked yet. */
+  unread?: boolean;
+};
 export type LogSection = {
   name: string;
   items: Item[];

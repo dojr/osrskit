@@ -1,0 +1,23 @@
+/* The colours of the game's log: green once complete, red with nothing. */
+.pane-list .osrs-list-item.log-complete,
+.pane-heading .log-complete {
+  color: var(--osrs-green);
+}
+.pane-heading .log-nothing {
+  color: #ff3b2f;
+}
+.log-title a:is(:hover, :focus-visible) {
+  color: var(--osrs-yellow);
+}
+/* Neither obtained nor missing, as far as anyone knows. */
+.log-unread .osrs-item-slot > * {
+  filter: grayscale(1);
+  opacity: 0.6;
+}
+.log-note {
+  padding: calc(6 * var(--osrs-px)) calc(6 * var(--osrs-px)) 0;
+  color: #c9c0ad;
+}
+.log-note:last-child {
+  padding-bottom: calc(6 * var(--osrs-px));
+}

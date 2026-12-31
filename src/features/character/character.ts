@@ -119,9 +119,7 @@ const rawQuestSchema = z.object({
   type: questTypeSchema.optional().catch(undefined),
 });
 const rawDiaryTierSchema = z.object({
-  tier: nonEmptyText
-    .transform((s) => s.toLowerCase())
-    .pipe(z.enum(diaryTiers)),
+  tier: nonEmptyText.transform((s) => s.toLowerCase()).pipe(z.enum(diaryTiers)),
   completed: nonNegativeInt,
   total: nonNegativeInt,
 });
@@ -381,4 +379,34 @@ export function logProgress({ obtained, total, tabs }: CollectionLog) {
     ).size,
     total: new Set(items.map(({ id }) => id)).size,
   };
+}
+
+export type LogPage = LogEntry & { tab: string };
+
+/** Every page with the name of its tab, as pages are searched all at once. */
+export const logPages = ({ tabs }: CollectionLog): LogPage[] =>
+  tabs.flatMap(({ name: tab, entries }) =>
+    entries.map((entry) => ({ ...entry, tab })),
+  );
+
+export const isComplete = (entry: LogEntry) =>
+  entry.observed && obtainedOf(entry) === entry.items.length;
+
+/**
+ * The pages that match a search, with the items that do. A page that matches by
+ * its own name has all of its items. `missing` leaves out what was obtained.
+ * `term` is in lower case.
+ */
+export function searchLog(pages: LogPage[], term: string, missing: boolean) {
+  const matches = (name: string) => name.toLowerCase().includes(term);
+  return pages.flatMap((page) => {
+    if (missing && isComplete(page)) return [];
+    const named = matches(page.name);
+    const items = page.items.filter(
+      ({ id, name, quantity }) =>
+        (named || matches(name) || String(id) === term) &&
+        !(missing && quantity),
+    );
+    return items.length || (named && !page.observed) ? [{ page, items }] : [];
+  });
 }

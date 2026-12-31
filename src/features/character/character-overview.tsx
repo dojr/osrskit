@@ -54,17 +54,19 @@ export const countTiers = (diaries: Diary[]) =>
     0,
   );
 
-/** Something about the character in short, with a link to its tab. */
+/** Something about the character in short, with a link to the rest. */
 function Tile({
   title,
   character,
   tab,
+  to,
   progress,
   children,
 }: {
   title: string;
   character?: string;
   tab?: CharacterTab;
+  to?: "/collection-log";
   progress?: { done: number; all: number };
   children?: ReactNode;
 }) {
@@ -76,17 +78,25 @@ function Tile({
       {progress && <ProgressBar value={progress.done} max={progress.all} />}
     </>
   );
-  return tab ? (
-    <Link
-      className="character-tile"
-      to="/character"
-      search={{ character, tab }}
-    >
-      {content}
-    </Link>
-  ) : (
-    <div className="character-tile">{content}</div>
-  );
+  if (tab) {
+    return (
+      <Link
+        className="character-tile"
+        to="/character"
+        search={{ character, tab }}
+      >
+        {content}
+      </Link>
+    );
+  }
+  if (to) {
+    return (
+      <Link className="character-tile" to={to} search={{ character }}>
+        {content}
+      </Link>
+    );
+  }
+  return <div className="character-tile">{content}</div>;
 }
 
 export function CharacterOverview({
@@ -213,6 +223,8 @@ export function CharacterOverview({
           </Tile>
           <Tile
             title="Collection Log"
+            character={requested}
+            to="/collection-log"
             progress={logged && { done: logged.obtained, all: logged.total }}
           >
             {!logged && <span>Open the log in game to sync it.</span>}

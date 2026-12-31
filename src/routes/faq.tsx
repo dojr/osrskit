@@ -89,9 +89,10 @@ const sections: { title: string; questions: [string, ReactNode][] }[] = [
           more. A RuneLite plugin saves the list to a file on your computer, and
           this website shows you that file. The{" "}
           <Link to="/character">Character</Link> page shows your levels, quests,
-          diaries and combat achievements from RuneProfile, and the{" "}
-          <Link to="/loot">Loot</Link> page shows what every boss and monster
-          has given you.
+          diaries and combat achievements, the{" "}
+          <Link to="/collection-log">Collection Log</Link> page shows what you
+          have and what is missing, and the <Link to="/loot">Loot</Link> page
+          shows what every boss and monster has given you.
         </p>,
       ],
       [
@@ -567,6 +568,14 @@ const sections: { title: string; questions: [string, ReactNode][] }[] = [
           log in to sync your levels, quests, achievement diaries and combat
           achievements. RuneProfile only tracks main-game characters, not
           Leagues or Deadman worlds.
+        </p>,
+      ],
+      [
+        "Why are some Collection Log pages grey?",
+        <p>
+          Your Collection Log hasn't been synced to RuneProfile yet. Open the
+          Collection Log in game with the RuneProfile plugin on so it can sync
+          your items and kill counts.
         </p>,
       ],
       [
