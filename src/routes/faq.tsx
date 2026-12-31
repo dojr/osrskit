@@ -585,9 +585,9 @@ const sections: { title: string; questions: [string, ReactNode][] }[] = [
           <b>Loot files</b> on the Loot page and press <b>Clear saved loot</b>.
           Download a backup first if you want to keep it. If you're logged in,
           press <b>Account</b>, then <b>Log out</b> to close the characters that
-          came from your account. The files on your computer, your favourites,
-          what's in your account and any links you shared stay. Do this if
-          you're on a shared computer.
+          came from your account. The files on your computer, your favourites
+          and supplies, what's in your account and any links you shared stay. Do
+          this if you're on a shared computer.
         </p>,
       ],
     ],

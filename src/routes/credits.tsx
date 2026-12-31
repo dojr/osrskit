@@ -109,7 +109,13 @@ const credits: { title: string; body: ReactNode }[] = [
           High alch values come from the{" "}
           {away("https://oldschool.runescape.wiki", "OSRS Wiki")}. STASH unit
           requirements are based on its{" "}
-          {away("https://oldschool.runescape.wiki/w/STASH", "STASH")} page.
+          {away("https://oldschool.runescape.wiki/w/STASH", "STASH")} page. The
+          Grand Exchange tax and the items without it are from its{" "}
+          {away(
+            "https://oldschool.runescape.wiki/w/Grand_Exchange",
+            "Grand Exchange",
+          )}{" "}
+          page.
         </p>
         <p>
           The costume sets are adapted from its{" "}

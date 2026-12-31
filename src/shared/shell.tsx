@@ -27,6 +27,7 @@ const pages: readonly {
   to:
     | "/storage-log"
     | "/ships"
+    | "/tidy"
     | "/history"
     | "/loot"
     | "/timeline"
@@ -40,6 +41,7 @@ const pages: readonly {
   // Without the rest of the name where it does not fit.
   { to: "/storage-log", label: "Storage", extra: "Log" },
   { to: "/ships", label: "Ships" },
+  { to: "/tidy", label: "Tidy Up" },
   { to: "/history", label: "History" },
   { to: "/loot", label: "Loot" },
   { to: "/timeline", label: "Timeline" },
@@ -105,7 +107,7 @@ export function Shell({
                 key={to}
                 to={to}
                 search={
-                  to === "/storage-log" || to === "/ships"
+                  to === "/storage-log" || to === "/ships" || to === "/tidy"
                     ? { share }
                     : to === "/history" ||
                         to === "/timeline" ||

@@ -62,7 +62,9 @@ async function openDrop(transfer: DataTransfer, page: string) {
   }
   if (restored) return "/history";
   if (!opened) rejectFolder();
-  return page === "/ships" || page === "/history" ? page : "/storage-log";
+  return page === "/ships" || page === "/tidy" || page === "/history"
+    ? page
+    : "/storage-log";
 }
 
 /** Lets an export, loot or a backup be dropped anywhere, on every page. */

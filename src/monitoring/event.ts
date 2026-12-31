@@ -43,6 +43,7 @@ export const routes = [
   "/share-image/$id",
   "/ships",
   "/storage-log",
+  "/tidy",
   "/timeline",
   "/timeline-data/$id",
   "/timeline-picture/$id/$file",

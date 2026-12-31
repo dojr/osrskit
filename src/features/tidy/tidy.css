@@ -1,0 +1,146 @@
+.tidy-about {
+  max-width: calc(520 * var(--osrs-px));
+  color: #c9c0ad;
+}
+.tidy-list li {
+  display: flex;
+  align-items: center;
+  gap: calc(8 * var(--osrs-px));
+  padding: calc(4 * var(--osrs-px)) calc(6 * var(--osrs-px));
+}
+.tidy-list li:nth-child(odd),
+.tidy-table tbody tr:nth-child(odd) {
+  background: rgb(255 255 255 / 0.06);
+}
+.tidy-item {
+  flex: 1;
+  min-width: 0;
+}
+.tidy-list b,
+.tidy-table td {
+  color: var(--osrs-yellow);
+}
+.tidy-places {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: calc(12 * var(--osrs-px));
+  color: #c9c0ad;
+}
+.tidy-places b {
+  color: var(--osrs-white);
+}
+.tidy-places a {
+  color: #c9c0ad;
+}
+.tidy-visits a {
+  color: var(--osrs-orange);
+}
+:is(.tidy-places, .tidy-visits) a:is(:hover, :focus-visible) {
+  color: var(--osrs-white);
+  text-decoration: underline;
+}
+.tidy-value {
+  flex: none;
+  color: #c9c0ad;
+  text-align: right;
+}
+
+.tidy-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.tidy-table :is(th, td) {
+  padding: calc(4 * var(--osrs-px)) calc(6 * var(--osrs-px));
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.tidy-table :is(th:first-child, td:nth-child(-n + 2)) {
+  text-align: left;
+}
+.tidy-table td:first-child {
+  width: calc(42 * var(--osrs-px));
+  padding-right: 0;
+}
+.tidy-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  font-weight: inherit;
+  color: var(--osrs-white);
+  background: linear-gradient(rgb(0 0 0 / 0.25) 0 0), var(--osrs-stone);
+}
+.tidy-table h2 {
+  color: var(--osrs-orange);
+}
+
+/* What to do is beside the name, in line with the others. */
+.tidy-visits li {
+  min-height: calc(24 * var(--osrs-px));
+}
+.tidy-visits h2 {
+  flex: none;
+  width: calc(190 * var(--osrs-px));
+}
+.tidy-visits span {
+  color: #c9c0ad;
+}
+
+.tidy-trips {
+  flex: none;
+  width: calc(150 * var(--osrs-px));
+}
+.tidy-trips label {
+  display: flex;
+  align-items: center;
+  gap: calc(4 * var(--osrs-px));
+  margin-bottom: calc(2 * var(--osrs-px));
+  color: #c9c0ad;
+}
+.tidy-trips .osrs-input {
+  width: calc(56 * var(--osrs-px));
+  appearance: textfield;
+}
+.tidy-trips .osrs-input::-webkit-inner-spin-button {
+  display: none;
+}
+.tidy-trips span {
+  color: var(--osrs-white);
+}
+.tidy-trips .tidy-last {
+  color: var(--osrs-yellow);
+}
+.tidy-none {
+  padding: calc(12 * var(--osrs-px));
+  text-align: center;
+}
+
+@media (max-width: 760px) {
+  .tidy-visits li {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+  .tidy-visits h2 {
+    width: 100%;
+  }
+  /* What makes up the profit, which is still there. */
+  .tidy-table
+    :is(th:nth-child(2), th:nth-child(3), td:nth-child(3), td:nth-child(4)) {
+    display: none;
+  }
+  /* The amount goes under the item and its button. */
+  .tidy-supplies li {
+    flex-wrap: wrap;
+  }
+  .tidy-trips {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: calc(12 * var(--osrs-px));
+    order: 1;
+    width: 100%;
+    padding-left: calc(44 * var(--osrs-px));
+  }
+  .tidy-tabs {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}

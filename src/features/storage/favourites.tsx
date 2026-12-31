@@ -5,6 +5,7 @@ import {
   ContextMenuItem,
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
+import type { Supply } from "../tidy/tidy";
 import type { Item } from "./data";
 import type { MissingPiece } from "./house-sets";
 
@@ -17,6 +18,7 @@ type Saved<T> = Record<string, T[]>;
 // Only read, write and subscribe need to change to move them.
 const itemsKey = "osrskit:favourites";
 const placesKey = "osrskit:favourite-places";
+const suppliesKey = "osrskit:supplies";
 const listeners = new Set<() => void>();
 const read = (storageKey: string) => {
   try {
@@ -68,6 +70,16 @@ function useSaved<T>(
     return {
       list,
       has: (favourite: T) => keys.has(keyOf(favourite)),
+      /** Changes one that is there already. */
+      update(favourite: T) {
+        const saved = parse<T>(read(storageKey));
+        write(storageKey, {
+          ...saved,
+          [character]: (saved[character] ?? []).map((other) =>
+            keyOf(other) === keyOf(favourite) ? favourite : other,
+          ),
+        });
+      },
       toggle(favourite: T) {
         const saved = parse<T>(read(storageKey));
         const current = saved[character] ?? [];
@@ -104,7 +116,7 @@ export function parsePlace(key: string): Place {
 
 /** Gives a character that was just named what was saved without a name. */
 export function copyFavourites(name: string) {
-  for (const key of [itemsKey, placesKey]) {
+  for (const key of [itemsKey, placesKey, suppliesKey]) {
     const saved = parse<unknown>(read(key));
     if (saved[""]?.length && !saved[name]?.length)
       write(key, { ...saved, [name]: saved[""] });
@@ -115,6 +127,11 @@ const samePlace = (key: string) => key;
 /** Favourite categories and locations, as their `placeKey`. */
 export const useFavouritePlaces = (character = "") =>
   useSaved(placesKey, character, samePlace);
+
+const supplyName = ({ name }: Supply) => name;
+/** What a character takes on trips, which `src/features/tidy/tidy.ts` counts. */
+export const useSupplies = (character = "") =>
+  useSaved(suppliesKey, character, supplyName);
 
 /** What a right-click on an item needs to know. Goes on the item's button. */
 export const itemData = (item: Item | MissingPiece) => ({
