@@ -7,7 +7,7 @@
 import { attacks, type Attack, type Fighter, type Loadout } from "./damage.ts";
 import { styles, type Style } from "./supplies.ts";
 
-const name = "Tormented Demon";
+export const name = "Tormented Demon";
 const hitpoints = 600;
 /** Damage after which it protects against the style that hurt it last. */
 const prayerSwitch = 150;

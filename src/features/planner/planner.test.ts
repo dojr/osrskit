@@ -110,6 +110,17 @@ test("works out the time from the player's rate, or else the wiki's", () => {
   });
   assert.equal(own.check(plan, { hours: 3 }).ok, true);
   assert.equal(own.check(plan).steps[0].time?.from, "player");
+  // What was worked out for their gear goes before the wiki, not before them.
+  const estimated = open([], { rates: { [demons]: 40 } });
+  assert.equal(estimated.check(plan).hours, 2.75);
+  assert.equal(estimated.check(plan).steps[0].time?.from, "estimate");
+  assert.equal(estimated.prepared([]).check(plan).hours, 2.75);
+  const both = open([], {
+    rates: { [demons]: 40 },
+    answers: { activities: { [demons]: { killsAnHour: 44 } } },
+  });
+  assert.equal(both.check(plan).steps[0].time?.from, "player");
+
   const late = own.check(
     { steps: [...plan.steps, ...plan.steps] },
     { hours: 4 },

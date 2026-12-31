@@ -43,13 +43,23 @@ A test follows every import from here and fails if one needs more than Zod. It l
 
 Some things only the player knows: what they want to do with an item, how many they kill in an hour, how long their trips are, whether a damage prayer is always on and when deathpiles are fine. `answers.ts` has what can be answered. An item can be something to `keep`, `use` up, `store` or `discard`, with a reason in the player's own words. `suggest` brings along what they keep, without putting it away, and leaves behind what they discard, also if it is in the looting bag now. `check` rejects a plan that throws away or sells something they keep. A setup can still keep something this once that they would discard. What they want to use up comes along until then, and `how` says which way if there are several. `store` says what they want, but the planner puts away whatever has a place either way.
 
-For a grind they can also answer what they wear and bring, which potions, which styles they use and whether it is their Slayer task. `potions` has all of them, so nothing is added to it for the styles, and every route brings the same ones. The page makes its setup from those. The task is only kept for now, as the time does not depend on it yet.
+For a grind they can also answer what they wear and bring, which potions, which styles they use and whether it is their Slayer task. `potions` has all of them, so nothing is added to it for the styles, and every route brings the same ones. The page makes its setup from those.
 
 Two answers are about deathpiles, on top of the limit for how long a trip can be. `deathpileHours` is how long a whole grind can take for them to be fine, whether it is safe or not. It counts every step of a plan that does the same grind, so splitting a long one up does not get around it, and a plan has to say how many kills it is for. Without an answer there is no limit, and with 0 they are turned off. `unsafeDeathpiles` also has to be on for grinds that are not safe.
 
 Answers are kept in the [account](accounts.md), for characters that are saved to it, so that every device has them. Each is a row of its own in the `answers` table, so changing one never undoes another that was changed elsewhere. `saved-answers.ts` loads and saves them for a page, and `answers.server.ts` is the part for the database, which only needs to know whose character it is. The [local MCP server](mcp.md) can also read them live with a read-only personal token via `GET /api/planner/answers`. Answers that a version does not know are skipped.
 
 `use-answers.ts` gives them to the page. While the character is not in an account, they are held in the browser tab, so that they are still there after logging in. Once the character is saved, they move to the account.
+
+## Kills an hour
+
+How long a grind takes goes by the kills an hour that the player gave. Without that it goes by an estimate, or else by the wiki. `time.from` says which.
+
+`rate.ts` makes the estimate. It takes every weapon that is worn or brought, puts the gear on that goes best with it, and plays out fights with what that gives. It uses the best boost they have for each style, unless they chose their own potions, and the best prayer for their level. If they only use a damage prayer part of the time, half of the kills go without. The same goes for a Slayer task that is only sometimes there. Without an answer about the task it counts as off it.
+
+It assumes that they know the fight, swap without losing time, have read the scrolls for Rigour and Augury, and keep Mark of Darkness up if they can cast it. There is no estimate if their levels are not known, or if their styles can't get around a monster's prayers.
+
+It is not part of `openPlanner`, as it needs the wiki's calculator. A caller passes what it gives as `rates`, for the gear that the plan is about. The page loads it on its own and uses the wiki's number until then.
 
 ## Using things up
 
@@ -92,7 +102,7 @@ These are beside it in `src/features/planner`.
 - `grinds.ts` has a note for each grind: how to get there, what drops, what it needs, and short advice that the model reads. It is written from the wiki and corrected by players. Keep it right for any account.
 - `supplies.ts` picks potions for the styles that are used and works out how long prayer lasts. The player can change what it picks.
 - `damage.ts` works out what an attack does. It uses part of the [OSRS Wiki's DPS calculator](https://github.com/weirdgloop/osrs-dps-calc), which `npm run wiki-calculator` copies to `wiki-calculator.js` and `wiki-gear.json`. Do not change those two by hand. The copy only has the monsters that `grinds.ts` has a note for, so run it again after adding one.
-- `tormented-demons.ts` plays out fights with a Tormented Demon to estimate kills an hour with any gear.
+- `tormented-demons.ts` plays out fights with a Tormented Demon, for `rate.ts`.
 - `stash-sets.json` has every item that each STASH unit takes, from Dude, Where's My Stuff?.
 - `account-facts.ts` takes levels, quests and diaries from a [RuneProfile](character.md) answer.
 

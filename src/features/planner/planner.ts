@@ -156,7 +156,11 @@ export type SimulatedStep = {
   notes: Finding[];
   slots: Checked["slots"];
   /** Of the activity, and whose kills an hour that goes by. */
-  time?: { hours: number; killsAnHour: number; from: "player" | "wiki" };
+  time?: {
+    hours: number;
+    killsAnHour: number;
+    from: "player" | "estimate" | "wiki";
+  };
   /** What would be in each storage that is no longer as it was observed. */
   changed: { name: string; items: NamedStack[] }[];
 };
@@ -232,11 +236,14 @@ export function openPlanner({
   from,
   account,
   answers = {},
+  rates = {},
   items = allItems,
 }: {
   from: Export;
   account?: AccountFacts;
   answers?: Answers;
+  /** Kills an hour as rate.ts estimates them, for grinds they gave none for. */
+  rates?: Partial<Record<GrindName, number>>;
   items?: ItemBook;
 }): Planner {
   const start = readStorages(from, items);
@@ -346,11 +353,16 @@ export function openPlanner({
   function timeFor(activity?: GrindName, kills?: number) {
     if (!activity || !kills) return;
     const own = answersFor(activity).killsAnHour;
-    const killsAnHour = own ?? grinds[activity].rate.perHour;
+    const estimate = rates[activity];
+    const killsAnHour = own ?? estimate ?? grinds[activity].rate.perHour;
     return {
       hours: kills / killsAnHour,
       killsAnHour,
-      from: own ? ("player" as const) : ("wiki" as const),
+      from: own
+        ? ("player" as const)
+        : estimate
+          ? ("estimate" as const)
+          : ("wiki" as const),
     };
   }
 
@@ -694,6 +706,7 @@ export function openPlanner({
       from: { ...from, containers },
       account,
       answers,
+      rates,
       items,
     });
   }
