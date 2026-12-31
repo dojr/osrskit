@@ -12,6 +12,7 @@
     "item-facts": "node scripts/update-item-facts.ts",
     "prep-facts": "node scripts/update-prep-facts.ts",
     "wiki-calculator": "node scripts/update-wiki-calculator.ts",
+    "mcp": "node src/mcp/local/main.ts",
     "test": "node --test \"src/**/*.test.ts\"",
     "test:sentry": "node --test test/sentry.test.mjs",
     "test:screenshot-queue": "node --test test/screenshot-queue.test.mjs",
@@ -21,6 +22,7 @@
   "type": "module",
   "dependencies": {
     "@base-ui/react": "^1.10.0",
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "@sentry/browser": "^11.29.0",
     "@sentry/core": "^11.29.0",
     "@tanstack/react-query": "^5.109.0",
