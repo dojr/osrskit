@@ -73,7 +73,7 @@ The facts are in `prep-facts.json`, which `npm run prep-facts` takes from the wi
 
 `waiting` has what they want to use up that no route has, because no way is chosen or the character can't do it yet.
 
-The time of a route is its prep, the grind and the time between trips. That last one takes `resetMinutes` from the answers for each, or 5 minutes, which is a guess. Trips are only counted if the player said how long theirs are, as monsters drop supplies too and potions alone would make them look far too short. Their answer is about how it is now. A route that brings more prayer potions gets trips that are longer by as much as the potions last longer.
+The time of a route is its prep, the grind and the time between trips. That last one takes `resetMinutes` from the answers for each, or 5 minutes, which is a guess. Every `restockTrips` trips it takes `restockMinutes` more, such as to fill a chugging barrel and cook fish. Without both of those answers no restock is counted. Trips are only counted if the player said how long theirs are, as monsters drop supplies too and potions alone would make them look far too short. Their answer is about how it is now. A route that brings more prayer potions gets trips that are longer by as much as the potions last longer.
 
 `short` has the potions that all trips together need more of than there are. How long the prep takes is at least that much if `unknown` has anything in it.
 

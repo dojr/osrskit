@@ -20,6 +20,12 @@ const activityAnswerSchema = z.object({
   tripMinutes: z.number().positive().optional(),
   /** From the end of a trip until the next one starts. */
   resetMinutes: z.number().nonnegative().optional(),
+  /**
+   * What it takes on top of that once supplies run low, such as filling a
+   * chugging barrel and cooking fish, and how many trips that lasts.
+   */
+  restockMinutes: z.number().nonnegative().optional(),
+  restockTrips: z.number().int().positive().optional(),
   /** Whether a damage prayer, such as Piety, is on the whole time. */
   damagePrayer: z.enum(["always", "partly"]).optional(),
   /** Whether it is done while it is the Slayer task. */

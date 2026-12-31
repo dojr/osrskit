@@ -41,7 +41,7 @@ export type Route = {
     unknown: string[];
     /** Nothing without a number of kills. */
     grind?: number;
-    /** Between the trips, to fetch new supplies. */
+    /** Between the trips, to fetch new supplies and to restock them. */
     between?: number;
     total?: number;
   };
@@ -155,8 +155,15 @@ export function compareRoutes({
         ? Math.max(1, Math.ceil((grind * 60) / minutes))
         : undefined;
     // It starts with its supplies, so there is one reset less than trips.
+    const resets = count && count - 1;
+    const restocks =
+      resets && own.restockTrips ? Math.floor(resets / own.restockTrips) : 0;
     const between =
-      count && ((count - 1) * (own.resetMinutes ?? usualReset)) / 60;
+      resets === undefined
+        ? undefined
+        : (resets * (own.resetMinutes ?? usualReset) +
+            restocks * (own.restockMinutes ?? 0)) /
+          60;
     const prepHours = done.reduce((sum, { use }) => sum + (use.hours ?? 0), 0);
     const experience = new Map<Skill, number>();
     for (const { skill, amount } of done.flatMap(({ use }) => use.experience))
