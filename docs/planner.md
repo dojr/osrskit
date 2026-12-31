@@ -14,6 +14,8 @@ These are beside it in `src/features/planner`.
 - `storage-rules.ts` has what an Ultimate Ironman can do with each storage, from the OSRS Wiki.
 - `grinds.ts` has a note for each grind: how to get there, what drops, what it needs, and short advice that the model reads. It is written from the wiki and corrected by players. Keep it right for any account.
 - `supplies.ts` picks potions for the styles that are used and works out how long prayer lasts. The player can change what it picks.
+- `damage.ts` works out what an attack does. It uses part of the [OSRS Wiki's DPS calculator](https://github.com/weirdgloop/osrs-dps-calc), which `npm run wiki-calculator` copies to `wiki-calculator.js` and `wiki-gear.json`. Do not change those two by hand. The copy only has the monsters that `grinds.ts` has a note for, so run it again after adding one.
+- `tormented-demons.ts` plays out fights with a Tormented Demon to estimate kills an hour with any gear.
 - `stash-sets.json` has every item that each STASH unit takes, from Dude, Where's My Stuff?.
 - `account-facts.ts` takes levels, quests and diaries from a [RuneProfile](character.md) answer.
 

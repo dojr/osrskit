@@ -14,7 +14,10 @@
       { "checksVoidReturn": { "attributes": false } }
     ]
   },
-  "ignorePatterns": ["src/routeTree.gen.ts"],
+  "ignorePatterns": [
+    "src/routeTree.gen.ts",
+    "src/features/planner/wiki-calculator.js"
+  ],
   "overrides": [
     {
       "files": ["**/*.test.ts"],

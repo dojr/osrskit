@@ -35,8 +35,21 @@ export type Grind = {
    * depends on whether a damage prayer, such as Piety, is always on.
    */
   prayerShare: { always: number; partly: number };
+  /** The Slayer task it counts for, which limits how many are killed at once. */
+  task?: {
+    name: string;
+    /** The fewest and most of a task from Duradel, and with it extended. */
+    amount: [number, number];
+    extended: [number, number];
+    /** What extends it, and the Slayer points that costs. */
+    unlock: string;
+    points: number;
+  };
   advice: string[];
-  /** What only the player knows. The planner asks once and remembers. */
+  /**
+   * What only the player knows. The planner asks before it plans anything, the
+   * most important first, and remembers.
+   */
   ask: string[];
 };
 
@@ -51,6 +64,7 @@ export const grinds: Record<string, Grind> = {
       "https://oldschool.runescape.wiki/w/Tormented_Demon",
       "https://oldschool.runescape.wiki/w/Tormented_Demon/Strategies",
       "https://oldschool.runescape.wiki/w/Money_making_guide/Killing_Tormented_Demons",
+      "https://oldschool.runescape.wiki/w/Slayer_task/Greater_demons",
     ],
     read: "2026-12-27",
     recommended: {
@@ -116,6 +130,13 @@ export const grinds: Record<string, Grind> = {
         ],
       },
     ],
+    task: {
+      name: "Greater demons",
+      amount: [130, 200],
+      extended: [200, 250],
+      unlock: "Greater Challenge",
+      points: 100,
+    },
     // Between the 4 to 6 potions for up to 12 food of the wiki's cheap setups
     // and the 6 to 8 for up to 6 of its best ones. More for always is a guess.
     prayerShare: { always: 0.75, partly: 0.6 },
@@ -131,10 +152,12 @@ export const grinds: Record<string, Grind> = {
       "It always changes its attack after the bombs. If it walks up to you, pray against melee. If not, it is the one of magic and ranged that it did not just use, or either of them if that was melee.",
       "Start in a room where only one demon can fight you. There are ten of those: eight in the large south-east room and two in the north-west. The other rooms have two or three.",
       "It is not aggressive, so you can rest between kills.",
-      "It counts as a greater demon for Slayer, so do it on that task with a slayer helmet if you can.",
+      "It counts as a greater demon for Slayer, so on that task an imbued slayer helmet helps every style, and is better than the helmet of a set.",
       "It drops manta rays and prayer potions. Smouldering flesh and glands are used off the ground, so they take no slot: the flesh heals up to 72 over four bites, and a gland restores prayer.",
     ],
     ask: [
+      "Do you do them on a Slayer task: always, sometimes or never?",
+      "Is the Slayer task extended with Greater Challenge?",
       "How long is one of your trips?",
       "How many do you kill in an hour?",
       "Do you keep a damage prayer on the whole time?",
