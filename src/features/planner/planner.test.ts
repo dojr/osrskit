@@ -290,6 +290,52 @@ test("fills the slots that a setup leaves with potions and food", () => {
   );
 });
 
+test("brings the potions that a player chose, and no others", () => {
+  const go = (potions?: Record<string, number>) => {
+    const { room, simulated, ...suggested } = open([
+      storage("Inventory", {
+        "Looting bag": 1,
+        "Super combat potion(4) (noted)": 5,
+        "Prayer potion(4) (noted)": 100,
+        "Super restore(4) (noted)": 3,
+      }),
+    ]).suggest(
+      setupSchema.parse({
+        ...bare,
+        styles: ["melee"],
+        potions:
+          potions &&
+          Object.entries(potions).map(([item, quantity]) => ({
+            item,
+            quantity,
+          })),
+      }),
+    );
+    return {
+      room: room.now,
+      free: simulated.steps[0].slots.free,
+      codes: codes([...simulated.problems, ...simulated.steps[0].problems]),
+      potions: Object.fromEntries(
+        suggested.potions.map(({ name, quantity }) => [name, quantity]),
+      ),
+    };
+  };
+  const picked = go();
+  assert.equal(picked.potions["Super combat potion(4)"], 1);
+
+  const chosen = { "Prayer potion(4)": 3, "Super restore(4)": 2 };
+  const own = go(chosen);
+  assert.deepEqual(own.potions, chosen);
+  assert.deepEqual(own.codes, []);
+  // The slots that they can take stay the same, whatever is chosen.
+  assert.equal(own.room, picked.room);
+  assert.equal(own.free, own.room - 5);
+
+  assert.deepEqual(go({}).potions, {});
+  assert.deepEqual(go({ "Super restore(4)": 4 }).codes, ["not-owned"]);
+  assert.ok(go({ "Prayer potion(4)": picked.room + 1 }).codes.length > 0);
+});
+
 test("says what a setup goes without", () => {
   const { simulated, missing } = open([storage("Inventory")]).suggest({
     activity: demons,

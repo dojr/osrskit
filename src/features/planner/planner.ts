@@ -108,6 +108,10 @@ export const setupSchema = z.strictObject({
     .array(z.enum(styles))
     .optional()
     .describe("The combat styles that are used. Adds potions for them."),
+  potions: z
+    .array(stackSchema)
+    .optional()
+    .describe("These potions exactly, instead of ones for the styles."),
   fill: itemSchema.optional().describe("What the slots left are for, as food."),
   leave: storageSchema
     .optional()
@@ -518,9 +522,11 @@ export function openPlanner({
       now,
       usedUp: prepared ? roomIn(packWith({}, prepared)) : now,
     };
-    const potions = potionsFor(setup, wanted, now, (inventory) =>
-      roomIn(packWith({ inventory })),
-    );
+    const potions = setup.potions
+      ? bringAll(setup.potions)
+      : potionsFor(setup, wanted, now, (inventory) =>
+          roomIn(packWith({ inventory })),
+        );
     const fill = setup.fill === undefined ? undefined : idsFor(setup.fill)[0];
     const packed =
       potions.length || fill !== undefined

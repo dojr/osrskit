@@ -15,6 +15,9 @@ const itemAnswerSchema = z.object({
   /** In their own words, for whoever suggests something else. */
   why: z.string().trim().min(1).max(200).optional(),
 });
+const broughtSchema = z
+  .array(z.object({ id: z.int().positive(), quantity: z.int().positive() }))
+  .max(inventorySize);
 const activityAnswerSchema = z.object({
   killsAnHour: z.number().positive().optional(),
   tripMinutes: z.number().positive().optional(),
@@ -34,10 +37,9 @@ const activityAnswerSchema = z.object({
   /** What is worn for it, by ID. What is worn now without an answer. */
   worn: z.array(z.int().positive()).max(wornSlots.length).optional(),
   /** What else is brought. */
-  bring: z
-    .array(z.object({ id: z.int().positive(), quantity: z.int().positive() }))
-    .max(inventorySize)
-    .optional(),
+  bring: broughtSchema.optional(),
+  /** All the potions of a trip. Without an answer they go by the styles. */
+  potions: broughtSchema.optional(),
 });
 /** Whether deathpiles are also fine for activities that are not safe. */
 const deathpilesSchema = z.boolean();

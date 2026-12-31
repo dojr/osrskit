@@ -18,6 +18,7 @@ import { pileTripMinutes } from "./storage-rules.ts";
 import { deathpile } from "./storages.ts";
 import {
   drains,
+  hearts,
   prayerMinutes,
   prayerPotions,
   regeneration,
@@ -189,7 +190,8 @@ export function compareRoutes({
       ...(minutes && { trip: { minutes, count } }),
       experience: [...experience].map(([skill, amount]) => ({ skill, amount })),
       short: suggested.potions.flatMap(({ id, name, quantity }) => {
-        const more = quantity * (count ?? 1) - counted(owned, name);
+        const trips = hearts.includes(name) ? 1 : (count ?? 1);
+        const more = quantity * trips - counted(owned, name);
         return more > 0 ? [{ id, name, quantity: more }] : [];
       }),
     };

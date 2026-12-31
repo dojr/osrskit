@@ -95,16 +95,21 @@ export function PlannerPage({
   );
   const { kills } = search;
   const setup = useMemo((): Setup => {
-    const { worn, bring, styles } = settled?.activities?.[goal] ?? {};
+    const {
+      worn,
+      bring = [],
+      potions,
+      styles,
+    } = settled?.activities?.[goal] ?? {};
+    const stacks = (list: typeof bring) =>
+      list.map(({ id, quantity }) => ({ item: id, quantity }));
     return {
       activity: goal,
       kills,
       worn: worn ?? wearing,
-      inventory: (bring ?? []).map(({ id, quantity }) => ({
-        item: id,
-        quantity,
-      })),
+      inventory: stacks(bring),
       styles,
+      potions: potions && stacks(potions),
     };
   }, [settled, wearing, kills, goal]);
   const suggested = useMemo(() => planner.suggest(setup), [planner, setup]);
@@ -239,6 +244,10 @@ export function PlannerPage({
             worn={own.worn ?? wearing}
             bring={own.bring ?? []}
             custom={!!own.worn}
+            potions={own.potions ?? suggested.potions}
+            customPotions={!!own.potions}
+            styled={!!own.styles}
+            food={simulated.steps[0].slots.free}
             owned={owned}
             setOwn={setOwn}
           />

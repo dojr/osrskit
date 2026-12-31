@@ -234,3 +234,19 @@ test("says what all the trips together need more of", () => {
   assert.ok(!short({}).includes("Prayer potion(4)"));
   assert.ok(short({ tripMinutes: 30 }).includes("Prayer potion(4)"));
 });
+
+test("brings the same heart on every trip", () => {
+  const { short, suggested } = route(
+    compare({
+      has: { "Imbued heart": 1 },
+      own: { tripMinutes: 30 },
+      styles: ["magic"],
+    }),
+    "now",
+  );
+  assert.deepEqual(
+    suggested.potions.map(({ name }) => name),
+    ["Imbued heart"],
+  );
+  assert.deepEqual(short, []);
+});
