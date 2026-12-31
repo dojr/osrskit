@@ -116,7 +116,8 @@ export function readExport(text: string): Export {
 
 /** Reads the plugin's storage.json. Throws if the text is anything else. */
 export function parseExport(text: string) {
-  const { character, mode, containers } = readExport(text);
+  const from = readExport(text);
+  const { character, mode, containers } = from;
   const rows: Item[] = [];
   const storages: StorageInfo[] = [];
   const boats: (Boat & { storage: StorageInfo })[] = [];
@@ -143,6 +144,8 @@ export function parseExport(text: string) {
       });
   }
   return {
+    /** The export itself, for what works with more than its rows. */
+    from,
     character: characterName({ character, mode }),
     rows,
     storages,

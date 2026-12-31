@@ -1,13 +1,21 @@
 # Planner
 
-The planner will work out what an Ultimate Ironman can carry for a goal, and what to do first to make that fit. There is no page for it yet. This is the part that knows the facts and checks plans. A language model will later pick gear and activities, but it never decides whether something fits.
+The planner works out what an Ultimate Ironman can carry for a goal, and what to do first to make that fit. The part described here knows the facts and checks plans. A language model will later pick gear and activities, but it never decides whether something fits.
+
+## The page
+
+`/planner` asks about one grind in three tabs. **Goal** has how many kills are left, how fast they are and when deathpiles are fine. **Gear** has what is worn and brought. **Items** goes through everything that would still be carried, and shows what the inventory and looting bag would look like. Each answer is used right away. The tab and the number of kills are in the address.
+
+It runs in the browser, with the character that is open in the Storage Log and what [RuneProfile](character.md) knows about them. No model is asked. For anyone but an Ultimate Ironman it says that it can't help yet.
+
+`planner-page.tsx` turns the answers into a setup for `suggest`, and the tabs are in `goal-tab.tsx`, `gear-tab.tsx` and `items-tab.tsx`.
 
 ## Using it
 
 Everything goes through `src/features/planner/planner.ts`, whether it is for a page, an MCP server or a model. `openPlanner` takes one export, what [RuneProfile](character.md) knows and the player's answers, such as their kills an hour. It gives back three functions. What goes in and comes out can be sent as JSON.
 
 - `observed` lists every storage as the export has it, with when it was last seen. `known` is false for one that was never looked into, which is not the same as empty.
-- `suggest` takes a setup and works out a whole plan for it, with potions and a place for everything that is not in the setup.
+- `suggest` takes a setup and works out a whole plan for it, with potions and a place for everything that is not in the setup. `questions` has each item that a player should say something about, where it would go and, if it is clear, what to do with it. `room` has how many slots are free for potions and food, now and once what they want to use up is gone.
 - `check` takes a plan and says what would happen and what is wrong with it. `changed` has the storages that would no longer be as they were observed.
 
 ```ts
@@ -32,14 +40,19 @@ A test follows every import from here and fails if one needs more than Zod. It l
 
 ## Answers
 
-Some things only the player knows: what they want to do with an item, how many they kill in an hour, how long their trips are, whether a damage prayer is always on and when deathpiles are fine. `answers.ts` has what can be answered. An item can be something to `keep`, `use` up, `store` or `discard`, with a reason in the player's own words. `suggest` brings along what they keep and leaves behind what they discard, and `check` rejects a plan that throws away or sells something they keep. A setup can still keep something this once that they would discard. Nothing is done with `use` and `store` yet.
+Some things only the player knows: what they want to do with an item, how many they kill in an hour, how long their trips are, whether a damage prayer is always on and when deathpiles are fine. `answers.ts` has what can be answered. An item can be something to `keep`, `use` up, `store` or `discard`, with a reason in the player's own words. `suggest` brings along what they keep, without putting it away, and leaves behind what they discard, also if it is in the looting bag now. `check` rejects a plan that throws away or sells something they keep. A setup can still keep something this once that they would discard. What they want to use up comes along, and only counts for `room.usedUp`. `store` says what they want, but the planner puts away whatever has a place either way.
+
+For a grind they can also answer what they wear and bring, which styles they use and whether it is their Slayer task. The page makes its setup from those. The task is only kept for now, as the time does not depend on it yet.
 
 Two answers are about deathpiles, on top of the limit for how long a trip can be. `deathpileHours` is how long a whole grind can take for them to be fine, whether it is safe or not. It counts every step of a plan that does the same grind, so splitting a long one up does not get around it, and a plan has to say how many kills it is for. Without an answer there is no limit, and with 0 they are turned off. `unsafeDeathpiles` also has to be on for grinds that are not safe.
 
-Answers are kept in the [account](accounts.md), for characters that are saved to it, so that every device has them. Each is a row of its own in the `answers` table, so changing one never undoes another that was changed elsewhere. `saved-answers.ts` loads and saves them for a page, and `answers.server.ts` is the part for the database, which only needs to know whose character it is. Answers that a version does not know are skipped. There is no page that asks for them yet.
+Answers are kept in the [account](accounts.md), for characters that are saved to it, so that every device has them. Each is a row of its own in the `answers` table, so changing one never undoes another that was changed elsewhere. `saved-answers.ts` loads and saves them for a page, and `answers.server.ts` is the part for the database, which only needs to know whose character it is. Answers that a version does not know are skipped.
+
+`use-answers.ts` gives them to the page. While the character is not in an account, they are held in the browser tab, so that they are still there after logging in. Once the character is saved, they move to the account.
 
 ## Inside
 
+- `item-hints.ts` has what can be suggested for an item that is still carried. It only has what is clear for any account, such as planting seeds. For the rest only the player knows.
 - `pack.ts` gathers a setup from every storage and packs the rest: tradeable items in the looting bag, the rest in the inventory, and food in what is left. For an unsafe activity that includes everything in a deathbank. It also puts whatever is not in the setup in storages that take it: the costume room, STASH units, the pickaxe statue at the Tombs of Amascut and the LMS coffer. What is left and would take a slot is left behind if the house already has one or it is easy to replace. Worn Moon and Barrows armour is repaired to go in the bag, if there is room and enough coins. The Horn of Plenty and weapons that hold revenant ether are uncharged for it, if there is also room for the feathers or ether that come out. It also counts what is inside the rune pouch, seed box and herb sack: runes that are swapped out of the pouch need a slot, and loose seeds go in the box while it has room. A player can list items to leave behind (`drop`), sell first (`sell`) or bring anyway (`keep`). Runes that no storage has are bought first, if a shop always has them.
 - `check.ts` goes through a step move by move and lists everything that is wrong with it, such as an untradeable item in the bag, a piece taken out of a STASH unit without the rest, or a deathbank that an unsafe death would lose.
 - `storages.ts` is what both of them move items around in.

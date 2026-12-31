@@ -1,0 +1,219 @@
+import { useId, type ReactNode } from "react";
+import { Button } from "@/components/ui/button";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { OptionSelect } from "../../shared/shell";
+import type { ActivityAnswer, AnswerChange, Answers } from "./answers";
+import { grinds, type GrindName } from "./grinds";
+import { NumberField } from "./number-field";
+import { styles } from "./supplies";
+
+const styleNames = { melee: "Melee", ranged: "Ranged", magic: "Magic" };
+
+function Row({
+  label,
+  hint,
+  htmlFor,
+  children,
+}: {
+  label: string;
+  hint?: string;
+  /** The control that the label is of, if there is just one that takes it. */
+  htmlFor?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="planner-row">
+      <div>
+        {htmlFor ? <label htmlFor={htmlFor}>{label}</label> : <b>{label}</b>}
+        {hint && <p>{hint}</p>}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+/** A choice that can also be left open. */
+function Choice<T extends string>({
+  label,
+  options,
+  value,
+  onChange,
+}: {
+  label: string;
+  options: Record<T, string>;
+  value?: T;
+  onChange: (value?: T) => void;
+}) {
+  const keys = Object.keys(options) as T[];
+  return (
+    <OptionSelect
+      label={label}
+      options={[
+        { value: "", label: "Not answered", muted: true },
+        ...keys.map((key) => ({ value: key, label: options[key] })),
+      ]}
+      value={value ?? ""}
+      onChange={(next) => onChange(keys.find((key) => key === next))}
+    />
+  );
+}
+
+/** What only the player knows about the grind itself. */
+export function GoalTab({
+  goal,
+  own,
+  setOwn,
+  answers,
+  change,
+  kills,
+  setKills,
+  unchecked,
+}: {
+  goal: GrindName;
+  own: ActivityAnswer;
+  setOwn: (changes: Partial<ActivityAnswer>) => void;
+  answers: Answers;
+  change: (...changes: AnswerChange[]) => void;
+  kills?: number;
+  setKills: (kills?: number) => void;
+  /** Whether levels and quests are not known. */
+  unchecked: boolean;
+}) {
+  const id = useId();
+  const { rate, task } = grinds[goal];
+  const using = own.styles ?? [];
+  const { unsafeDeathpiles, deathpileHours } = answers;
+  return (
+    <ScrollArea className="pane-scroll">
+      <div className="planner-form">
+        <p className="planner-note">
+          {goal} is the only goal so far.
+          {unchecked &&
+            " This character isn't on RuneProfile, so levels and quests aren't checked."}
+        </p>
+        <h2 className="log-title osrs-text-bold">Your grind</h2>
+        <Row label="How many do you want to kill?" htmlFor={id + "kills"}>
+          <NumberField
+            id={id + "kills"}
+            value={kills}
+            placeholder="Any"
+            min={1}
+            whole
+            onChange={setKills}
+          />
+        </Row>
+        <Row
+          label="How many do you kill in an hour?"
+          hint={`The wiki says ${rate.perHour} with ${rate.with}.`}
+          htmlFor={id + "rate"}
+        >
+          <NumberField
+            id={id + "rate"}
+            value={own.killsAnHour}
+            placeholder={String(rate.perHour)}
+            min={0.1}
+            onChange={(killsAnHour) => setOwn({ killsAnHour })}
+          />
+        </Row>
+        <Row label="How long is a trip, in minutes?" htmlFor={id + "trip"}>
+          <NumberField
+            id={id + "trip"}
+            value={own.tripMinutes}
+            placeholder="Not sure"
+            min={1}
+            onChange={(tripMinutes) => setOwn({ tripMinutes })}
+          />
+        </Row>
+        {task && (
+          <Row
+            label={`Are they your Slayer task (${task.name.toLowerCase()})?`}
+          >
+            <Choice
+              label="Slayer task"
+              options={{
+                always: "Always",
+                sometimes: "Sometimes",
+                never: "Never",
+              }}
+              value={own.onTask}
+              onChange={(onTask) => setOwn({ onTask })}
+            />
+          </Row>
+        )}
+        <Row
+          label="Which styles do you use?"
+          hint="The planner brings a boost for each, and prayer potions."
+        >
+          <div className="planner-choices">
+            {styles.map((style) => (
+              <Button
+                key={style}
+                size="sm"
+                aria-pressed={using.includes(style)}
+                onClick={() => {
+                  const next = styles.filter((other) =>
+                    other === style
+                      ? !using.includes(other)
+                      : using.includes(other),
+                  );
+                  setOwn({ styles: next.length ? next : undefined });
+                }}
+              >
+                {styleNames[style]}
+              </Button>
+            ))}
+          </div>
+        </Row>
+        <Row
+          label="Is a damage prayer on the whole time?"
+          hint="Such as Piety. It decides how many prayer potions you need."
+        >
+          <Choice
+            label="Damage prayer"
+            options={{ always: "The whole time", partly: "Part of the time" }}
+            value={own.damagePrayer}
+            onChange={(damagePrayer) => setOwn({ damagePrayer })}
+          />
+        </Row>
+        <h2 className="log-title osrs-text-bold">Deathpiles</h2>
+        <Row
+          label="Can you leave items in a deathpile at unsafe bosses?"
+          hint="If you die there, you could lose the pile."
+        >
+          <Choice
+            label="Deathpiles at unsafe bosses"
+            options={{ yes: "Yes", no: "No" }}
+            value={
+              unsafeDeathpiles === undefined
+                ? undefined
+                : unsafeDeathpiles
+                  ? "yes"
+                  : "no"
+            }
+            onChange={(answer) =>
+              change({
+                about: "unsafeDeathpiles",
+                answer: answer ? answer === "yes" : null,
+              })
+            }
+          />
+        </Row>
+        <Row
+          label="For grinds of up to how many hours?"
+          hint="Counts for every deathpile. 0 means never."
+          htmlFor={id + "hours"}
+        >
+          <NumberField
+            id={id + "hours"}
+            value={deathpileHours}
+            placeholder="Any"
+            min={0}
+            onChange={(hours) =>
+              change({ about: "deathpileHours", answer: hours ?? null })
+            }
+          />
+        </Row>
+      </div>
+    </ScrollArea>
+  );
+}
