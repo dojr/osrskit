@@ -53,18 +53,73 @@ const slotNames: Record<WornSlot, string> = {
 };
 const nameOf = (id: number) => items.get(id)?.name ?? "Item " + id;
 
+type Brought = NonNullable<ActivityAnswer["bring"]>;
+
+/** Items to bring, with how many of each. */
+function BringList({
+  list,
+  onChange,
+}: {
+  list: Brought;
+  onChange: (next: Brought) => void;
+}) {
+  return (
+    <ul className="planner-bring">
+      {list.map(({ id, quantity }) => (
+        <li key={id}>
+          <ItemSlot>
+            <Sprite id={String(id)} />
+          </ItemSlot>
+          <span>{nameOf(id)}</span>
+          <NumberField
+            label={"How many: " + nameOf(id)}
+            value={quantity}
+            min={1}
+            whole
+            onChange={(quantity = 1) =>
+              onChange(
+                list.map((other) =>
+                  other.id === id ? { id, quantity } : other,
+                ),
+              )
+            }
+          />
+          <Button
+            size="sm"
+            aria-label={"Don't bring " + nameOf(id)}
+            onClick={() => onChange(list.filter((other) => other.id !== id))}
+          >
+            Remove
+          </Button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /** What is worn and brought for the grind. */
 export function GearTab({
   worn,
   bring,
   custom,
+  potions,
+  customPotions,
+  styled,
+  food,
   owned,
   setOwn,
 }: {
   worn: number[];
-  bring: NonNullable<ActivityAnswer["bring"]>;
+  bring: Brought;
   /** Whether it was picked here, rather than being what is worn now. */
   custom: boolean;
+  potions: Brought;
+  /** Whether they were changed here, rather than going by the styles. */
+  customPotions: boolean;
+  /** Whether they said which styles they use. */
+  styled: boolean;
+  /** Slots that all of this leaves for food. Below zero if it doesn't fit. */
+  food: number;
   owned: Map<number, OwnedItem>;
   setOwn: (changes: Partial<ActivityAnswer>) => void;
 }) {
@@ -85,8 +140,10 @@ export function GearTab({
     });
     setOwn({ worn: id === undefined ? rest : [...rest, id] });
   }
-  const setBring = (next: typeof bring) =>
+  const setBring = (next: Brought) =>
     setOwn({ bring: next.length ? next : undefined });
+  const setPotions = (next: Brought) =>
+    setOwn({ potions: next.map(({ id, quantity }) => ({ id, quantity })) });
 
   return (
     <ScrollArea className="pane-scroll">
@@ -140,42 +197,10 @@ export function GearTab({
         <section>
           <h2 className="log-title osrs-text-bold">Also bring</h2>
           {bring.length ? (
-            <ul className="planner-bring">
-              {bring.map(({ id, quantity }) => (
-                <li key={id}>
-                  <ItemSlot>
-                    <Sprite id={String(id)} />
-                  </ItemSlot>
-                  <span>{nameOf(id)}</span>
-                  <NumberField
-                    label={"How many: " + nameOf(id)}
-                    value={quantity}
-                    min={1}
-                    whole
-                    onChange={(quantity = 1) =>
-                      setBring(
-                        bring.map((other) =>
-                          other.id === id ? { id, quantity } : other,
-                        ),
-                      )
-                    }
-                  />
-                  <Button
-                    size="sm"
-                    aria-label={"Don't bring " + nameOf(id)}
-                    onClick={() =>
-                      setBring(bring.filter((other) => other.id !== id))
-                    }
-                  >
-                    Remove
-                  </Button>
-                </li>
-              ))}
-            </ul>
+            <BringList list={bring} onChange={setBring} />
           ) : (
             <p className="planner-note">
               Weapons to switch to, a heart, runes or anything else you need.
-              Potions are added for the styles you picked.
             </p>
           )}
           <Button
@@ -185,6 +210,31 @@ export function GearTab({
           >
             Add an item
           </Button>
+          <h2 className="log-title osrs-text-bold">Potions</h2>
+          {potions.length > 0 && (
+            <BringList list={potions} onChange={setPotions} />
+          )}
+          <p className="planner-note">
+            {potions.length > 0
+              ? (customPotions
+                  ? "These are your own amounts."
+                  : "Suggested for the styles you picked. Change them if you need more or less.") +
+                (food > 0
+                  ? ` They leave ${food} ${food === 1 ? "slot" : "slots"} for food.`
+                  : food === 0
+                    ? " They leave no slots for food."
+                    : ` There ${food === -1 ? "is 1 slot" : `are ${-food} slots`} too few.`)
+              : customPotions
+                ? "You're not bringing any potions."
+                : styled
+                  ? "There's no room for potions, or you have none for your styles."
+                  : "Pick your styles under 1. Goal to get potions suggested."}
+          </p>
+          {customPotions && (
+            <Button size="sm" onClick={() => setOwn({ potions: undefined })}>
+              Use suggested potions
+            </Button>
+          )}
         </section>
       </div>
       <ItemPicker
@@ -192,7 +242,9 @@ export function GearTab({
         close={() => setPicking(undefined)}
         owned={[...owned.values()].filter(({ id, slot }) =>
           picking === "bring"
-            ? !bring.some((other) => other.id === id)
+            ? ![...bring, ...(customPotions ? potions : [])].some(
+                (other) => other.id === id,
+              )
             : slot === picking,
         )}
         pick={(id) => {

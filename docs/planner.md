@@ -4,7 +4,7 @@ The planner works out what an Ultimate Ironman can carry for a goal, and what to
 
 ## The page
 
-`/planner` asks about one grind in four tabs. **Goal** has how many kills are left, how fast they are, how long trips take and when deathpiles are fine. **Gear** has what is worn and brought. **Items** goes through everything that would still be carried, and shows what the inventory and looting bag would look like. **Routes** compares going now with using things up first. Each answer is used right away. The tab, the number of kills and the route that is shown are in the address.
+`/planner` asks about one grind in four tabs. **Goal** has how many kills are left, how fast they are, how long trips take and when deathpiles are fine. **Gear** has what is worn and brought, and the potions, which are suggested until the player changes one. **Items** goes through everything that would still be carried, and shows what the inventory and looting bag would look like. **Routes** compares going now with using things up first. Each answer is used right away. The tab, the number of kills and the route that is shown are in the address.
 
 It runs in the browser, with the character that is open in the Storage Log and what [RuneProfile](character.md) knows about them. No model is asked. For anyone but an Ultimate Ironman it says that it can't help yet.
 
@@ -43,7 +43,7 @@ A test follows every import from here and fails if one needs more than Zod. It l
 
 Some things only the player knows: what they want to do with an item, how many they kill in an hour, how long their trips are, whether a damage prayer is always on and when deathpiles are fine. `answers.ts` has what can be answered. An item can be something to `keep`, `use` up, `store` or `discard`, with a reason in the player's own words. `suggest` brings along what they keep, without putting it away, and leaves behind what they discard, also if it is in the looting bag now. `check` rejects a plan that throws away or sells something they keep. A setup can still keep something this once that they would discard. What they want to use up comes along until then, and `how` says which way if there are several. `store` says what they want, but the planner puts away whatever has a place either way.
 
-For a grind they can also answer what they wear and bring, which styles they use and whether it is their Slayer task. The page makes its setup from those. The task is only kept for now, as the time does not depend on it yet.
+For a grind they can also answer what they wear and bring, which potions, which styles they use and whether it is their Slayer task. `potions` has all of them, so nothing is added to it for the styles, and every route brings the same ones. The page makes its setup from those. The task is only kept for now, as the time does not depend on it yet.
 
 Two answers are about deathpiles, on top of the limit for how long a trip can be. `deathpileHours` is how long a whole grind can take for them to be fine, whether it is safe or not. It counts every step of a plan that does the same grind, so splitting a long one up does not get around it, and a plan has to say how many kills it is for. Without an answer there is no limit, and with 0 they are turned off. `unsafeDeathpiles` also has to be on for grinds that are not safe.
 

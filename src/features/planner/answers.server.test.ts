@@ -56,6 +56,7 @@ test("changes the answers that it is given and leaves the others", async () => {
         styles: ["melee", "magic"],
         worn: [4151],
         bring: [{ id: 385, quantity: 2 }],
+        potions: [],
       },
     },
     { about: "unsafeDeathpiles", answer: false },
@@ -80,6 +81,7 @@ test("changes the answers that it is given and leaves the others", async () => {
         styles: ["melee", "magic"],
         worn: [4151],
         bring: [{ id: 385, quantity: 2 }],
+        potions: [],
       },
     },
     items: {

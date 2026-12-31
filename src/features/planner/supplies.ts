@@ -16,16 +16,13 @@ import type { Stack, Storages } from "./storages.ts";
 export const styles = ["melee", "ranged", "magic"] as const;
 export type Style = (typeof styles)[number];
 
-/** What raises the levels of a style, the best first. A heart is not used up. */
+/** These are not used up, so one is enough for any number of trips. */
+export const hearts = ["Saturated heart", "Imbued heart"];
+/** What raises the levels of a style, the best first. */
 export const boosts: Record<Style, string[]> = {
   melee: ["Divine super combat potion(4)", "Super combat potion(4)"],
   ranged: ["Divine ranging potion(4)", "Ranging potion(4)"],
-  magic: [
-    "Saturated heart",
-    "Imbued heart",
-    "Divine magic potion(4)",
-    "Magic potion(4)",
-  ],
+  magic: [...hearts, "Divine magic potion(4)", "Magic potion(4)"],
 };
 export const regeneration = "Prayer regeneration potion(4)";
 /** Not blighted ones, as those only work in the Wilderness. */
