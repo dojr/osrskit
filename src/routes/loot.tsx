@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowLeftRight, ChevronDown } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { z } from "zod";
 import { useShallow } from "zustand/react/shallow";
 import { optionalAlchParam, optionalNonEmptyParam } from "../shared/schemas";
@@ -63,8 +63,15 @@ import {
   useLoot,
 } from "../features/loot/loot-state";
 import {
+  statsTab,
+  statsViews,
+  type StatsView,
+} from "../features/loot/loot-log";
+import { LootStats } from "../features/loot/loot-stats";
+import {
   LootView,
   SourceTable,
+  ValueToggle,
   type LootSearch,
 } from "../features/loot/loot-view";
 import { findPlayer } from "../features/storage/players";
@@ -80,11 +87,17 @@ import {
 import { fmt } from "../features/storage/storage";
 import "../features/storage/storage-log.css";
 import "../features/loot/loot.css";
+import "../features/loot/loot-stats.css";
 
 const lootTabKeys = Object.keys(lootTabs) as [LootTab, ...LootTab[]];
+const statsViewKeys = Object.keys(statsViews) as [StatsView, ...StatsView[]];
 const lootSearchSchema = z.object({
   character: optionalNonEmptyParam,
-  tab: z.enum(lootTabKeys).optional().catch(undefined),
+  tab: z
+    .enum([...lootTabKeys, statsTab])
+    .optional()
+    .catch(undefined),
+  view: z.enum(statsViewKeys).optional().catch(undefined),
   /** A source's ID, or `allItems`. */
   source: optionalNonEmptyParam,
   sort: optionalNonEmptyParam,
@@ -215,7 +228,13 @@ function LootPage() {
   const tabs = (Object.keys(lootTabs) as LootTab[]).filter((key) =>
     everything.some((entry) => entry.tab === key),
   );
-  const tab = search.tab && tabs.includes(search.tab) ? search.tab : undefined;
+  const tab = tabs.find((key) => key === search.tab);
+  const onStats = search.tab === statsTab;
+  const tabLinks: [LootSearch["tab"], string][] = [
+    [undefined, "All"],
+    ...tabs.map((key): [LootTab, string] => [key, lootTabs[key].label]),
+    [statsTab, "Stats"],
+  ];
   const sort =
     lootSorts.find(({ value }) => value === search.sort)?.value ?? "value";
   const itemSort =
@@ -241,6 +260,16 @@ function LootPage() {
     items: search.items,
     value: search.value,
   };
+
+  const change = (next: LootSearch) =>
+    navigate({ search: (current) => ({ ...current, ...next }) });
+  const valueToggle = (value: number) => (
+    <ValueToggle
+      value={value}
+      by={by}
+      toggle={() => void change({ value: by === "alch" ? undefined : "alch" })}
+    />
+  );
 
   const term = query.trim().toLowerCase();
   const matches = (name: string) => name.toLowerCase().includes(term);
@@ -311,8 +340,6 @@ function LootPage() {
     setQuery("");
     void navigate({ search: { ...kept, source: source || undefined } });
   };
-  const change = (next: LootSearch) =>
-    navigate({ search: (current) => ({ ...current, ...next }) });
 
   return (
     <Shell
@@ -340,7 +367,12 @@ function LootPage() {
                 );
                 if (open) void showPlayer(open.id);
                 void navigate({
-                  search: { ...kept, tab: undefined, character: key },
+                  search: {
+                    ...kept,
+                    tab: onStats ? statsTab : undefined,
+                    view: onStats ? search.view : undefined,
+                    character: key,
+                  },
                 });
               }}
             />
@@ -424,124 +456,129 @@ function LootPage() {
         />
       )}
       <nav className="osrs-tabs-list tab-row" aria-label="Loot categories">
-        {[undefined, ...tabs].map((key) => (
-          <Link
-            key={key ?? "all"}
-            className={tabClass}
-            to="/loot"
-            search={{ ...kept, tab: key }}
-            aria-current={tab === key ? "page" : undefined}
-            data-active={tab === key || undefined}
-            onClick={() => setQuery("")}
-          >
-            {key ? lootTabs[key].label : "All"}
-          </Link>
-        ))}
+        {tabLinks.map(([key, label]) => {
+          const current = key === (onStats ? statsTab : tab);
+          return (
+            <Link
+              key={label}
+              className={tabClass}
+              to="/loot"
+              search={{ ...kept, tab: key }}
+              aria-current={current ? "page" : undefined}
+              data-active={current || undefined}
+              onClick={() => setQuery("")}
+            >
+              {label}
+            </Link>
+          );
+        })}
       </nav>
-      <Panes
-        label="Loot sources"
-        list={
-          <div className="osrs-list" key={tab ?? "all"}>
-            {options.map((option) => (
-              <Link
-                key={option.value}
-                className="osrs-list-item"
-                to="/loot"
-                search={{ ...kept, source: option.value || undefined }}
-                aria-current={option.value === selected ? "page" : undefined}
-                data-selected={option.value === selected || undefined}
-                onClick={() => setQuery("")}
-              >
-                {option.label}
-              </Link>
-            ))}
-          </div>
-        }
-        picker={
-          <OptionSelect
-            className="pane-picker"
-            label="Loot source"
-            options={options}
-            value={selected}
-            onChange={select}
-          />
-        }
-      >
-        <PaneHeading
-          title={
-            entry?.name ??
-            (tab ? lootTabs[tab].label : "All loot") +
-              (combined ? " - All items" : "")
-          }
-          stats={stats}
-          tools={
-            <div className="pane-tools">
-              <PageSearch
-                label={overview ? "Search sources and items" : "Search items"}
-                value={query}
-                onChange={setQuery}
-              />
-              <div className="sort-row">
-                <span>Sort:</span>
-                {overview ? (
-                  <OptionSelect
-                    label="Sort sources by"
-                    options={[...lootSorts]}
-                    value={sort}
-                    onChange={(sort) => change({ sort })}
-                  />
-                ) : (
-                  <OptionSelect
-                    label="Sort items by"
-                    options={[...itemSorts]}
-                    value={itemSort}
-                    onChange={(items) => change({ items })}
-                  />
-                )}
-              </div>
+      {onStats ? (
+        <LootStats
+          key={"stats/" + character}
+          character={character}
+          entries={everything}
+          find={find}
+          by={by}
+          toggle={valueToggle}
+          name={loot.characters[hash] && label}
+          view={search.view ?? "records"}
+          search={{ ...kept, tab: statsTab }}
+          select={(view) => void change({ view })}
+        />
+      ) : (
+        <Panes
+          label="Loot sources"
+          list={
+            <div className="osrs-list" key={tab ?? "all"}>
+              {options.map((option) => (
+                <Link
+                  key={option.value}
+                  className="osrs-list-item"
+                  to="/loot"
+                  search={{ ...kept, source: option.value || undefined }}
+                  aria-current={option.value === selected ? "page" : undefined}
+                  data-selected={option.value === selected || undefined}
+                  onClick={() => setQuery("")}
+                >
+                  {option.label}
+                </Link>
+              ))}
             </div>
           }
+          picker={
+            <OptionSelect
+              className="pane-picker"
+              label="Loot source"
+              options={options}
+              value={selected}
+              onChange={select}
+            />
+          }
         >
-          <button
-            className="value-toggle"
+          <PaneHeading
             title={
-              by === "alch"
-                ? "Show Grand Exchange value"
-                : "Show high alch value"
+              entry?.name ??
+              (tab ? lootTabs[tab].label : "All loot") +
+                (combined ? " - All items" : "")
             }
-            onClick={() =>
-              change({ value: by === "alch" ? undefined : "alch" })
+            stats={stats}
+            tools={
+              <div className="pane-tools">
+                <PageSearch
+                  label={overview ? "Search sources and items" : "Search items"}
+                  value={query}
+                  onChange={setQuery}
+                />
+                <div className="sort-row">
+                  <span>Sort:</span>
+                  {overview ? (
+                    <OptionSelect
+                      label="Sort sources by"
+                      options={[...lootSorts]}
+                      value={sort}
+                      onChange={(sort) => change({ sort })}
+                    />
+                  ) : (
+                    <OptionSelect
+                      label="Sort items by"
+                      options={[...itemSorts]}
+                      value={itemSort}
+                      onChange={(items) => change({ items })}
+                    />
+                  )}
+                </div>
+              </div>
             }
           >
-            {by === "alch" ? "High alch" : "GE value"}: <b>{fmt(value)} GP</b>
-            <ArrowLeftRight aria-hidden />
-          </button>
-        </PaneHeading>
-        {!overview ? (
-          <LootView
-            key={JSON.stringify([character, tab, selected])}
-            items={items}
-            entry={entry}
-            count={count}
-            character={loot.characters[hash] ?? ""}
-            find={find}
-            by={by}
-            searching={!!term}
-          />
-        ) : shownEntries.length ? (
-          <ScrollArea className="pane-scroll" key={tab ?? "all"}>
-            <SourceTable
-              entries={shownEntries}
-              by={by}
+            {valueToggle(value)}
+          </PaneHeading>
+          {!overview ? (
+            <LootView
+              key={JSON.stringify([character, tab, selected])}
+              items={items}
+              entry={entry}
               count={count}
-              search={kept}
-              open={() => setQuery("")}
+              character={loot.characters[hash] ?? ""}
+              find={find}
+              by={by}
+              searching={!!term}
             />
-          </ScrollArea>
-        ) : (
-          <div className="empty">No matching sources</div>
-        )}
-      </Panes>
+          ) : shownEntries.length ? (
+            <ScrollArea className="pane-scroll" key={tab ?? "all"}>
+              <SourceTable
+                entries={shownEntries}
+                by={by}
+                count={count}
+                search={kept}
+                open={() => setQuery("")}
+              />
+            </ScrollArea>
+          ) : (
+            <div className="empty">No matching sources</div>
+          )}
+        </Panes>
+      )}
     </Shell>
   );
 }
