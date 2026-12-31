@@ -11,6 +11,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { items } from "../../shared/items";
 import { PaneHeading, tabClass } from "../../shared/shell";
+import { localDay, useNow } from "../../shared/time";
 import { showAccount } from "../account/account";
 import { useProfileCharacter, useRuneProfile } from "../character/runeprofile";
 import type { Export } from "../storage/export-file";
@@ -86,6 +87,7 @@ export function PlannerPage({
   const account = useMemo(() => profile && accountFacts(profile), [profile]);
   const { answers, saved, loggedIn, change, problem, retry } =
     useAnswers(character);
+  const today = localDay(useNow());
   // Working out a plan takes a moment, which must not hold up the buttons.
   const settled = useDeferredValue(answers);
   const observed = useMemo(() => openPlanner({ from }).observed(), [from]);
@@ -253,6 +255,7 @@ export function PlannerPage({
         {!search.tab ? (
           <GoalTab
             goal={goal}
+            today={today}
             estimate={rate}
             own={own}
             setOwn={setOwn}
@@ -287,6 +290,7 @@ export function PlannerPage({
               setup={setup}
               account={account}
               answers={settled ?? answers}
+              today={today}
               search={search}
             />
           </Suspense>

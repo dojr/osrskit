@@ -26,6 +26,7 @@ function compare({
   kills = 550,
   styles,
   levels = account.levels,
+  today,
   ...more
 }: {
   has: Record<string, number>;
@@ -35,7 +36,8 @@ function compare({
   kills?: number | null;
   styles?: ("melee" | "magic")[];
   levels?: AccountFacts["levels"];
-} & Pick<Answers, "unsafeDeathpiles" | "deathpileHours">) {
+  today?: string;
+} & Pick<Answers, "unsafeDeathpiles" | "deathpileHours" | "hoursADay">) {
   const answers: Answers = {
     ...more,
     activities: { [demons]: { killsAnHour: 55, ...own } },
@@ -76,7 +78,7 @@ function compare({
     ...(kills !== null && { kills }),
     styles,
   });
-  return compareRoutes({ planner, setup, account: facts, answers });
+  return compareRoutes({ planner, setup, account: facts, answers, today });
 }
 const ids = ({ routes }: Compared) => routes.map(({ id }) => id);
 const route = ({ routes }: Compared, id: string) => {
@@ -249,4 +251,32 @@ test("brings the same heart on every trip", () => {
     ["Imbued heart"],
   );
   assert.deepEqual(short, []);
+});
+
+test("says on which day each route is done", () => {
+  const seeds = {
+    has: { "Irit seed": 100 },
+    use: { "Irit seed": undefined },
+    own: { deadline: "2027-01-03" },
+    today: "2026-12-31",
+  };
+  const compared = compare({ ...seeds, hoursADay: 3 });
+  const now = route(compared, "now").schedule!;
+  // 10 hours take 4 days of 3.
+  assert.deepEqual([now.days, now.done], [4, "2027-01-03"]);
+  assert.deepEqual(now.deadline, { spare: 0 });
+  // The seeds need more than the few minutes that planting takes.
+  const full = route(compared, "full");
+  assert.ok(full.schedule!.growing! > full.hours.prep / 3);
+  assert.ok(full.schedule!.deadline!.spare < 0);
+
+  assert.equal(route(compare(seeds), "now").schedule!.hoursADay, 2);
+  assert.equal(
+    route(compare({ ...seeds, kills: null }), "now").schedule,
+    undefined,
+  );
+  assert.equal(
+    route(compare({ ...seeds, today: undefined }), "now").schedule,
+    undefined,
+  );
 });

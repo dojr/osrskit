@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { reportBrowserError } from "../../monitoring/report.browser";
+import { localDay } from "../../shared/time";
 import { writeBackup } from "./loot-backup";
 import type { LootFile } from "./loot-files";
 import {
@@ -115,7 +116,7 @@ export async function downloadLoot() {
     link.href = url;
     // Sweden writes dates as 2026-12-24, in the local time zone.
     link.download =
-      "osrskit-loot-" + new Date().toLocaleDateString("sv-SE") + ".json";
+      "osrskit-loot-" + localDay(Date.now()) + ".json";
     link.click();
     // Some browsers only start reading it after the click.
     setTimeout(() => URL.revokeObjectURL(url), 60_000);

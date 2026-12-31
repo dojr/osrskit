@@ -2,11 +2,14 @@ import { useId, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { OptionSelect } from "../../shared/shell";
+import { DateField } from "./date-field";
 import type { ActivityAnswer, AnswerChange, Answers } from "./answers";
 import { grinds, type Grind, type GrindName } from "./grinds";
 import { NumberField } from "./number-field";
 import type { Rate } from "./rate";
+import { daysUntil, usualHoursADay } from "./schedule";
 import { styles, usualReset } from "./supplies";
+import { timeText } from "./use-details";
 
 const styleNames = { melee: "Melee", ranged: "Ranged", magic: "Magic" };
 
@@ -75,6 +78,7 @@ function rateHint({ rate }: Grind, estimate?: Rate) {
 /** What only the player knows about the grind itself. */
 export function GoalTab({
   goal,
+  today,
   estimate,
   own,
   setOwn,
@@ -85,6 +89,8 @@ export function GoalTab({
   unchecked,
 }: {
   goal: GrindName;
+  /** Such as "2027-01-24". */
+  today: string;
   /** Nothing if there is none for these answers. */
   estimate?: Rate;
   own: ActivityAnswer;
@@ -100,7 +106,10 @@ export function GoalTab({
   const grind = grinds[goal];
   const { rate, task } = grind;
   const using = own.styles ?? [];
-  const { unsafeDeathpiles, deathpileHours } = answers;
+  const { unsafeDeathpiles, deathpileHours, hoursADay } = answers;
+  const daysLeft = own.deadline
+    ? daysUntil(own.deadline, today) + 1
+    : undefined;
   return (
     <ScrollArea className="pane-scroll">
       <div className="planner-form">
@@ -118,6 +127,38 @@ export function GoalTab({
             min={1}
             whole
             onChange={setKills}
+          />
+        </Row>
+        <Row label="How many hours a day do you play?" htmlFor={id + "day"}>
+          <NumberField
+            id={id + "day"}
+            value={hoursADay}
+            placeholder={String(usualHoursADay)}
+            min={0.1}
+            max={24}
+            onChange={(hours) =>
+              change({ about: "hoursADay", answer: hours ?? null })
+            }
+          />
+        </Row>
+        <Row
+          label="When do you want to be done?"
+          hint={
+            daysLeft === undefined
+              ? undefined
+              : daysLeft < 1
+                ? "That day has passed."
+                : daysLeft === 1
+                  ? "That's today."
+                  : `That's ${daysLeft} days including today, or about ${timeText(daysLeft * (hoursADay ?? usualHoursADay))}.`
+          }
+          htmlFor={id + "deadline"}
+        >
+          <DateField
+            id={id + "deadline"}
+            value={own.deadline}
+            min={today}
+            onChange={(deadline) => setOwn({ deadline })}
           />
         </Row>
         <Row

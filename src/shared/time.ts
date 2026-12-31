@@ -43,6 +43,10 @@ export function useNow() {
   return now;
 }
 
+/** The day it is on the viewer's own calendar, such as "2027-01-24". */
+export const localDay = (now: number) =>
+  new Date(now).toLocaleDateString("sv-SE");
+
 const inUnits = (count: number, unit: "minute" | "hour") =>
   count.toLocaleString("en", { style: "unit", unit, unitDisplay: "long" });
 /** Time until then, such as "30 minutes left". */

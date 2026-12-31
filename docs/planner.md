@@ -4,7 +4,7 @@ The planner works out what an Ultimate Ironman can carry for a goal, and what to
 
 ## The page
 
-`/planner` asks about one grind in four tabs. **Goal** has how many kills are left, how fast they are, how long trips take and when deathpiles are fine. **Gear** has what is worn and brought, and the potions, which are suggested until the player changes one. **Items** goes through everything that would still be carried, and shows what the inventory and looting bag would look like. **Routes** compares going now with using things up first. Each answer is used right away. The tab, the number of kills and the route that is shown are in the address.
+`/planner` asks about one grind in four tabs. **Goal** has how many kills are left, how fast they are, how long trips take, how many hours a day they play, when they want to be done and when deathpiles are fine. **Gear** has what is worn and brought, and the potions, which are suggested until the player changes one. **Items** goes through everything that would still be carried, and shows what the inventory and looting bag would look like. **Routes** compares going now with using things up first. Each answer is used right away. The tab, the number of kills and the route that is shown are in the address.
 
 It runs in the browser, with the character that is open in the Storage Log and what [RuneProfile](character.md) knows about them. No model is asked. For anyone but an Ultimate Ironman it says that it can't help yet.
 
@@ -84,6 +84,8 @@ The facts are in `prep-facts.json`, which `npm run prep-facts` takes from the wi
 `waiting` has what they want to use up that no route has, because no way is chosen or the character can't do it yet.
 
 The time of a route is its prep, the grind and the time between trips. That last one takes `resetMinutes` from the answers for each, or 5 minutes, which is a guess. Every `restockTrips` trips it takes `restockMinutes` more, such as to fill a chugging barrel and cook fish. Without both of those answers no restock is counted. Trips are only counted if the player said how long theirs are, as monsters drop supplies too and potions alone would make them look far too short. Their answer is about how it is now. A route that brings more prayer potions gets trips that are longer by as much as the potions last longer.
+
+`schedule.ts` turns that into the day that a route is done. The time goes by `hoursADay` from the answers, or 2 hours, with today as the first day. Seeds of the same kind of patch wait for each other to grow, so the prep takes at least that many days, however few hours the planting is. The player's `deadline` for a grind is the last day that is in time. If a route is late, `deadline.hoursADay` is what would be enough. `compareRoutes` only does this if the caller says what day it is, as that depends on where the player is.
 
 `short` has the potions that all trips together need more of than there are. How long the prep takes is at least that much if `unknown` has anything in it.
 

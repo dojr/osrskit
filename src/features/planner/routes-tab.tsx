@@ -3,6 +3,7 @@ import { useMemo, type ReactNode } from "react";
 import { buttonVariants } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import type { PlannerSearch } from "../../routes/planner";
+import { formatUtcMediumDate } from "../../shared/time";
 import { fmt } from "../storage/storage";
 import type { AccountFacts } from "./account-facts";
 import type { Answers } from "./answers";
@@ -44,6 +45,27 @@ function verdict({ hours }: Route, now: Route) {
   );
 }
 
+const dayText = (days: number) => `${fmt(days)} ${days === 1 ? "day" : "days"}`;
+
+/** Whether it is done by the day that the player wants. */
+function inTime({ schedule }: Route) {
+  if (!schedule?.deadline) return;
+  const { atLeast, deadline, hoursADay } = schedule;
+  const { spare, hoursADay: enough } = deadline;
+  if (spare < 0)
+    return (
+      `${atLeast ? "At least " : ""}${dayText(-spare)} too late. ` +
+      (enough
+        ? `It takes ${atLeast ? "at least" : "about"} ${timeText(enough)} a day to make it.`
+        : "You can't make it, however long you play.")
+    );
+  if (atLeast)
+    return spare
+      ? `In time if the rest of the prep takes less than ${timeText(spare * hoursADay)}.`
+      : "Not in time with the rest of the prep.";
+  return spare ? `In time, with ${dayText(spare)} to spare.` : "Just in time.";
+}
+
 function Card({
   route,
   now,
@@ -55,7 +77,8 @@ function Card({
   search: PlannerSearch;
   shown: boolean;
 }) {
-  const { id, hours, trip, experience, suggested, prep, short } = route;
+  const { id, hours, schedule, trip, experience, suggested, prep, short } =
+    route;
   const { room } = suggested;
   const rows: [string, ReactNode][] = [
     ...(hours.total !== undefined
@@ -63,6 +86,15 @@ function Card({
           [
             "In all",
             (hours.unknown.length ? "over " : "about ") + timeText(hours.total),
+          ] as [string, ReactNode],
+        ]
+      : []),
+    ...(schedule
+      ? [
+          [
+            "Done",
+            (schedule.atLeast ? "after " : "around ") +
+              formatUtcMediumDate(new Date(schedule.done)),
           ] as [string, ReactNode],
         ]
       : []),
@@ -91,7 +123,12 @@ function Card({
       : []),
     ["Free slots", room.now < 0 ? `${-room.now} too few` : room.now],
   ];
-  const line = route === now ? undefined : verdict(route, now);
+  const lines = [
+    inTime(route),
+    route === now ? undefined : verdict(route, now),
+    schedule?.growing &&
+      `The seeds take about ${dayText(schedule.growing)} to plant, as they have to grow in between.`,
+  ].filter((line) => line !== undefined);
   return (
     <li className="planner-route" data-shown={shown || undefined}>
       <h2 className="osrs-text-bold">{names[id]}</h2>
@@ -104,7 +141,9 @@ function Card({
           </div>
         ))}
       </dl>
-      {line && <p>{line}</p>}
+      {lines.map((line) => (
+        <p key={line}>{line}</p>
+      ))}
       {experience.length > 0 && (
         <p>
           Gives{" "}
@@ -142,17 +181,20 @@ export function RoutesTab({
   setup,
   account,
   answers,
+  today,
   search,
 }: {
   planner: Planner;
   setup: Setup;
   account?: AccountFacts;
   answers: Answers;
+  /** Such as "2027-01-24". */
+  today: string;
   search: PlannerSearch;
 }) {
   const { routes, waiting } = useMemo(
-    () => compareRoutes({ planner, setup, account, answers }),
-    [planner, setup, account, answers],
+    () => compareRoutes({ planner, setup, account, answers, today }),
+    [planner, setup, account, answers, today],
   );
   const [now] = routes;
   // The one in the address may be gone after another answer.

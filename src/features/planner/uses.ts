@@ -67,7 +67,13 @@ export type Use = {
   /** Of doing it, without getting what is missing. Not set if nobody knows. */
   hours?: number;
   /** Rounds of patches, which grow for this long in between. */
-  runs?: { count: number; patches: number; growMinutes: number };
+  runs?: {
+    /** The kind of patch, such as "herb patch". */
+    patch: string;
+    count: number;
+    patches: number;
+    growMinutes: number;
+  };
 };
 
 const secondsPerTick = 0.6;
@@ -339,6 +345,7 @@ export function usesFor(
         ],
         hours: (planted * secondsPerPatch) / 3600,
         runs: {
+          patch,
           count: Math.ceil(planted / Math.max(1, open)),
           patches: open,
           growMinutes,

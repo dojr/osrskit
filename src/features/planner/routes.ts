@@ -15,6 +15,7 @@ import type {
   Suggested,
 } from "./planner.ts";
 import { pileTripMinutes } from "./storage-rules.ts";
+import { scheduleFor, type Schedule } from "./schedule.ts";
 import { deathpile } from "./storages.ts";
 import {
   drains,
@@ -46,6 +47,8 @@ export type Route = {
     between?: number;
     total?: number;
   };
+  /** When it is done. Only if the hours are known in all, and what day it is. */
+  schedule?: Schedule;
   /** How long one lasts, and how many it takes. Only if the player said so. */
   trip?: { minutes: number; count?: number };
   experience: { skill: Skill; amount: number }[];
@@ -68,6 +71,7 @@ export function compareRoutes({
   setup,
   account,
   answers = {},
+  today,
   items = allItems,
 }: {
   /** The one that the setup is for, with these answers. */
@@ -75,6 +79,8 @@ export function compareRoutes({
   setup: Setup;
   account?: AccountFacts;
   answers?: Answers;
+  /** On the player's calendar, such as "2027-01-24". */
+  today?: string;
   items?: ItemBook;
 }): Compared {
   const own = answers.activities?.[setup.activity] ?? {};
@@ -166,6 +172,9 @@ export function compareRoutes({
             restocks * (own.restockMinutes ?? 0)) /
           60;
     const prepHours = done.reduce((sum, { use }) => sum + (use.hours ?? 0), 0);
+    const unknown = done
+      .filter(({ use }) => use.hours === undefined)
+      .map(({ name }) => name);
     const experience = new Map<Skill, number>();
     for (const { skill, amount } of done.flatMap(({ use }) => use.experience))
       experience.set(skill, (experience.get(skill) ?? 0) + amount);
@@ -178,15 +187,25 @@ export function compareRoutes({
       storages,
       hours: {
         prep: prepHours,
-        unknown: done
-          .filter(({ use }) => use.hours === undefined)
-          .map(({ name }) => name),
+        unknown,
         grind,
         between,
         ...(grind !== undefined && {
           total: prepHours + grind + (between ?? 0),
         }),
       },
+      ...(grind !== undefined &&
+        today && {
+          schedule: scheduleFor({
+            uses: done.map(({ use }) => use),
+            prepHours,
+            otherHours: grind + (between ?? 0),
+            atLeast: unknown.length > 0,
+            hoursADay: answers.hoursADay,
+            deadline: own.deadline,
+            today,
+          }),
+        }),
       ...(minutes && { trip: { minutes, count } }),
       experience: [...experience].map(([skill, amount]) => ({ skill, amount })),
       short: suggested.potions.flatMap(({ id, name, quantity }) => {

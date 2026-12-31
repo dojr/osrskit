@@ -21,6 +21,7 @@ const nothing = {
   items: {},
   unsafeDeathpiles: undefined,
   deathpileHours: undefined,
+  hoursADay: undefined,
 };
 const item = (
   id: number,
@@ -51,6 +52,7 @@ test("changes the answers that it is given and leaves the others", async () => {
         resetMinutes: 0,
         restockMinutes: 12.5,
         restockTrips: 4,
+        deadline: "2027-01-24",
         damagePrayer: "always",
         onTask: "always",
         styles: ["melee", "magic"],
@@ -61,6 +63,7 @@ test("changes the answers that it is given and leaves the others", async () => {
     },
     { about: "unsafeDeathpiles", answer: false },
     { about: "deathpileHours", answer: 0 },
+    { about: "hoursADay", answer: 2.5 },
   ]);
   const after = await storeAnswers(
     database,
@@ -70,12 +73,14 @@ test("changes the answers that it is given and leaves the others", async () => {
   assert.deepEqual(after, {
     unsafeDeathpiles: false,
     deathpileHours: 0,
+    hoursADay: 2.5,
     activities: {
       "Tormented Demons": {
         killsAnHour: 49.5,
         resetMinutes: 0,
         restockMinutes: 12.5,
         restockTrips: 4,
+        deadline: "2027-01-24",
         damagePrayer: "always",
         onTask: "always",
         styles: ["melee", "magic"],
@@ -145,6 +150,7 @@ test("skips answers that this version cannot read", async () => {
   add.run("item/x", '{"plan":"use"}');
   add.run("activity/Something new", "{}");
   add.run("deathpileHours", "-1");
+  add.run("hoursADay", "25");
   add.run("theme", '"dark"');
   assert.deepEqual(await loadAnswers(database, hers), {
     ...nothing,

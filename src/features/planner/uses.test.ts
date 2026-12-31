@@ -90,10 +90,20 @@ test("takes longer with fewer free slots", () => {
 
 test("plants in the patches that a character can get to", () => {
   const [all] = uses("Irit seed", 30);
-  assert.deepEqual(all.runs, { count: 3, patches: 10, growMinutes: 80 });
+  assert.deepEqual(all.runs, {
+    patch: "herb patch",
+    count: 3,
+    patches: 10,
+    growMinutes: 80,
+  });
   const [some] = uses("Irit seed", 30, { account: account({ Farming: 50 }) });
   // Falador, Catherby, Ardougne and Hosidius.
-  assert.deepEqual(some.runs, { count: 8, patches: 4, growMinutes: 80 });
+  assert.deepEqual(some.runs, {
+    patch: "herb patch",
+    count: 8,
+    patches: 4,
+    growMinutes: 80,
+  });
   assert.deepEqual(some.locked, []);
   assert.ok(some.makes!.quantity < all.makes!.quantity);
   // Six lives, and 81 in 256 to keep one at level 99.
