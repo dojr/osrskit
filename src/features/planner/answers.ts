@@ -10,6 +10,8 @@ export const itemPlans = ["keep", "use", "store", "discard"] as const;
 export type ItemPlan = (typeof itemPlans)[number];
 const itemAnswerSchema = z.object({
   plan: z.enum(itemPlans),
+  /** Which way to use it up, by the ID of it in uses.ts. */
+  how: z.string().min(1).max(40).optional(),
   /** In their own words, for whoever suggests something else. */
   why: z.string().trim().min(1).max(200).optional(),
 });

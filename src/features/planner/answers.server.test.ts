@@ -39,6 +39,11 @@ test("changes the answers that it is given and leaves the others", async () => {
     item(4151, "keep", "It's my \"best\" weapon; '$[1]'"),
     item(385, "use"),
     {
+      about: "item",
+      id: 2998,
+      answer: { plan: "use", how: "make-6687" },
+    },
+    {
       about: "activity",
       name: "Tormented Demons",
       answer: {
@@ -73,6 +78,7 @@ test("changes the answers that it is given and leaves the others", async () => {
     },
     items: {
       995: { plan: "keep" },
+      2998: { plan: "use", how: "make-6687" },
       4151: { plan: "keep", why: "It's my \"best\" weapon; '$[1]'" },
     },
   });

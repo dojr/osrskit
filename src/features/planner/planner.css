@@ -275,6 +275,14 @@
 .planner-about p {
   color: #c9c0ad;
 }
+.planner-use {
+  color: #c9c0ad;
+  overflow-wrap: anywhere;
+}
+.planner-use .osrs-select-trigger {
+  width: min(calc(220 * var(--osrs-px)), 100%);
+  margin-bottom: calc(3 * var(--osrs-px));
+}
 .planner-reason {
   text-align: left;
   color: var(--osrs-yellow);

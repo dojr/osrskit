@@ -81,6 +81,8 @@ export type ItemFacts = {
 export type ItemBook = {
   updated: string;
   get: (id: number) => ItemFacts | undefined;
+  /** The ID of an item's note, if it can be noted. */
+  noteOf: (id: number) => number | undefined;
   /**
    * The item with this name. Several can share one, such as the coins that only
    * a quest has. The first that can be traded is the one people mean.
@@ -90,6 +92,7 @@ export type ItemBook = {
 
 export function itemBook({ updated, notes, items }: ItemData): ItemBook {
   const noted = new Map(notes);
+  const noteIds = new Map(notes.map(([note, item]) => [item, note]));
   let names: Map<string, number> | undefined;
   function get(id: number): ItemFacts | undefined {
     const base = noted.get(id) ?? id;
@@ -110,6 +113,7 @@ export function itemBook({ updated, notes, items }: ItemData): ItemBook {
   return {
     updated,
     get,
+    noteOf: (id) => noteIds.get(id),
     find(name) {
       if (!names) {
         names = new Map();

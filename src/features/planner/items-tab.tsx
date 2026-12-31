@@ -14,6 +14,7 @@ import {
 import type { ItemQuestion, Observed, Suggested } from "./planner";
 import { bagSize, inventorySize, lootingBags } from "./storage-rules";
 import { inventory, lootingBag } from "./storages";
+import { UseDetails } from "./use-details";
 
 const planNames: Record<ItemPlan, string> = {
   keep: "Keep",
@@ -199,6 +200,16 @@ const Question = memo(function Question({
           </Button>
         ))}
       </div>
+      {answer?.plan === "use" && (
+        <UseDetails
+          question={question}
+          how={answer.how}
+          setHow={(how) => {
+            const { how: _, ...rest } = answer;
+            say({ ...rest, ...(how && { how }) });
+          }}
+        />
+      )}
       {answer &&
         (writing ? (
           <form
@@ -207,7 +218,8 @@ const Question = memo(function Question({
               event.preventDefault();
               const typed = new FormData(event.currentTarget).get("why");
               const why = typeof typed === "string" ? typed.trim() : "";
-              say({ plan: answer.plan, ...(why && { why }) });
+              const { why: _, ...rest } = answer;
+              say({ ...rest, ...(why && { why }) });
               setWriting(false);
             }}
           >

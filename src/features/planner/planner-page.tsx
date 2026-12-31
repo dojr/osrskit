@@ -7,7 +7,6 @@ import { PaneHeading, tabClass } from "../../shared/shell";
 import { showAccount } from "../account/account";
 import { useProfileCharacter, useRuneProfile } from "../character/runeprofile";
 import type { Export } from "../storage/export-file";
-import { fmt } from "../storage/storage";
 import { accountFacts } from "./account-facts";
 import type { ActivityAnswer } from "./answers";
 import { GearTab, type OwnedItem } from "./gear-tab";
@@ -17,6 +16,7 @@ import { ItemsTab } from "./items-tab";
 import { openPlanner, type Observed, type Setup } from "./planner";
 import { worn as wornPlace } from "./storages";
 import { useAnswers } from "./use-answers";
+import { timeText } from "./use-details";
 
 const tabs = [
   { tab: undefined, label: "1. Goal" },
@@ -135,12 +135,10 @@ export function PlannerPage({
       answer: Object.keys(next).length ? next : null,
     });
   };
-  const { room, questions, simulated } = suggested;
+  const { room, prep, questions, simulated } = suggested;
   const answered = questions.filter(({ id }) => answers.items?.[id]).length;
   const slots = (count: number) =>
-    count < 0
-      ? `${-count} too few`
-      : `${count} ${count === 1 ? "slot" : "slots"}`;
+    count < 0 ? `${-count} too few` : String(count);
   const problems = [
     ...new Set(
       [...simulated.problems, ...simulated.steps[0].problems].map(
@@ -149,18 +147,22 @@ export function PlannerPage({
     ),
   ];
   const stats: [string, ReactNode][] = [
-    ["Room for potions and food", slots(room.now)],
-    ...(room.usedUp !== room.now
-      ? [["Once things are used up", slots(room.usedUp)] as [string, ReactNode]]
-      : []),
+    [
+      "Free slots",
+      slots(room.now) +
+        (room.usedUp !== room.now ? `, ${slots(room.usedUp)} after prep` : ""),
+    ],
     ["Items answered", `${answered}/${questions.length}`],
-    ...(simulated.hours !== undefined
+    ...(prep.hours > 0
       ? [
-          ["Takes about", fmt(Math.ceil(simulated.hours)) + " hours"] as [
-            string,
-            ReactNode,
-          ],
+          [
+            "Prep",
+            (prep.unknown.length ? "over " : "about ") + timeText(prep.hours),
+          ] as [string, ReactNode],
         ]
+      : []),
+    ...(simulated.hours !== undefined
+      ? [["Grind", "about " + timeText(simulated.hours)] as [string, ReactNode]]
       : []),
   ];
   return (

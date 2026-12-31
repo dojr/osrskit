@@ -3,6 +3,7 @@ src/components/ui/
 src/lib/
 src/styles/osrs.css
 src/shared/item-facts.json
+src/features/planner/prep-facts.json
 src/features/planner/stash-sets.json
 src/features/planner/wiki-calculator.js
 src/features/planner/wiki-gear.json

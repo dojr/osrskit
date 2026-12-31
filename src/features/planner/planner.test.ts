@@ -590,3 +590,43 @@ test("needs nothing that only a browser, a page or a server has", () => {
   assert.ok(seen.size > 10);
   assert.deepEqual([...packages], ["zod"]);
 });
+
+test("counts what is made of something as well once it is used up", () => {
+  const has = [
+    storage("Inventory", {
+      "Irit seed": 20,
+      "Gorilla bones": 3,
+      Toadflax: 1,
+    }),
+  ];
+  const id = (name: string) => items.find(name)!.id;
+  const suggest = (name: string, how?: string, levels = { Farming: 99 }) => {
+    const suggested = open(has, {
+      account: { ...account, levels },
+      answers: { items: { [id(name)]: { plan: "use", how } } },
+    }).suggest(bareSetup());
+    const { room, prep, questions } = suggested;
+    return {
+      frees: room.usedUp - room.now,
+      prep,
+      using: questions.find((question) => question.name === name)?.using,
+    };
+  };
+  // The herbs take the slot that the seeds had.
+  const seeds = suggest("Irit seed");
+  assert.equal(seeds.using?.id, "plant");
+  assert.equal(seeds.frees, 0);
+  assert.ok(seeds.prep.hours > 0);
+  const early = suggest("Irit seed", undefined, { Farming: 1 });
+  assert.equal(early.using?.locked.length, 1);
+  assert.deepEqual(early.prep, { hours: 0, unknown: [] });
+
+  assert.equal(suggest("Gorilla bones", "bury").frees, 3);
+
+  // There are several ways, so it takes the player to say which.
+  const herb = suggest("Toadflax");
+  assert.equal(herb.using, undefined);
+  assert.deepEqual(herb.prep, { hours: 0, unknown: ["Toadflax"] });
+  const how = "make-" + id("Saradomin brew(3)");
+  assert.equal(suggest("Toadflax", how).using?.id, how);
+});

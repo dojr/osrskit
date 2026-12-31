@@ -10,6 +10,7 @@
     "preview:sentry": "node scripts/build.mjs preview && vite preview",
     "deploy": "node scripts/build.mjs production && cf deploy --prebuilt",
     "item-facts": "node scripts/update-item-facts.ts",
+    "prep-facts": "node scripts/update-prep-facts.ts",
     "wiki-calculator": "node scripts/update-wiki-calculator.ts",
     "mcp": "node src/mcp/local/main.ts",
     "test": "node --test \"src/**/*.test.ts\"",

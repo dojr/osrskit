@@ -7,11 +7,10 @@ import {
   alreadyStored,
   takesCostume,
 } from "../storage/house-sets.ts";
-import type { ItemBook, Skill, WornSlot } from "../../shared/item-facts.ts";
-import type { DiaryTier } from "../character/character.ts";
+import type { ItemBook, WornSlot } from "../../shared/item-facts.ts";
 import type { Item } from "../storage/data";
 import { stashLabel } from "../storage/stash.ts";
-import type { AccountFacts } from "./account-facts.ts";
+import { unmet, type AccountFacts, type Needs } from "./account-facts.ts";
 import { fillStash, stashPieces } from "./stash-sets.ts";
 import {
   bagPrices,
@@ -80,11 +79,7 @@ export type Activity = {
   hours?: number;
   /** Empty inventory slots it takes at least. */
   freeSlots?: number;
-  needs?: {
-    levels?: Partial<Record<Skill, number>>;
-    quests?: string[];
-    diaries?: [area: string, tier: DiaryTier][];
-  };
+  needs?: Needs;
 };
 
 /** Something to do, and what is moved around before it. */
@@ -792,16 +787,7 @@ export function checkStep(
         );
     }
     if (!account || !needs) return;
-    for (const [skill, level] of Object.entries(needs.levels ?? {})) {
-      const has = account.levels[skill as Skill] ?? 1;
-      if (has < level)
-        problem("level", `${name} needs ${level} ${skill}, and it is ${has}.`);
-    }
-    for (const quest of needs.quests ?? [])
-      if (!account.quests.includes(quest))
-        problem("quest", `${name} needs ${quest} to be finished.`);
-    for (const [area, tier] of needs.diaries ?? [])
-      if (!account.diaries[area]?.includes(tier))
-        problem("diary", `${name} needs the ${tier} ${area} diary.`);
+    for (const { code, what } of unmet(needs, account))
+      problem(code, `${name} needs ${what}.`);
   }
 }
