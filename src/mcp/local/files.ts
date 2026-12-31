@@ -1,8 +1,10 @@
 import { readdir, readFile as nodeReadFile, stat } from "node:fs/promises";
 import { join } from "node:path";
+import { z } from "zod";
 import { isPlayerName } from "../../features/character/hiscores.ts";
 import { fetchRuneProfile } from "../../features/character/runeprofile-api.ts";
 import { accountFacts } from "../../features/planner/account-facts.ts";
+import { answersSchema } from "../../features/planner/answers.ts";
 import { hasDwms, parseDwmsSaved } from "../../features/storage/dwms-saved.ts";
 import {
   readExport,
@@ -16,15 +18,18 @@ import {
   latestExportSeen,
   type AccountSnapshot,
   type AccountSource,
+  type AnswersLookup,
   type AvailableCharacter,
   type DataSourceKind,
   type ProfileLookup,
   type SourceFreshness,
   type SourcePreference,
 } from "../source.ts";
-import type { LocalMcpConfig } from "./config.ts";
+import { defaultApiUrl, type LocalMcpConfig } from "./config.ts";
 
 const defaultProfileCacheMs = 5 * 60_000;
+const defaultAnswersCacheMs = 60_000;
+const answersResponseSchema = z.object({ answers: answersSchema });
 
 type Candidate = {
   source: DataSourceKind;
@@ -48,6 +53,49 @@ type CachedFile<T> = {
 };
 
 type FileReader = (path: string, encoding: "utf8") => Promise<string>;
+
+/** Short-TTL in-memory cache with in-flight deduplication and no background timers. */
+function createTtlCache<T>({
+  ttlMs,
+  now,
+  shouldCache,
+}: {
+  ttlMs: number;
+  now: () => number;
+  shouldCache: (value: T) => boolean;
+}) {
+  const entries = new Map<string, { expiresAt: number; value: T }>();
+  const inFlight = new Map<string, Promise<T>>();
+
+  async function get(
+    key: string,
+    refresh: boolean,
+    load: () => Promise<T>,
+  ): Promise<T> {
+    if (!refresh && ttlMs > 0) {
+      const cached = entries.get(key);
+      if (cached && now() < cached.expiresAt) return cached.value;
+      const pending = inFlight.get(key);
+      if (pending) return pending;
+    }
+
+    const request = load().then((value) => {
+      if (ttlMs > 0 && shouldCache(value)) {
+        entries.set(key, { expiresAt: now() + ttlMs, value });
+      }
+      return value;
+    });
+
+    if (!refresh) inFlight.set(key, request);
+    try {
+      return await request;
+    } finally {
+      if (inFlight.get(key) === request) inFlight.delete(key);
+    }
+  }
+
+  return { get };
+}
 
 function isNotFoundError(error: unknown): boolean {
   return (
@@ -146,6 +194,7 @@ export type LocalAccountSourceOptions = {
   fetch?: typeof globalThis.fetch;
   readFile?: FileReader;
   profileCacheMs?: number;
+  answersCacheMs?: number;
   now?: () => number;
 };
 
@@ -154,26 +203,35 @@ export type LocalAccountSourceOptions = {
  *
  * Parsed RuneLite files are cached by `(ino, size, mtimeNs)` so repeated tool
  * calls avoid re-reading and re-parsing unchanged files while picking up any
- * file update immediately. RuneProfile lookups use a short TTL cache with
- * in-flight deduplication and do not cache transient errors.
+ * file update immediately. RuneProfile and saved planner answers use short TTL
+ * caches with in-flight deduplication and do not cache transient errors.
  */
 export function createLocalAccountSource(
-  config: Omit<LocalMcpConfig, "help">,
+  config: Omit<LocalMcpConfig, "help" | "apiUrl"> & { apiUrl?: string },
   {
     items = defaultItems,
-    fetch: fetchFn,
+    fetch: fetchFn = globalThis.fetch,
     readFile = nodeReadFile,
     profileCacheMs = defaultProfileCacheMs,
+    answersCacheMs = defaultAnswersCacheMs,
     now = Date.now,
   }: LocalAccountSourceOptions = {},
 ): AccountSource {
+  const apiUrl = (config.apiUrl ?? defaultApiUrl).replace(/\/+$/, "");
   const dwmsCache = new Map<string, CachedFile<Candidate[]>>();
   const exportCache = new Map<string, CachedFile<Candidate>>();
-  const profileCache = new Map<
-    string,
-    { expiresAt: number; value: ProfileLookup }
-  >();
-  const profileInFlight = new Map<string, Promise<ProfileLookup>>();
+  const profileCache = createTtlCache<ProfileLookup>({
+    ttlMs: profileCacheMs,
+    now,
+    shouldCache: (lookup) =>
+      lookup.status === "loaded" || lookup.status === "not-found",
+  });
+  const answersCache = createTtlCache<AnswersLookup>({
+    ttlMs: answersCacheMs,
+    now,
+    shouldCache: (lookup) =>
+      lookup.status === "loaded" || lookup.status === "not-saved",
+  });
 
   async function readDwmsFile(
     filePath: string,
@@ -566,47 +624,119 @@ export function createLocalAccountSource(
       };
     }
 
-    const key = nameKey(character);
-    if (!refresh && profileCacheMs > 0) {
-      const cached = profileCache.get(key);
-      if (cached && now() < cached.expiresAt) {
-        return cached.value;
-      }
-      const inFlight = profileInFlight.get(key);
-      if (inFlight) {
-        return inFlight;
-      }
-    }
+    return profileCache.get(nameKey(character), refresh, () =>
+      fetchProfileLookup(character),
+    );
+  }
 
-    const request = fetchProfileLookup(character).then((lookup) => {
-      if (
-        profileCacheMs > 0 &&
-        (lookup.status === "loaded" || lookup.status === "not-found")
-      ) {
-        profileCache.set(key, {
-          expiresAt: now() + profileCacheMs,
-          value: lookup,
-        });
-      }
-      return lookup;
-    });
-
-    if (!refresh) {
-      profileInFlight.set(key, request);
-    }
+  async function fetchAnswersLookup(
+    character: string,
+    token: string,
+  ): Promise<AnswersLookup> {
+    let response: Response;
     try {
-      return await request;
-    } finally {
-      if (profileInFlight.get(key) === request) {
-        profileInFlight.delete(key);
-      }
+      const endpoint = `${apiUrl}/api/planner/answers?character=${encodeURIComponent(character)}`;
+      response = await fetchFn(endpoint, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          Accept: "application/json",
+        },
+        signal: AbortSignal.timeout(10_000),
+      });
+    } catch {
+      return {
+        status: "error",
+        loaded: false,
+        message: "Could not reach OSRSKit to load saved planner answers.",
+      };
     }
+
+    if (response.status === 401 || response.status === 403) {
+      return {
+        status: "unauthorized",
+        loaded: false,
+        message:
+          "The configured OSRSKIT_TOKEN was rejected. Create a new read-only token in your OSRSKit Account dialog.",
+      };
+    }
+    if (response.status === 404) {
+      return {
+        status: "not-saved",
+        loaded: false,
+        message: `"${character}" is not saved in your OSRSKit account, so no saved planner answers were found.`,
+      };
+    }
+    if (response.status === 429) {
+      return {
+        status: "rate-limited",
+        loaded: false,
+        message: "OSRSKit rate-limited the request; try again shortly.",
+      };
+    }
+    if (!response.ok) {
+      return {
+        status: "error",
+        loaded: false,
+        message: `OSRSKit returned HTTP ${response.status} while loading saved planner answers.`,
+      };
+    }
+
+    try {
+      const body: unknown = await response.json();
+      const parsed = answersResponseSchema.parse(body);
+      return {
+        status: "loaded",
+        loaded: true,
+        character,
+        answers: parsed.answers,
+        fetchedAt: new Date(now()).toISOString(),
+      };
+    } catch {
+      return {
+        status: "error",
+        loaded: false,
+        message: "OSRSKit returned an unexpected saved-answers payload.",
+      };
+    }
+  }
+
+  async function loadAnswers({
+    character,
+    useSavedAnswers,
+    refresh = false,
+  }: {
+    character: string;
+    useSavedAnswers?: boolean;
+    refresh?: boolean;
+  }): Promise<AnswersLookup> {
+    if (useSavedAnswers === false) {
+      return {
+        status: "disabled",
+        loaded: false,
+        message: "Saved planner answers were skipped for this call.",
+      };
+    }
+    const token = config.apiToken;
+    if (!token) {
+      return {
+        status: "unconfigured",
+        loaded: false,
+        message:
+          "No OSRSKIT_TOKEN is configured, so saved planner answers were not loaded.",
+      };
+    }
+
+    return answersCache.get(nameKey(character), refresh, () =>
+      fetchAnswersLookup(character, token),
+    );
   }
 
   return {
     loadAccount,
     loadProfile,
+    loadAnswers,
     runeProfileEnabled: config.runeProfile,
+    savedAnswersEnabled: config.apiToken !== undefined,
   };
 }
 

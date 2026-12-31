@@ -10,6 +10,7 @@ import {
   setResponseHeader,
 } from "@tanstack/react-start/server";
 import {
+  apiTokens,
   characters,
   db,
   exportsTable,
@@ -26,7 +27,10 @@ import {
   reportServerError,
 } from "../../monitoring/report.server";
 import type { Account, Webhook } from "./account";
+import type { ApiToken } from "./api-tokens";
+import { apiTokensQuery } from "./api-tokens-db.server";
 import { returnUrl } from "./account-sync";
+import { hashSecret, newSecret } from "../../shared/secrets";
 import {
   classifyServerError,
   serverErrorDetail,
@@ -42,20 +46,7 @@ const sessionSeconds = 90 * 24 * 60 * 60;
 /** How long someone can take to log in at Discord. */
 const loginSeconds = 10 * 60;
 
-const base64url = (bytes: Uint8Array) =>
-  btoa(String.fromCharCode(...bytes))
-    .replaceAll("+", "-")
-    .replaceAll("/", "_")
-    .replaceAll("=", "");
-/** 256 random bits, so that it cannot be guessed. */
-export const newSecret = () =>
-  base64url(crypto.getRandomValues(new Uint8Array(32)));
-export const hashSecret = async (text: string) =>
-  base64url(
-    new Uint8Array(
-      await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)),
-    ),
-  );
+export { hashSecret, newSecret };
 
 // ---------- Cookies ----------
 
@@ -305,46 +296,49 @@ export async function requireUser(purpose = "") {
 
 export async function describe({ id, name }: User): Promise<Account> {
   const database = db();
-  const [savedExports, accountWebhooks, added] = await database.batch([
-    // The latest of their past names first, each once.
-    database
-      .select({
-        character: characters.name,
-        modified: exportsTable.modified,
-        past: sql<string>`(SELECT json_group_array(name) FROM
+  const [savedExports, accountWebhooks, accountTokens, added] =
+    await database.batch([
+      // The latest of their past names first, each once.
+      database
+        .select({
+          character: characters.name,
+          modified: exportsTable.modified,
+          past: sql<string>`(SELECT json_group_array(name) FROM
           (SELECT ${pastNames.name} AS name FROM ${pastNames}
            WHERE ${pastNames.characterId} = ${characters.id}
              AND ${pastNames.key} <> ${characters.key}
            GROUP BY ${pastNames.key} ORDER BY max(${pastNames.until}) DESC))`,
-      })
-      .from(characters)
-      .innerJoin(exportsTable, eq(exportsTable.characterId, characters.id))
-      .where(eq(characters.userId, id))
-      .orderBy(asc(characters.key)),
-    database
-      .select({
-        id: characters.id,
-        name: characters.name,
-        token: webhooks.token,
-        received: webhooks.received,
-        other: webhooks.other,
-      })
-      .from(webhooks)
-      .innerJoin(characters, eq(characters.id, webhooks.characterId))
-      .where(eq(characters.userId, id))
-      .orderBy(asc(characters.key)),
-    database
-      .select({
-        sent: sql<number>`(SELECT count(*) FROM ${screenshots}
+        })
+        .from(characters)
+        .innerJoin(exportsTable, eq(exportsTable.characterId, characters.id))
+        .where(eq(characters.userId, id))
+        .orderBy(asc(characters.key)),
+      database
+        .select({
+          id: characters.id,
+          name: characters.name,
+          token: webhooks.token,
+          received: webhooks.received,
+          other: webhooks.other,
+        })
+        .from(webhooks)
+        .innerJoin(characters, eq(characters.id, webhooks.characterId))
+        .where(eq(characters.userId, id))
+        .orderBy(asc(characters.key)),
+      apiTokensQuery(database, id),
+      database
+        .select({
+          sent: sql<number>`(SELECT count(*) FROM ${screenshots}
           WHERE ${screenshots.userId} = ${id} AND ${screenshots.dink} = 1)`,
-        uploaded: sql<number>`(SELECT count(*) FROM ${screenshots}
+          uploaded: sql<number>`(SELECT count(*) FROM ${screenshots}
           WHERE ${screenshots.userId} = ${id} AND ${screenshots.uploaded} = 1)`,
-      })
-      .from(sql`(SELECT 1)`),
-  ]);
+        })
+        .from(sql`(SELECT 1)`),
+    ]);
   return {
     name,
     webhooks: accountWebhooks satisfies Webhook[],
+    tokens: accountTokens satisfies ApiToken[],
     ...added[0],
     characters: savedExports.map((saved) => ({
       ...saved,
@@ -545,6 +539,7 @@ export async function removeAccount() {
             .where(eq(characters.userId, id)),
         ),
       ),
+    database.delete(apiTokens).where(eq(apiTokens.userId, id)),
     database.delete(screenshots).where(eq(screenshots.userId, id)),
   ]);
   const { objects, truncated } = await env.SCREENSHOTS.list({

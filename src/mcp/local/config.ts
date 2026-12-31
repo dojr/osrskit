@@ -3,6 +3,8 @@ import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { sourcePreferences, type SourcePreference } from "../source.ts";
 
+export const defaultApiUrl = "https://osrskit.diarrhea.dev";
+
 export type LocalMcpConfig = {
   /** RuneLite data directory (defaults to ~/.runelite unless explicit file flags override it). */
   runeliteDir?: string;
@@ -16,6 +18,10 @@ export type LocalMcpConfig = {
   source: SourcePreference;
   /** Whether optional RuneProfile lookups are enabled. */
   runeProfile: boolean;
+  /** Base URL of the OSRSKit instance for loading saved planner answers. */
+  apiUrl: string;
+  /** Optional read-only personal API token for loading saved planner answers. */
+  apiToken?: string;
   /** True when --help / -h was passed. */
   help: boolean;
 };
@@ -41,6 +47,21 @@ function cleanString(value: string | undefined): string | undefined {
   return trimmed ? trimmed : undefined;
 }
 
+function parseApiUrl(raw: string): string {
+  let parsed: URL;
+  try {
+    parsed = new URL(raw);
+  } catch {
+    throw new Error(`Invalid OSRSKit URL "${raw}". Expected an http(s) URL.`);
+  }
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+    throw new Error(
+      `Invalid OSRSKit URL "${raw}". Expected an http: or https: URL.`,
+    );
+  }
+  return parsed.origin + parsed.pathname.replace(/\/+$/, "");
+}
+
 /**
  * Parses local MCP server configuration from CLI flags and environment variables.
  * Filesystem paths are accepted only here at startup, never from MCP tool arguments.
@@ -60,6 +81,8 @@ export function parseLocalConfig(
       character: { type: "string", short: "c" },
       source: { type: "string", short: "s" },
       "no-runeprofile": { type: "boolean" },
+      "api-url": { type: "string" },
+      "api-token": { type: "string" },
       help: { type: "boolean", short: "h" },
     },
   });
@@ -72,6 +95,13 @@ export function parseLocalConfig(
     cleanString(values["profile-file"]) ?? cleanString(env.OSRSKIT_PROFILE_FILE);
   const character =
     cleanString(values.character) ?? cleanString(env.OSRSKIT_CHARACTER);
+  const apiToken =
+    cleanString(values["api-token"]) ?? cleanString(env.OSRSKIT_TOKEN);
+  const rawApiUrl =
+    cleanString(values["api-url"]) ??
+    cleanString(env.OSRSKIT_URL) ??
+    defaultApiUrl;
+  const apiUrl = parseApiUrl(rawApiUrl);
 
   const rawSource =
     cleanString(values.source) ?? cleanString(env.OSRSKIT_SOURCE) ?? "auto";
@@ -101,6 +131,8 @@ export function parseLocalConfig(
     ...(character !== undefined && { character }),
     source: rawSource,
     runeProfile,
+    apiUrl,
+    ...(apiToken !== undefined && { apiToken }),
     help: Boolean(values.help),
   };
 }
@@ -116,6 +148,8 @@ Options:
       --runelite-dir <path>    RuneLite data directory, default ~/.runelite (env: OSRSKIT_RUNELITE_DIR)
       --profile-file <path>    Explicit $rsprofile--1.properties path (env: OSRSKIT_PROFILE_FILE)
       --export-file <path>     Explicit storage.json path (env: OSRSKIT_EXPORT_FILE)
+      --api-url <url>          OSRSKit base URL for saved answers (env: OSRSKIT_URL)
+      --api-token <token>      Read-only API token (prefer env: OSRSKIT_TOKEN)
       --no-runeprofile         Disable RuneProfile API lookups (env: OSRSKIT_RUNEPROFILE=false)
   -h, --help                   Show this help message
 `;

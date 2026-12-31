@@ -9,6 +9,7 @@ import {
   type QuestState,
 } from "../features/character/character.ts";
 import type { AccountFacts } from "../features/planner/account-facts.ts";
+import type { ActivityAnswer, Answers } from "../features/planner/answers.ts";
 import { grindNames, grinds, type GrindName } from "../features/planner/grinds.ts";
 import { homesFor } from "../features/planner/pack.ts";
 import { stashPieces, stashUnits } from "../features/planner/stash-sets.ts";
@@ -33,7 +34,11 @@ import { alreadyStored, takesCostume } from "../features/storage/house-sets.ts";
 import { stashLabel } from "../features/storage/stash.ts";
 import type { ItemBook, ItemFacts } from "../shared/item-facts.ts";
 import { items as defaultItems } from "../shared/items.ts";
-import type { AccountSnapshot, ProfileLookup } from "./source.ts";
+import type {
+  AccountSnapshot,
+  AnswersLookup,
+  ProfileLookup,
+} from "./source.ts";
 
 type Container = Export["containers"][number];
 type RawItem = Container["items"][number];
@@ -822,5 +827,136 @@ export function getPlannerActivities(activity?: GrindName) {
         read: grind.read,
       };
     }),
+  };
+}
+
+/**
+ * Merges saved planner answers with temporary per-call overrides without
+ * mutating either object. Activity and item maps merge per key.
+ */
+export function mergeAnswers(
+  saved: Answers | undefined,
+  overrides: Answers | undefined,
+): Answers | undefined {
+  if (!saved) return overrides;
+  if (!overrides) return saved;
+
+  const activities: Partial<Record<GrindName, ActivityAnswer>> = {};
+  for (const name of grindNames) {
+    const base = saved.activities?.[name];
+    const next = overrides.activities?.[name];
+    if (base || next) {
+      activities[name] = { ...base, ...next };
+    }
+  }
+
+  const items =
+    saved.items || overrides.items
+      ? { ...saved.items, ...overrides.items }
+      : undefined;
+
+  return {
+    ...(saved.unsafeDeathpiles !== undefined && {
+      unsafeDeathpiles: saved.unsafeDeathpiles,
+    }),
+    ...(overrides.unsafeDeathpiles !== undefined && {
+      unsafeDeathpiles: overrides.unsafeDeathpiles,
+    }),
+    ...(saved.deathpileHours !== undefined && {
+      deathpileHours: saved.deathpileHours,
+    }),
+    ...(overrides.deathpileHours !== undefined && {
+      deathpileHours: overrides.deathpileHours,
+    }),
+    ...(Object.keys(activities).length > 0 && { activities }),
+    ...(items !== undefined && { items }),
+  };
+}
+
+/** Compact saved-answers lookup metadata attached to planner responses. */
+export function summarizeAnswersStatus(
+  lookup: AnswersLookup,
+  hasOverrides: boolean,
+) {
+  if (!lookup.loaded) {
+    return {
+      status: lookup.status,
+      loaded: false as const,
+      message: lookup.message,
+      hasOverrides,
+    };
+  }
+  return {
+    status: lookup.status,
+    loaded: true as const,
+    character: lookup.character,
+    fetchedAt: lookup.fetchedAt,
+    hasOverrides,
+  };
+}
+
+/** Formats saved planner answers with resolved item names for get_planner_answers. */
+export function formatSavedAnswers(
+  lookup: AnswersLookup,
+  itemBook: ItemBook = defaultItems,
+) {
+  if (!lookup.loaded) {
+    return {
+      status: lookup.status,
+      loaded: false as const,
+      message: lookup.message,
+    };
+  }
+
+  const items = Object.entries(lookup.answers.items ?? {})
+    .map(([rawId, entry]) => {
+      const id = Number(rawId);
+      return {
+        id,
+        name: label(id, itemBook),
+        plan: entry.plan,
+        ...(entry.how !== undefined && { how: entry.how }),
+        ...(entry.why !== undefined && { why: entry.why }),
+      };
+    })
+    .sort((a, b) => a.name.localeCompare(b.name) || a.id - b.id);
+
+  const activities = Object.fromEntries(
+    Object.entries(lookup.answers.activities ?? {}).flatMap(
+      ([name, activity]) => {
+        if (!activity) return [];
+        return [
+          [
+            name,
+            {
+              ...activity,
+              ...(activity.worn !== undefined && {
+                worn: activity.worn.map((id) => ({
+                  id,
+                  name: label(id, itemBook),
+                })),
+              }),
+              ...(activity.bring !== undefined && {
+                bring: activity.bring.map(({ id, quantity }) => ({
+                  id,
+                  name: label(id, itemBook),
+                  quantity,
+                })),
+              }),
+            },
+          ],
+        ];
+      },
+    ),
+  );
+
+  return {
+    status: "loaded" as const,
+    loaded: true as const,
+    character: lookup.character,
+    fetchedAt: lookup.fetchedAt,
+    answers: lookup.answers,
+    items,
+    activities,
   };
 }
