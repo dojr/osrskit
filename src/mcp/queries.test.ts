@@ -308,6 +308,7 @@ test("mergeAnswers merges saved answers with per-call overrides without mutation
   const saved = {
     unsafeDeathpiles: false,
     deathpileHours: 2,
+    hoursADay: 3,
     activities: {
       "Tormented Demons": {
         killsAnHour: 45,
@@ -333,6 +334,7 @@ test("mergeAnswers merges saved answers with per-call overrides without mutation
   assert.deepEqual(merged, {
     unsafeDeathpiles: true,
     deathpileHours: 2,
+    hoursADay: 3,
     activities: {
       "Tormented Demons": {
         killsAnHour: 50,

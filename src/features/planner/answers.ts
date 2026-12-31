@@ -29,6 +29,8 @@ const activityAnswerSchema = z.object({
    */
   restockMinutes: z.number().nonnegative().optional(),
   restockTrips: z.number().int().positive().optional(),
+  /** The last day that is in time, such as "2027-01-24". */
+  deadline: z.iso.date().optional(),
   /** Whether a damage prayer, such as Piety, is on the whole time. */
   damagePrayer: z.enum(["always", "partly"]).optional(),
   /** Whether it is done while it is the Slayer task. */
@@ -48,10 +50,13 @@ const deathpilesSchema = z.boolean();
  * They never are with 0, and always without an answer.
  */
 const deathpileHoursSchema = z.number().nonnegative();
+/** How long they play, whatever they do. */
+const hoursADaySchema = z.number().positive().max(24);
 
 export const answersSchema = z.object({
   unsafeDeathpiles: deathpilesSchema.optional(),
   deathpileHours: deathpileHoursSchema.optional(),
+  hoursADay: hoursADaySchema.optional(),
   activities: z
     .partialRecord(z.enum(grindNames), activityAnswerSchema)
     .optional(),
@@ -81,6 +86,10 @@ export const answerChangeSchema = z.discriminatedUnion("about", [
     about: z.literal("deathpileHours"),
     answer: deathpileHoursSchema.nullable(),
   }),
+  z.strictObject({
+    about: z.literal("hoursADay"),
+    answer: hoursADaySchema.nullable(),
+  }),
 ]);
 export type AnswerChange = z.infer<typeof answerChangeSchema>;
 
@@ -98,6 +107,7 @@ export function questionOf(change: AnswerChange) {
       return "activity/" + change.name;
     case "unsafeDeathpiles":
     case "deathpileHours":
+    case "hoursADay":
       return change.about;
   }
 }
@@ -113,6 +123,7 @@ export function answersFrom(rows: AnswerRow[]): Answers {
   };
   let unsafeDeathpiles: boolean | undefined;
   let deathpileHours: number | undefined;
+  let hoursADay: number | undefined;
   for (const { question, answer } of rows) {
     const [, about, subject = ""] = /^(\w+)(?:\/(.+))?$/.exec(question) ?? [];
     const value: unknown = JSON.parse(answer);
@@ -126,8 +137,10 @@ export function answersFrom(rows: AnswerRow[]): Answers {
       unsafeDeathpiles = deathpilesSchema.safeParse(value).data;
     else if (about === "deathpileHours")
       deathpileHours = deathpileHoursSchema.safeParse(value).data;
+    else if (about === "hoursADay")
+      hoursADay = hoursADaySchema.safeParse(value).data;
   }
-  return { ...answers, unsafeDeathpiles, deathpileHours };
+  return { ...answers, unsafeDeathpiles, deathpileHours, hoursADay };
 }
 
 /** The answers as they are with these changes, to show before they are saved. */
@@ -142,6 +155,8 @@ export const withChanges = (answers: Answers, changes: AnswerChange[]) => {
       next.unsafeDeathpiles = change.answer ?? undefined;
     else if (change.about === "deathpileHours")
       next.deathpileHours = change.answer ?? undefined;
+    else if (change.about === "hoursADay")
+      next.hoursADay = change.answer ?? undefined;
     else if (change.about === "item")
       if (change.answer) next.items[change.id] = change.answer;
       else delete next.items[change.id];

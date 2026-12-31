@@ -8,6 +8,7 @@ export function NumberField({
   value,
   placeholder,
   min,
+  max = Infinity,
   whole,
   onChange,
 }: {
@@ -17,6 +18,7 @@ export function NumberField({
   value?: number;
   placeholder?: string;
   min: number;
+  max?: number;
   whole?: boolean;
   onChange: (value?: number) => void;
 }) {
@@ -27,7 +29,11 @@ export function NumberField({
     const next = typed.trim() ? Number(typed.replace(",", ".")) : undefined;
     if (next === value) return;
     // Anything that is not an answer goes back to what it was.
-    if (next !== undefined && !(Number.isFinite(next) && next >= min)) return;
+    if (
+      next !== undefined &&
+      !(Number.isFinite(next) && next >= min && next <= max)
+    )
+      return;
     onChange(next !== undefined && whole ? Math.round(next) : next);
   }
   return (

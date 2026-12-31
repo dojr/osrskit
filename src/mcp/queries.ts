@@ -868,6 +868,10 @@ export function mergeAnswers(
     ...(overrides.deathpileHours !== undefined && {
       deathpileHours: overrides.deathpileHours,
     }),
+    ...(saved.hoursADay !== undefined && { hoursADay: saved.hoursADay }),
+    ...(overrides.hoursADay !== undefined && {
+      hoursADay: overrides.hoursADay,
+    }),
     ...(Object.keys(activities).length > 0 && { activities }),
     ...(items !== undefined && { items }),
   };
