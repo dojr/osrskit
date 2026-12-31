@@ -13,13 +13,14 @@ import { items } from "../../shared/items";
 import { PaneHeading, tabClass } from "../../shared/shell";
 import { localDay, useNow } from "../../shared/time";
 import { showAccount } from "../account/account";
+import { maxLevel, xpForLevel } from "../character/character";
 import { useProfileCharacter, useRuneProfile } from "../character/runeprofile";
 import type { Export } from "../storage/export-file";
 import { accountFacts } from "./account-facts";
 import type { ActivityAnswer } from "./answers";
 import { GearTab, type OwnedItem } from "./gear-tab";
 import { GoalTab } from "./goal-tab";
-import type { GrindName } from "./grinds";
+import { grindNames, grinds, isGrind } from "./grinds";
 import { ItemsTab } from "./items-tab";
 import { openPlanner, type Observed, type Setup } from "./planner";
 import { worn as wornPlace } from "./storages";
@@ -72,15 +73,16 @@ export function PlannerPage({
   character,
   from,
   search,
-  setKills,
+  setSearch,
 }: {
   character?: string;
   from: Export;
   search: PlannerSearch;
-  setKills: (kills?: number) => void;
+  setSearch: (changes: Partial<PlannerSearch>) => void;
 }) {
-  // The only one there is so far.
-  const goal: GrindName = "Tormented Demons";
+  const goal =
+    search.goal && isGrind(search.goal) ? search.goal : grindNames[0];
+  const grind = grinds[goal];
   const { lookupName } = useProfileCharacter();
   const { state } = useRuneProfile(lookupName);
   const profile = state.status === "ready" ? state.profile : undefined;
@@ -99,7 +101,7 @@ export function PlannerPage({
         .flatMap(({ items }) => items.flatMap(({ id }) => id ?? [])),
     [observed],
   );
-  const { kills } = search;
+  const { kills, level = maxLevel } = search;
   const settledOwn = settled?.activities?.[goal];
   const setup = useMemo((): Setup => {
     const { worn, bring = [], potions, styles } = settledOwn ?? {};
@@ -107,13 +109,13 @@ export function PlannerPage({
       list.map(({ id, quantity }) => ({ item: id, quantity }));
     return {
       activity: goal,
-      kills,
+      ...(grinds[goal].counts === "xp" ? { xp: xpForLevel(level) } : { kills }),
       worn: worn ?? wearing,
       inventory: stacks(bring),
       styles,
       potions: potions && stacks(potions),
     };
-  }, [settledOwn, wearing, kills, goal]);
+  }, [settledOwn, wearing, kills, level, goal]);
   const { data: estimateRate } = useQuery(rateQuery);
   // Apart from the other answers, as it takes a while and few of them matter.
   const rate = useMemo(
@@ -204,7 +206,15 @@ export function PlannerPage({
         ]
       : []),
     ...(simulated.hours !== undefined
-      ? [["Grind", "about " + timeText(simulated.hours)] as [string, ReactNode]]
+      ? [
+          [
+            "Grind",
+            hoursLeft(simulated.hours) +
+              (prep.training === undefined || !simulated.hours
+                ? ""
+                : `, ${hoursLeft(prep.training)} after prep`),
+          ] as [string, ReactNode],
+        ]
       : []),
   ];
   return (
@@ -224,7 +234,12 @@ export function PlannerPage({
         ))}
       </nav>
       <div className="planner" aria-busy={settled !== answers}>
-        <PaneHeading title={goal} stats={stats} />
+        <PaneHeading
+          title={
+            grind.counts === "xp" ? `${goal} to ${level} ${grind.skill}` : goal
+          }
+          stats={stats}
+        />
         {!saved && (
           <div className="alert pile planner-notice" role="status">
             <TriangleAlert aria-hidden />
@@ -262,11 +277,13 @@ export function PlannerPage({
             answers={answers}
             change={change}
             kills={kills}
-            setKills={setKills}
-            unchecked={!account}
+            level={level}
+            setSearch={setSearch}
+            account={account}
           />
         ) : search.tab === "gear" ? (
           <GearTab
+            grind={grind}
             worn={own.worn ?? wearing}
             bring={own.bring ?? []}
             custom={!!own.worn}
@@ -306,6 +323,9 @@ export function PlannerPage({
     </>
   );
 }
+
+const hoursLeft = (hours: number) =>
+  hours ? "about " + timeText(hours) : "none";
 
 function Message({
   title,

@@ -8,22 +8,25 @@ import { fmt } from "../storage/storage";
 import type { AccountFacts } from "./account-facts";
 import type { Answers } from "./answers";
 import { todoFor } from "./items-tab";
+import { grinds, type Grind } from "./grinds";
 import type { Planner, Setup } from "./planner";
 import { compareRoutes, type Route, type RouteId } from "./routes";
 import { cellsOf, Slots } from "./slots";
-import { bagSize, inventorySize } from "./storage-rules";
+import { bagSize, easiestDeathbank, inventorySize } from "./storage-rules";
 import { inventory, lootingBag } from "./storages";
 import { linesFor, listed, roundHours, some, timeText } from "./use-details";
 
 const names: Record<RouteId, string> = {
   now: "Go now",
   pile: "Go now with a deathpile",
+  bank: "Go now with a deathbank",
   balanced: "Balanced",
   full: "Full prep",
 };
 const about: Record<RouteId, string> = {
   now: "Without using anything up first.",
   pile: "Everything else stays in a pile, and you're back at it every trip.",
+  bank: `Everything that isn't under 2. Gear stays at ${easiestDeathbank.name}. Do nothing unsafe until you have it back.`,
   balanced:
     "Only quick prep that frees a slot and needs nothing you don't have.",
   full: "Uses up everything you chose, as far as you can.",
@@ -67,11 +70,13 @@ function inTime({ schedule }: Route) {
 }
 
 function Card({
+  grind,
   route,
   now,
   search,
   shown,
 }: {
+  grind: Grind;
   route: Route;
   now: Route;
   search: PlannerSearch;
@@ -79,7 +84,9 @@ function Card({
 }) {
   const { id, hours, schedule, trip, experience, suggested, prep, short } =
     route;
-  const { room } = suggested;
+  const { room, simulated } = suggested;
+  const { time } = simulated.steps[0];
+  const training = grind.counts === "xp" ? grind : undefined;
   const rows: [string, ReactNode][] = [
     ...(hours.total !== undefined
       ? [
@@ -106,8 +113,16 @@ function Card({
           ? (hours.unknown.length ? "over " : "") + timeText(hours.prep)
           : "Not known",
     ],
+    ...(training && time && "left" in time
+      ? [["XP to go", fmt(time.left)] as [string, ReactNode]]
+      : []),
     ...(hours.grind !== undefined
-      ? [["Grind", timeText(hours.grind)] as [string, ReactNode]]
+      ? [
+          ["Grind", hours.grind ? timeText(hours.grind) : "None"] as [
+            string,
+            ReactNode,
+          ],
+        ]
       : []),
     ...(hours.between
       ? [["Between trips", timeText(hours.between)] as [string, ReactNode]]
@@ -126,6 +141,9 @@ function Card({
   const lines = [
     inTime(route),
     route === now ? undefined : verdict(route, now),
+    training && time?.from === "wiki" && room.now < training.slots
+      ? `Expect it to take longer, as the wiki's setup leaves ${training.slots} slots free.`
+      : undefined,
     schedule?.growing &&
       `The seeds take about ${dayText(schedule.growing)} to plant, as they have to grow in between.`,
   ].filter((line) => line !== undefined);
@@ -201,17 +219,21 @@ export function RoutesTab({
   const shown = routes.find(({ id }) => id === search.route) ?? now;
   const { suggested, storages, prep } = shown;
   const own = answers.activities?.[setup.activity] ?? {};
-  const unsaid = [
-    ...(setup.kills ? [] : ["how many you want to kill"]),
-    ...(own.tripMinutes ? [] : ["how long a trip is"]),
-    ...(own.restockMinutes && !own.restockTrips
-      ? ["how many trips a restock lasts"]
-      : []),
-    ...(own.restockTrips && own.restockMinutes === undefined
-      ? ["how long a restock is"]
-      : []),
-    ...(setup.styles ? [] : ["which styles you use"]),
-  ];
+  const grind = grinds[setup.activity];
+  const unsaid =
+    grind.counts === "xp"
+      ? []
+      : [
+          ...(setup.kills ? [] : ["how many you want to kill"]),
+          ...(own.tripMinutes ? [] : ["how long a trip is"]),
+          ...(own.restockMinutes && !own.restockTrips
+            ? ["how many trips a restock lasts"]
+            : []),
+          ...(own.restockTrips && own.restockMinutes === undefined
+            ? ["how long a restock is"]
+            : []),
+          ...(setup.styles ? [] : ["which styles you use"]),
+        ];
   const todo = todoFor(suggested);
   return (
     <ScrollArea className="pane-scroll">
@@ -228,6 +250,7 @@ export function RoutesTab({
         {routes.map((route) => (
           <Card
             key={route.id}
+            grind={grind}
             route={route}
             now={now}
             search={search}
@@ -235,7 +258,7 @@ export function RoutesTab({
           />
         ))}
       </ul>
-      {routes.every(({ id }) => id === "now" || id === "pile") && (
+      {routes.every(({ prep }) => !prep.length) && (
         <p className="planner-note">
           There's nothing to prepare yet. Choose Use up for something under{" "}
           <Link to="/planner" search={{ ...search, tab: "items" }}>

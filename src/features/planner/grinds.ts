@@ -8,17 +8,13 @@
 import type { Skill } from "../../shared/item-facts.ts";
 import type { Activity } from "./check.ts";
 
-export type Grind = {
+type Common = {
   activity: Activity;
   /** Wiki pages this is from, and when they were read. */
   sources: string[];
   read: string;
   /** Not needed, but it goes badly without. */
   recommended: Partial<Record<Skill, number>>;
-  /** What it is done for, with the chance of each per kill. */
-  wants: { item: string; chance: number; makes: string[] }[];
-  /** Kills an hour, and for whom. */
-  rate: { perHour: number; with: string };
   /** Ways to get there, the best first. */
   travel: { how: string; brings: string[] }[];
   spells: {
@@ -27,8 +23,23 @@ export type Grind = {
     quest: string;
     runes: Record<string, number>;
   }[];
-  /** Gear that is good for two styles at once, which saves slots. */
-  setups: { styles: string; gear: string[] }[];
+  /** Gear that goes together, and what it is good for. */
+  setups: { for: string; gear: string[] }[];
+  advice: string[];
+  /**
+   * What only the player knows. The planner asks before it plans anything, the
+   * most important first, and remembers.
+   */
+  ask: string[];
+};
+
+/** Killing something, for what it drops. */
+export type Hunt = Common & {
+  counts: "kills";
+  /** What it is done for, with the chance of each per kill. */
+  wants: { item: string; chance: number; makes: string[] }[];
+  /** Kills an hour, and for whom. */
+  rate: { perHour: number; with: string };
   /**
    * How much of the room for supplies is for prayer potions, once there is one
    * for each style and one to regenerate prayer. The rest is for food. It
@@ -45,19 +56,28 @@ export type Grind = {
     unlock: string;
     points: number;
   };
-  advice: string[];
-  /**
-   * What only the player knows. The planner asks before it plans anything, the
-   * most important first, and remembers.
-   */
-  ask: string[];
 };
 
-export const grindNames = ["Tormented Demons"] as const;
+/** Training a skill. */
+export type Training = Common & {
+  counts: "xp";
+  skill: Skill;
+  /** XP an hour from each level, the lowest first. Not known below that. */
+  rates: [level: number, xpAnHour: number][];
+  /** How many slots are empty in the setup that those rates are for. */
+  slots: number;
+};
+export type Grind = Hunt | Training;
+
+export const grindNames = [
+  "Tormented Demons",
+  "Guardians of the Rift",
+] as const;
 export type GrindName = (typeof grindNames)[number];
 
 export const grinds: Record<GrindName, Grind> = {
   "Tormented Demons": {
+    counts: "kills",
     activity: {
       name: "Tormented Demons",
       unsafe: true,
@@ -115,7 +135,7 @@ export const grinds: Record<GrindName, Grind> = {
     ],
     setups: [
       {
-        styles: "melee and magic",
+        for: "melee and magic at once",
         gear: [
           "Blue Moon helm",
           "Blue Moon chestplate",
@@ -124,7 +144,7 @@ export const grinds: Record<GrindName, Grind> = {
         ],
       },
       {
-        styles: "melee and ranged",
+        for: "melee and ranged at once",
         gear: [
           "Eclipse Moon helm",
           "Eclipse Moon chestplate",
@@ -166,7 +186,89 @@ export const grinds: Record<GrindName, Grind> = {
       "Do you keep a damage prayer on the whole time?",
     ],
   },
+  "Guardians of the Rift": {
+    counts: "xp",
+    skill: "Runecraft",
+    activity: {
+      name: "Guardians of the Rift",
+      unsafe: false,
+      needs: { levels: { Runecraft: 27 }, quests: ["Temple of the Eye"] },
+    },
+    sources: [
+      "https://oldschool.runescape.wiki/w/Guardians_of_the_Rift",
+      "https://oldschool.runescape.wiki/w/Guardians_of_the_Rift/Strategies",
+      "https://oldschool.runescape.wiki/w/Ultimate_Ironman_Guide/Runecraft",
+      "https://oldschool.runescape.wiki/w/Abyssal_lantern",
+    ],
+    read: "2026-12-31",
+    // For the colossal pouch, the shortcut and repairing pouches.
+    recommended: { Crafting: 56, Agility: 56, Magic: 67 },
+    rates: [
+      [40, 25_000],
+      [50, 40_000],
+      [75, 50_000],
+      [85, 65_000],
+      [99, 70_000],
+    ],
+    // The guide's own setup, which brings four pouches and runes to repair them.
+    slots: 19,
+    travel: [
+      {
+        how: "The amulet's own teleport goes to the temple.",
+        brings: ["Amulet of the Eye"],
+      },
+      {
+        how: "The minigame teleport under Grouping, which has a cooldown.",
+        brings: [],
+      },
+    ],
+    spells: [
+      {
+        name: "Astral Contact",
+        level: 67,
+        quest: "Lunar Diplomacy",
+        runes: { "Astral rune": 1, "Cosmic rune": 1, "Air rune": 2 },
+      },
+    ],
+    setups: [
+      {
+        for: "60% more runes, but no more XP",
+        gear: [
+          "Hat of the Eye",
+          "Robe top of the Eye",
+          "Robe bottoms of the Eye",
+          "Boots of the Eye",
+        ],
+      },
+      {
+        for: "pouches that never need repairs",
+        gear: ["Abyssal lantern (redwood logs)"],
+      },
+    ],
+    advice: [
+      "It is safe, so an Ultimate Ironman can leave everything else in a deathbank and play with an almost empty inventory. Do nothing unsafe until it is all back.",
+      "XP goes by how much essence is crafted, not by which altar it is. Only air and mind are worth skipping, and never for a portal.",
+      "Bring a pickaxe, the best essence pouches and a chisel. The chisel is only for making guardians, which others do in a busy world.",
+      "The colossal pouch holds 40 essence from level 85. Pouches wear out, unless an abyssal lantern is lit with redwood logs or a Runecraft cape is worn. Astral Contact or Apprentice Cordelia, for abyssal pearls, repairs them.",
+      "Mine for about 85 seconds at the start, then make essence until the second pair of altars opens.",
+      "The first portal opens 160 seconds in and then one every 140 seconds. Its huge remains give essence right away, so fill the pouches and the inventory there.",
+      "With 56 Agility there is a shortcut to the large remains in the east, which give more fragments.",
+      "Blood, death and fire altars give the strongest cells. Use those on guardians and barriers.",
+      "If a barrier breaks, repair it with 12 fragments before anything else.",
+      "Cosmic altars need Lost City, law Troll Stronghold, death Mourning's End Part II and blood Sins of the Father.",
+      "From level 85 the wiki's XP an hour is for small teams that work together. Expect less alone or in a busy world.",
+    ],
+    ask: [
+      "Which Runecraft level do you want?",
+      "How much Runecraft XP do you get in an hour?",
+      "Do you play alone, in a small team or in a busy world?",
+      "Is your abyssal lantern lit with redwood logs?",
+    ],
+  },
 };
+
+export const isGrind = (name: string): name is GrindName =>
+  (grindNames as readonly string[]).includes(name);
 
 /** Kills until something has dropped, with this much certainty. */
 export const killsFor = (chance: number, certainty: number) =>

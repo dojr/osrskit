@@ -1,7 +1,7 @@
 /** What only the player knows, and how each answer is kept in an account. */
 import { z } from "zod";
 import { wornSlots } from "../../shared/item-facts.ts";
-import { grindNames, type GrindName } from "./grinds.ts";
+import { grindNames, isGrind } from "./grinds.ts";
 import { inventorySize } from "./storage-rules.ts";
 import { styles } from "./supplies.ts";
 
@@ -22,6 +22,8 @@ const broughtSchema = z
   .max(inventorySize);
 const activityAnswerSchema = z.object({
   killsAnHour: z.number().positive().optional(),
+  /** The same for training, in the skill that it is for. */
+  xpAnHour: z.number().positive().optional(),
   tripMinutes: z.number().positive().optional(),
   /** From the end of a trip until the next one starts. */
   resetMinutes: z.number().nonnegative().optional(),
@@ -94,9 +96,6 @@ export const answerChangeSchema = z.discriminatedUnion("about", [
   }),
 ]);
 export type AnswerChange = z.infer<typeof answerChangeSchema>;
-
-const isGrind = (name: string): name is GrindName =>
-  (grindNames as readonly string[]).includes(name);
 
 /** An answer as the database has it. The answer is JSON. */
 export type AnswerRow = { question: string; answer: string };

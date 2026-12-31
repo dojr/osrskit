@@ -825,12 +825,25 @@ export function getPlannerActivities(activity?: GrindName) {
           needs: grind.activity.needs,
         }),
         recommended: grind.recommended,
-        wants: grind.wants,
-        rate: grind.rate,
+        ...(grind.counts === "kills"
+          ? {
+              counts: grind.counts,
+              wants: grind.wants,
+              rate: grind.rate,
+              ...(grind.task !== undefined && { task: grind.task }),
+            }
+          : {
+              counts: grind.counts,
+              skill: grind.skill,
+              xpAnHour: grind.rates.map(([fromLevel, xpAnHour]) => ({
+                fromLevel,
+                xpAnHour,
+              })),
+              freeSlotsForThat: grind.slots,
+            }),
         travel: grind.travel,
         spells: grind.spells,
         setups: grind.setups,
-        ...(grind.task !== undefined && { task: grind.task }),
         advice: grind.advice,
         ask: grind.ask,
         sources: grind.sources,

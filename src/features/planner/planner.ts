@@ -8,9 +8,10 @@
 import { z } from "zod";
 import type { Export } from "../storage/export-file";
 import { stashLabel } from "../storage/stash.ts";
-import type { ItemBook } from "../../shared/item-facts.ts";
+import type { ItemBook, Skill } from "../../shared/item-facts.ts";
 import { items as allItems } from "../../shared/items.ts";
-import type { AccountFacts } from "./account-facts.ts";
+import { levelForXp, xpForLevel } from "../character/character.ts";
+import { withExperience, type AccountFacts } from "./account-facts.ts";
 import type { Answers, ItemPlan } from "./answers.ts";
 import {
   checkStep,
@@ -19,7 +20,7 @@ import {
   type Finding,
   type Move,
 } from "./check.ts";
-import { grindNames, grinds, type GrindName } from "./grinds.ts";
+import { grindNames, grinds, type GrindName, type Training } from "./grinds.ts";
 import { hintFor, type Hint } from "./item-hints.ts";
 import { packAndStore, sourceRank, type Packed, type Wanted } from "./pack.ts";
 import { stashUnits } from "../storage/stash-sets.ts";
@@ -53,6 +54,17 @@ const stackSchema = z.strictObject({
   item: itemSchema,
   quantity: z.int().positive(),
 });
+/** How much of an activity. Which one it takes goes by what `grinds.ts` says. */
+const amounts = {
+  kills: z.int().positive().optional(),
+  xp: z
+    .int()
+    .positive()
+    .optional()
+    .describe(
+      "For training, the XP to reach in its skill. Level 99 is at 13034431.",
+    ),
+};
 const storageSchema = z
   .string()
   .min(1)
@@ -87,7 +99,7 @@ export const planSchema = z.strictObject({
           .enum(grindNames)
           .optional()
           .describe("What is done then, or nothing to only move things."),
-        kills: z.int().positive().optional(),
+        ...amounts,
       }),
     )
     .min(1),
@@ -97,7 +109,7 @@ export type Plan = z.infer<typeof planSchema>;
 /** What a player wants to bring, from which a whole plan is worked out. */
 export const setupSchema = z.strictObject({
   activity: z.enum(grindNames),
-  kills: z.int().positive().optional(),
+  ...amounts,
   worn: z.array(itemSchema),
   inventory: z.array(stackSchema),
   pouch: z
@@ -150,17 +162,25 @@ export type Source = {
 };
 export type Observed = Source & { storages: SeenStorage[] };
 
+/** How long an activity takes, and whose rate that goes by. */
+export type StepTime = {
+  hours: number;
+  from: "player" | "estimate" | "wiki";
+} & (
+  | { killsAnHour: number }
+  | {
+      xpAnHour: number;
+      /** What there is to gain until the XP that was asked for. */
+      left: number;
+    }
+);
+
 export type SimulatedStep = {
   activity?: GrindName;
   problems: Finding[];
   notes: Finding[];
   slots: Checked["slots"];
-  /** Of the activity, and whose kills an hour that goes by. */
-  time?: {
-    hours: number;
-    killsAnHour: number;
-    from: "player" | "estimate" | "wiki";
-  };
+  time?: StepTime;
   /** What would be in each storage that is no longer as it was observed. */
   changed: { name: string; items: NamedStack[] }[];
 };
@@ -215,7 +235,12 @@ export type Suggested = {
    * How long it takes to use that up, with getting what is missing for it.
    * `unknown` has the items for which that is not known, or not for all of it.
    */
-  prep: { hours: number; unknown: string[] };
+  prep: {
+    hours: number;
+    unknown: string[];
+    /** How long training takes after it, if some of it gives XP in the skill. */
+    training?: number;
+  };
   /** Where everything ends up that is not in the setup. */
   rest: Record<
     "worn" | "bag" | "inventory" | "left" | "dropped" | "sold" | "alongside",
@@ -352,29 +377,48 @@ export function openPlanner({
     return form === undefined ? unknown(as) : { ...move, as: form };
   }
 
-  function timeFor(activity?: GrindName, kills?: number) {
-    if (!activity || !kills) return;
-    const own = answersFor(activity).killsAnHour;
-    const estimate = rates[activity];
-    const killsAnHour = own ?? estimate ?? grinds[activity].rate.perHour;
-    return {
-      hours: kills / killsAnHour,
-      killsAnHour,
-      from: own
-        ? ("player" as const)
-        : estimate
-          ? ("estimate" as const)
-          : ("wiki" as const),
-    };
+  /** How long it takes to train from some XP to more. */
+  function trainingTime(
+    { rates }: Training,
+    { from, to, own }: { from: number; to: number; own?: number },
+  ): StepTime | undefined {
+    const left = Math.max(0, to - from);
+    if (own) return { hours: left / own, xpAnHour: own, left, from: "player" };
+    const start = levelForXp(from);
+    const now = rates.findLast(([level]) => level <= start)?.[1];
+    if (!now) return;
+    const hours = rates.reduce((sum, [level, xpAnHour], index) => {
+      const next = rates[index + 1];
+      const until = next ? Math.min(to, xpForLevel(next[0])) : to;
+      const gained = until - Math.max(from, xpForLevel(level));
+      return sum + Math.max(0, gained) / xpAnHour;
+    }, 0);
+    const xpAnHour = hours ? Math.round(left / hours) : now;
+    return { hours, xpAnHour, left, from: "wiki" };
   }
 
-  /** How long an activity takes over all of its steps, if they all say so. */
-  function hoursIn(plan: Plan, name: GrindName) {
-    const kills = plan.steps
-      .filter(({ activity }) => activity === name)
-      .map(({ kills = NaN }) => kills)
-      .reduce((sum, count) => sum + count, 0);
-    return timeFor(name, kills)?.hours;
+  /** How long each step takes, as far as that is known. XP carries over. */
+  function timesOf({ steps }: Plan, from = account) {
+    const reached = { ...from?.xp };
+    return steps.map(({ activity, kills, xp }): StepTime | undefined => {
+      if (!activity) return;
+      const grind = grinds[activity];
+      const own = answersFor(activity);
+      if (grind.counts === "xp") {
+        const has = reached[grind.skill];
+        if (has === undefined || !xp) return;
+        reached[grind.skill] = Math.max(has, xp);
+        return trainingTime(grind, { from: has, to: xp, own: own.xpAnHour });
+      }
+      if (!kills) return;
+      const estimate = rates[activity];
+      const killsAnHour = own.killsAnHour ?? estimate ?? grind.rate.perHour;
+      return {
+        hours: kills / killsAnHour,
+        killsAnHour,
+        from: own.killsAnHour ? "player" : estimate ? "estimate" : "wiki",
+      };
+    });
   }
 
   /** Every storage that is not as it was, with what is in it now. */
@@ -395,8 +439,18 @@ export function openPlanner({
    */
   function check(plan: Plan, limits: { hours?: number } = {}): Simulated {
     let now = start;
-    const steps = plan.steps.map((step): SimulatedStep => {
-      const { newBag, activity, kills } = step;
+    const times = timesOf(plan);
+    /** How long an activity takes over all of its steps, if that is known. */
+    const hoursIn = (name: GrindName) =>
+      plan.steps.reduce<number | undefined>(
+        (sum, { activity }, index) =>
+          activity !== name || sum === undefined
+            ? sum
+            : times[index] && sum + times[index].hours,
+        0,
+      );
+    const steps = plan.steps.map((step, index): SimulatedStep => {
+      const { newBag, activity } = step;
       const moves: Move[] = [];
       const wrong: Finding[] = [];
       for (const proposed of step.moves) {
@@ -424,7 +478,7 @@ export function openPlanner({
           newBag,
           activity: activity && {
             ...activityFor(activity),
-            hours: hoursIn(plan, activity),
+            hours: hoursIn(activity),
           },
         },
         context,
@@ -435,7 +489,7 @@ export function openPlanner({
         problems: [...wrong, ...problems],
         notes,
         slots,
-        time: timeFor(activity, kills),
+        time: times[index],
         changed: changedFrom(after),
       };
     });
@@ -452,7 +506,7 @@ export function openPlanner({
       if (untimed.length)
         problems.push({
           code: "no-time",
-          message: `Say how many kills ${untimed.map(({ activity }) => activity).join(", ")} is for, to know how long it takes.`,
+          message: `It is not known how long ${untimed.map(({ activity }) => activity).join(", ")} takes. Say how many kills it is for or, for training, which XP to reach. That also needs the XP they have now.`,
         });
       if (hours > limits.hours)
         problems.push({
@@ -480,7 +534,9 @@ export function openPlanner({
 
   /** Works out a plan that brings a setup and finds a place for the rest. */
   function suggest(setup: Setup): Suggested {
-    const { activity: name, kills } = setup;
+    const { activity: name, kills, xp } = setup;
+    const grind = grinds[name];
+    const skill = grind.counts === "xp" ? grind.skill : undefined;
     const activity = activityFor(name);
     const unknown: Finding[] = [];
     // Several colours can share a name. Any will do, so it is the closest one.
@@ -530,7 +586,7 @@ export function openPlanner({
     const bare = packWith({});
     const now = roomIn(bare);
     const prepared = answered("use").length
-      ? usedUp(questionsAbout(bare, owned, now))
+      ? usedUp(questionsAbout(bare, owned, now, skill))
       : undefined;
     const room = {
       now,
@@ -560,6 +616,7 @@ export function openPlanner({
           ...(newBag && { newBag }),
           activity: name,
           ...(kills && { kills }),
+          ...(xp && { xp }),
         },
       ],
     };
@@ -570,7 +627,7 @@ export function openPlanner({
       ...packed.checked.problems.filter(({ code }) => code === "not-owned"),
     ];
     const { extra, dropped, sold, bought, alongside, store } = packed;
-    const questions = questionsAbout(packed, owned, now);
+    const questions = questionsAbout(packed, owned, now, skill);
     return {
       plan,
       simulated: {
@@ -580,7 +637,7 @@ export function openPlanner({
       },
       questions,
       room,
-      prep: prepOf(questions),
+      prep: prepOf(questions, setup),
       rest: {
         worn: named(extra.worn),
         bag: named(extra.bag),
@@ -606,6 +663,8 @@ export function openPlanner({
     { extra, dropped, store, step }: ReturnType<typeof packAndStore>,
     owned: Stack[],
     slots: number,
+    /** The skill that is trained, as whatever gives XP in it helps. */
+    skill?: Skill,
   ): ItemQuestion[] {
     // What was in the bag already and stays there.
     const inBag = stacksIn(start, lootingBag).map((stack) => ({ ...stack }));
@@ -668,8 +727,15 @@ export function openPlanner({
             : uses.length === 1
               ? uses[0]
               : uses.find((use) => use.id === how);
+        const helps = uses.some(
+          ({ locked, experience }) =>
+            !locked.length && experience.some((gains) => gains.skill === skill),
+        );
         return {
           ...question,
+          ...(helps && {
+            hint: { plan: "use" as const, why: `it gives ${skill} XP` },
+          }),
           stacks: named(stacks),
           uses,
           ...(using && { using, takes: takesFor(using, hours) }),
@@ -706,18 +772,21 @@ export function openPlanner({
     });
     return openPlanner({
       from: { ...from, containers },
-      account,
+      account: account && withExperience(account, gainedFrom(questions)),
       answers,
       rates,
       items,
     });
   }
 
+  /** Whether the player wants to use it up, and can. */
+  const isUsed = ({ id, using }: ItemQuestion) =>
+    planFor(id) === "use" && !using?.locked.length;
+
   /** The storages once the player used up what they want to, as far as they can. */
   function usedUp(questions: ItemQuestion[]) {
     const after = copy(start);
-    for (const { id, using } of questions) {
-      if (planFor(id) !== "use" || using?.locked.length) continue;
+    for (const { id, using } of questions.filter(isUsed)) {
       let left = using?.uses ?? Infinity;
       for (const { stacks } of after.places.values())
         for (const stack of [...stacks])
@@ -738,15 +807,30 @@ export function openPlanner({
     return after;
   }
 
-  function prepOf(questions: ItemQuestion[]): Suggested["prep"] {
-    const using = questions.filter(
-      ({ id, using }) => planFor(id) === "use" && !using?.locked.length,
-    );
+  /** The XP that using these up gives, as far as they can be. */
+  const gainedFrom = (questions: ItemQuestion[]) =>
+    questions.filter(isUsed).flatMap(({ using }) => using?.experience ?? []);
+
+  function prepOf(
+    questions: ItemQuestion[],
+    { activity, xp }: Setup,
+  ): Suggested["prep"] {
+    const using = questions.filter(isUsed);
+    const grind = grinds[activity];
+    const gained = gainedFrom(questions);
+    const training =
+      grind.counts === "xp" && gained.some(({ skill }) => skill === grind.skill)
+        ? timesOf(
+            { steps: [{ moves: [], activity, xp }] },
+            account && withExperience(account, gained),
+          )[0]
+        : undefined;
     return {
       hours: using.reduce((sum, { takes }) => sum + (takes?.hours ?? 0), 0),
       unknown: using
         .filter(({ takes }) => takes?.open !== false)
         .map(({ name }) => name),
+      ...(training && { training: training.hours }),
     };
   }
 
@@ -760,8 +844,9 @@ export function openPlanner({
     room: number,
     roomWith: (inventory: Stack[]) => number,
   ) {
-    if (!setup.styles) return [];
-    const { prayerShare } = grinds[setup.activity];
+    const grind = grinds[setup.activity];
+    if (!setup.styles || grind.counts !== "kills") return [];
+    const { prayerShare } = grind;
     const { damagePrayer = "always" } = answersFor(setup.activity);
     let slots = room;
     while (slots > 0) {

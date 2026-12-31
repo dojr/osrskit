@@ -351,7 +351,7 @@ export function createOsrsKitMcpServer(
     {
       title: "Get planner activities",
       description:
-        "Returns supported UIM planner activities with safety flags, requirements, kill rates, travel options, spells, gear setups, wiki advice, and player questions.",
+        "Returns supported UIM planner activities with safety flags, requirements, kill or XP rates, travel options, spells, gear setups, wiki advice, and player questions.",
       inputSchema: {
         activity: z
           .enum(grindNames)
@@ -431,7 +431,7 @@ export function createOsrsKitMcpServer(
         answers: answersSchema
           .optional()
           .describe(
-            "Optional temporary per-call answers overrides (kills/hr, trip minutes, prayer usage, unsafeDeathpiles, deathpileHours, and per-item plans). Merged on top of saved account answers.",
+            "Optional temporary per-call answers overrides (kills/hr, XP/hr for training, trip minutes, prayer usage, unsafeDeathpiles, deathpileHours, and per-item plans). Merged on top of saved account answers.",
           ),
         character: characterArg,
         source: sourceArg,
@@ -505,7 +505,7 @@ export function createOsrsKitMcpServer(
         answers: answersSchema
           .optional()
           .describe(
-            "Optional temporary per-call answers overrides (kills/hr, trip minutes, prayer usage, unsafeDeathpiles, deathpileHours, and per-item plans). Merged on top of saved account answers.",
+            "Optional temporary per-call answers overrides (kills/hr, XP/hr for training, trip minutes, prayer usage, unsafeDeathpiles, deathpileHours, and per-item plans). Merged on top of saved account answers.",
           ),
         character: characterArg,
         source: sourceArg,

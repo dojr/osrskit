@@ -47,6 +47,11 @@ export const deathbankCosts: Record<string, number> = {
   Zulrah: 0,
 };
 export const givesBackAllAtOnce = "Zulrah";
+/** The cheapest one that gives back what is picked and needs no quest. */
+export const easiestDeathbank = {
+  name: "Hespori",
+  needs: { levels: { Farming: 65 } },
+};
 
 export type GhostStorage = "yes" | "no" | "unknown";
 /**

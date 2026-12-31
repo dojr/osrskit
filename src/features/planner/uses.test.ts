@@ -17,6 +17,7 @@ const account = (
 ): AccountFacts => ({
   ultimate: true,
   levels,
+  xp: {},
   quests: [],
   diaries: {},
   ...more,

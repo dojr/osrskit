@@ -33,6 +33,7 @@ test("keeps what is finished", () => {
     ultimate: true,
     updatedAt: "2026-01-02T03:04:05Z",
     levels: { Attack: 70, Sailing: 1 },
+    xp: { Attack: 737_627, Sailing: 0 },
     quests: ["Cook's Assistant"],
     diaries: { Karamja: ["easy"] },
   });
