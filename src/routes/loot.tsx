@@ -224,7 +224,8 @@ function LootPage() {
 
   const by: Valuation = search.value ?? "price";
   const label = characterLabel(character, loot.characters);
-  const { hash } = splitCharacter(character);
+  const { hash, mode } = splitCharacter(character);
+  const specialMode = mode !== undefined;
   const tabs = (Object.keys(lootTabs) as LootTab[]).filter((key) =>
     everything.some((entry) => entry.tab === key),
   );
@@ -481,6 +482,7 @@ function LootPage() {
           find={find}
           by={by}
           toggle={valueToggle}
+          specialMode={specialMode}
           name={loot.characters[hash] && label}
           view={search.view ?? "records"}
           search={{ ...kept, tab: statsTab }}
@@ -560,6 +562,7 @@ function LootPage() {
               entry={entry}
               count={count}
               character={loot.characters[hash] ?? ""}
+              specialMode={specialMode}
               find={find}
               by={by}
               searching={!!term}

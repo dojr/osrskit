@@ -153,6 +153,56 @@
   background: #ffe34d;
 }
 
+/* ---------- Luck ---------- */
+.luck-drop {
+  display: flex;
+  align-items: center;
+  gap: calc(6 * var(--osrs-px));
+}
+.luck-drop > :first-child {
+  flex: none;
+}
+.luck-drop small {
+  display: block;
+  font-size: inherit;
+}
+.luck-drop small span {
+  color: #c9c0ad;
+}
+.luck-missing > * {
+  opacity: 0.35;
+}
+.luck-table td:last-child {
+  color: #c9c0ad;
+}
+.luck-table td.luck-dry {
+  color: #ff5a3c;
+}
+.luck-table td.luck-lucky {
+  color: var(--osrs-green);
+}
+
+@media (max-width: 760px) {
+  /* The luck goes under the numbers, as they do not fit beside each other. */
+  .luck-table tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) calc(60 * var(--osrs-px)) calc(
+        30 * var(--osrs-px)
+      );
+    align-items: center;
+  }
+  .luck-table th:last-child {
+    display: none;
+  }
+  .luck-table td:last-child {
+    grid-column: 1 / -1;
+    padding-top: 0;
+    /* Level with the name. */
+    padding-left: calc(46 * var(--osrs-px));
+    text-align: left;
+  }
+}
+
 /* ---------- Recap ---------- */
 .recap {
   display: flex;

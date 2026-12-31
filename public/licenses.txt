@@ -149,3 +149,16 @@ https://creativecommons.org/licenses/by-nc-sa/3.0/legalcode
 
 Changes: items are listed by their IDs. The adapted list is shared under the
 same license.
+
+================================================================================
+Old School RuneScape Wiki contributors - drop rates
+https://oldschool.runescape.wiki
+================================================================================
+
+Creative Commons Attribution-NonCommercial-ShareAlike 3.0 Unported (CC BY-NC-SA 3.0)
+https://creativecommons.org/licenses/by-nc-sa/3.0/
+https://creativecommons.org/licenses/by-nc-sa/3.0/legalcode
+
+Changes: only drops with one fixed rate are kept, pieces of the same item are
+grouped together and RuneLite's item IDs are added.
+The adapted list is shared under the same license.

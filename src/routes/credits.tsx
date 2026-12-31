@@ -131,6 +131,12 @@ const credits: { title: string; body: ReactNode }[] = [
           . Item names were changed to match RuneLite's and some variants were
           grouped together. The adapted list is shared under the same license.
         </p>
+        <p>
+          The drop rates on the Loot page are adapted from the wiki's drop
+          tables, also by OSRS Wiki contributors and under CC BY-NC-SA 3.0. Only
+          some drops were kept, and pieces of the same item were grouped
+          together. This list is shared under the same license too.
+        </p>
       </>
     ),
   },

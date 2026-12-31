@@ -22,6 +22,7 @@ import {
 import { fmt, ItemGrid } from "../storage/storage";
 import { decodeKill, logTime, type Source } from "./loot-data";
 import { reportLootError, type statsTab, type StatsView } from "./loot-log";
+import { SourceLuck } from "./loot-luck-view";
 import { formatLocalMediumDate, formatLocalShortTime } from "../../shared/time";
 import {
   killBars,
@@ -224,6 +225,7 @@ function LatestKills({
 function SourceHistory({
   entry,
   count,
+  specialMode,
   find,
   by,
   inspect,
@@ -231,6 +233,7 @@ function SourceHistory({
 }: {
   entry: LootEntry;
   count: string;
+  specialMode: boolean;
   find: FindItem;
   by: Valuation;
   inspect: (item: Item | MissingPiece) => void;
@@ -239,6 +242,7 @@ function SourceHistory({
   const kills = useKills(entry.source);
   return (
     <>
+      <SourceLuck entry={entry} specialMode={specialMode} />
       {entry.source.log && (
         <KillChart
           days={entry.source.log.days}
@@ -295,6 +299,7 @@ export function LootView({
   entry,
   count,
   character,
+  specialMode,
   find,
   by,
   searching,
@@ -303,6 +308,7 @@ export function LootView({
   entry?: LootEntry;
   count: string;
   character: string;
+  specialMode: boolean;
   find: FindItem;
   by: Valuation;
   searching: boolean;
@@ -336,6 +342,7 @@ export function LootView({
             <SourceHistory
               entry={entry}
               count={count}
+              specialMode={specialMode}
               find={find}
               by={by}
               inspect={inspect}
