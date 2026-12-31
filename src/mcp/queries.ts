@@ -10,9 +10,13 @@ import {
 } from "../features/character/character.ts";
 import type { AccountFacts } from "../features/planner/account-facts.ts";
 import type { ActivityAnswer, Answers } from "../features/planner/answers.ts";
-import { grindNames, grinds, type GrindName } from "../features/planner/grinds.ts";
+import {
+  grindNames,
+  grinds,
+  type GrindName,
+} from "../features/planner/grinds.ts";
 import { homesFor } from "../features/planner/pack.ts";
-import { stashPieces, stashUnits } from "../features/planner/stash-sets.ts";
+import { stashPieces, stashUnits } from "../features/storage/stash-sets.ts";
 import {
   capacity,
   easyToReplace,
@@ -395,7 +399,16 @@ export function searchItems(
       const locationName = canonicalStorageName(container);
       for (const raw of container.items) {
         const normalized = normalizeItem(raw, itemBook);
-        if (!matchesItemQuery(raw, normalized, query, match, includeNoted, itemBook)) {
+        if (
+          !matchesItemQuery(
+            raw,
+            normalized,
+            query,
+            match,
+            includeNoted,
+            itemBook,
+          )
+        ) {
           continue;
         }
         const key = `${normalized.id ?? "counter"}:${normalized.name.toLowerCase()}`;
@@ -412,7 +425,8 @@ export function searchItems(
         }
         group.totalQuantity += normalized.quantity;
         const existingLoc = group.locations.find(
-          (loc) => loc.name === locationName && loc.category === container.category,
+          (loc) =>
+            loc.name === locationName && loc.category === container.category,
         );
         if (existingLoc) {
           existingLoc.quantity += normalized.quantity;
@@ -507,9 +521,7 @@ function resolveItemRef(
   }
 
   const wantsNoted = /\s+\(noted\)$/i.test(trimmed);
-  const baseName = wantsNoted
-    ? trimmed.replace(/\s+\(noted\)$/i, "")
-    : trimmed;
+  const baseName = wantsNoted ? trimmed.replace(/\s+\(noted\)$/i, "") : trimmed;
   const base = itemBook.find(baseName);
   if (!base) return undefined;
   if (!wantsNoted) return { id: base.id, facts: base };
@@ -575,11 +587,10 @@ export function findStorageOptions(
       );
 
     const form = tradeableForm(facts, itemBook, account?.levels.Smithing);
-    const availableNow = homesFor(
-      [{ id, quantity: 1 }],
-      storages,
-      { items: itemBook, account },
-    ).map((home) => ({
+    const availableNow = homesFor([{ id, quantity: 1 }], storages, {
+      items: itemBook,
+      account,
+    }).map((home) => ({
       location: stashLabel(home.place),
       ...(home.set !== undefined && { set: home.set }),
       freesSlots: home.slots,
@@ -594,8 +605,7 @@ export function findStorageOptions(
     const pohLocations = facts.noted
       ? []
       : pohFurniture.filter((furniture) => takesCostume(furniture, row));
-    const alreadyInPoh =
-      pohLocations.length > 0 && alreadyStored(pohRows, row);
+    const alreadyInPoh = pohLocations.length > 0 && alreadyStored(pohRows, row);
 
     const matchingStashes = facts.noted
       ? []

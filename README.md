@@ -6,7 +6,7 @@ A companion site for Old School RuneScape players who use RuneLite. Search every
 
 ## Features
 
-- **Storage Log** - search your bank, house, boats, STASH units and other storage in one place, with values, or across all your characters.
+- **Storage Log** - search your bank, house, boats, STASH units and other storage in one place, with values, or across all your characters. See what you can fill or complete with items kept elsewhere.
 - **Ships** - see each boat's port, hitpoints, facilities, parts and cargo.
 - **History** - your wealth over time, what changed between two days and when you last had an item.
 - **Loot** - see what every boss, monster, clue and chest gave you.

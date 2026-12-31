@@ -106,12 +106,12 @@ These are beside it in `src/features/planner`.
 - `supplies.ts` picks potions for the styles that are used and works out how long prayer lasts. The player can change what it picks.
 - `damage.ts` works out what an attack does. It uses part of the [OSRS Wiki's DPS calculator](https://github.com/weirdgloop/osrs-dps-calc), which `npm run wiki-calculator` copies to `wiki-calculator.js` and `wiki-gear.json`. Do not change those two by hand. The copy only has the monsters that `grinds.ts` has a note for, so run it again after adding one.
 - `tormented-demons.ts` plays out fights with a Tormented Demon, for `rate.ts`.
-- `stash-sets.json` has every item that each STASH unit takes, from Dude, Where's My Stuff?.
 - `account-facts.ts` takes levels, quests and diaries from a [RuneProfile](character.md) answer.
 
 Other features use these too.
 
 - `src/shared/items.ts` looks items up in `item-facts.json`, which has what can be traded, stacked and worn, for every item. `npm run item-facts` updates it after a game update, with [item definitions from the game's files](https://chisel.weirdgloop.org/moid/) and the wiki's equipment slots. The levels to wear something are the ones in the game's files, which leave some out.
+- `src/features/storage/stash-sets.json` has every item that each STASH unit takes.
 - `src/features/storage/costume-sets.json` and `costume-singles.json` have the sets and the single items that the costume room takes.
 - `src/features/storage/dwms-saved.ts` reads what Dude, Where's My Stuff? has saved for every character in RuneLite's `$rsprofile--1.properties`, so that nothing has to be exported first. It also has deathpiles and how long they have left. `dwms-storages.json` has the order of the items for storages that only save quantities. Pets, bank tabs and Potion Storage are left out.
 

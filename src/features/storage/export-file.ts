@@ -53,6 +53,7 @@ export const exportSchema = z.object({
         }),
       ),
       boat: boatSchema.optional(),
+      stash: z.object({ built: z.boolean() }).optional(),
       deathbank: z.object({ type: z.string(), locked: z.boolean() }).optional(),
       /** Only in what is read from Dude, Where's My Stuff?, not from the plugin. */
       deathpile: z
@@ -122,10 +123,18 @@ export function parseExport(text: string) {
   const storages: StorageInfo[] = [];
   const boats: (Boat & { storage: StorageInfo })[] = [];
   for (const container of containers) {
-    const { category, observed, updatedAt, imported, items, boat } = container;
+    const { category, observed, updatedAt, imported, items, boat, stash } =
+      container;
     const storage = storageName(container);
     const updated = updatedAt ? formatTimestamp(updatedAt) : "";
-    const info = { category, name: storage, observed, updated, imported };
+    const info: StorageInfo = {
+      category,
+      name: storage,
+      observed,
+      updated,
+      imported,
+      built: stash?.built,
+    };
     storages.push(info);
     if (boat) boats.push({ ...boat, storage: info });
     for (const item of items)

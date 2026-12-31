@@ -4,6 +4,7 @@ import { optionalAlchParam, optionalStringParam } from "../shared/schemas";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ArrowLeftRight } from "lucide-react";
 import type { Snapshot } from "../features/storage/data";
+import { ownedElsewhere } from "../features/storage/owned-elsewhere";
 import { ExportPage } from "../features/storage/export-page";
 import {
   itemKey,
@@ -95,6 +96,10 @@ function StorageLog({ character, rows, storages, values, prices }: Snapshot) {
     () => buildStorageGroups(rows, storages, only),
     [rows, storages, only],
   );
+  const elsewhere = useMemo(
+    () => ownedElsewhere({ rows, storages }),
+    [rows, storages],
+  );
   // Links may predate a boat's name or a STASH unit's label.
   const location =
     rawLocation &&
@@ -130,6 +135,19 @@ function StorageLog({ character, rows, storages, values, prices }: Snapshot) {
       ? category
       : groups.find((group) => group.name === location)?.category;
 
+  // Something shared on its own does not come with the rest of the storage.
+  const ready = useMemo(
+    () =>
+      only
+        ? undefined
+        : active === "stash"
+          ? elsewhere.stashes()
+          : active === "poh"
+            ? elsewhere.costumes()
+            : undefined,
+    [elsewhere, active, only],
+  );
+
   const options = buildViewOptions({
     groups,
     rows,
@@ -139,6 +157,7 @@ function StorageLog({ character, rows, storages, values, prices }: Snapshot) {
     favouritePlaces: favouritePlaces.list,
     favouriteRows,
     hasFavouriteItems: favourites.list.length > 0,
+    ready,
   });
 
   const emptyLabel = ({ value, place }: ViewOption) =>
@@ -172,6 +191,7 @@ function StorageLog({ character, rows, storages, values, prices }: Snapshot) {
     ? selected.place
     : {};
   const stash = kind === "stash";
+  const suggested = selected.ready;
   // Bank Coins are part of the bank, so they are not in the export themselves.
   const shareable =
     !share && kind && place && selected.items.length
@@ -206,7 +226,7 @@ function StorageLog({ character, rows, storages, values, prices }: Snapshot) {
   const empty = !selected.items.length && !notStored.length;
   const unfilled = empty && stash;
 
-  const { sorts, sort, potions, sections } = buildLogSections({
+  const { sorts, sort, potions, sections, unit } = buildLogSections({
     selected,
     rows,
     tabs,
@@ -219,10 +239,15 @@ function StorageLog({ character, rows, storages, values, prices }: Snapshot) {
     house,
     mixed,
     notStored,
+    elsewhere,
   });
-  const visible = filterLogSections(sections, term, house);
+  const visible = filterLogSections(sections, term, house, Boolean(suggested));
   const entries = visible.flatMap((section) => section.items);
-  const { stats: baseStats, owned, updatedInfo } = buildLogStats({
+  const {
+    stats: baseStats,
+    owned,
+    updatedInfo,
+  } = buildLogStats({
     empty,
     emptyText: emptyLabel(selected),
     entries,
@@ -235,6 +260,10 @@ function StorageLog({ character, rows, storages, values, prices }: Snapshot) {
     selected,
     observed,
     imported,
+    unit,
+    unbuilt: storages.some(
+      ({ name, built }) => name === place && built === false,
+    ),
   });
   const stats: [string, ReactNode][] = updatedInfo
     ? [
@@ -313,15 +342,17 @@ function StorageLog({ character, rows, storages, values, prices }: Snapshot) {
                             option.place.name ?? option.label,
                           ))}
                         className={
-                          option.items.length
+                          option.items.length || option.ready
                             ? "osrs-list-item"
                             : "osrs-list-item muted"
                         }
                         title={
-                          option.items.length ? undefined : emptyLabel(option)
+                          option.items.length || option.ready
+                            ? undefined
+                            : emptyLabel(option)
                         }
                         aria-label={
-                          option.items.length
+                          option.items.length || option.ready
                             ? undefined
                             : option.label + " · " + emptyLabel(option)
                         }
@@ -344,17 +375,19 @@ function StorageLog({ character, rows, storages, values, prices }: Snapshot) {
         picker={
           !only && (
             <OptionSelect
-              className={empty ? "pane-picker muted" : "pane-picker"}
+              className={
+                empty && !suggested ? "pane-picker muted" : "pane-picker"
+              }
               label={menuLabel}
               options={options.map((option) => ({
                 value: option.value,
                 label:
                   option.label +
-                  (option.items.length
+                  (option.items.length || option.ready
                     ? ""
                     : " (" + emptyLabel(option).toLowerCase() + ")"),
                 group: option.group,
-                muted: !option.items.length,
+                muted: !option.items.length && !option.ready,
               }))}
               value={selected.value}
               onChange={(value) => navigate({ search: selectionSearch(value) })}
@@ -394,34 +427,44 @@ function StorageLog({ character, rows, storages, values, prices }: Snapshot) {
             </div>
           }
         >
-          <button
-            className="value-toggle"
-            title={
-              by === "alch"
-                ? "Show Grand Exchange value"
-                : "Show high alch value"
-            }
-            onClick={() =>
-              navigate({
-                search: (current) => ({
-                  ...current,
-                  value: by === "alch" ? undefined : "alch",
-                }),
-              })
-            }
-          >
-            {by === "alch" ? "High alch" : "GE value"}:{" "}
-            <b>{prices ? fmt(totalValue(owned, by)) + " GP" : "Loading..."}</b>
-            <ArrowLeftRight aria-hidden />
-          </button>
+          {suggested ? (
+            suggested.contested && (
+              <div>
+                Some of these need the same item, so you can't do them all.
+              </div>
+            )
+          ) : (
+            <button
+              className="value-toggle"
+              title={
+                by === "alch"
+                  ? "Show Grand Exchange value"
+                  : "Show high alch value"
+              }
+              onClick={() =>
+                navigate({
+                  search: (current) => ({
+                    ...current,
+                    value: by === "alch" ? undefined : "alch",
+                  }),
+                })
+              }
+            >
+              {by === "alch" ? "High alch" : "GE value"}:{" "}
+              <b>
+                {prices ? fmt(totalValue(owned, by)) + " GP" : "Loading..."}
+              </b>
+              <ArrowLeftRight aria-hidden />
+            </button>
+          )}
         </PaneHeading>
         <LogEntries
           key={JSON.stringify([active, selected.value, sort])}
           term={term}
           character={character}
           sections={visible}
-          house={house}
-          unfilled={unfilled}
+          house={house || Boolean(suggested)}
+          unfilled={unfilled || (active === "stash" && Boolean(suggested))}
           counts={!active}
           vials={
             potions
@@ -432,9 +475,13 @@ function StorageLog({ character, rows, storages, values, prices }: Snapshot) {
           empty={
             favouriting && !options.some((option) => option.place) && empty
               ? "Right-click an item, category or location to add it to your favourites"
-              : empty
-                ? emptyLabel(selected)
-                : undefined
+              : suggested && !suggested.sections.length
+                ? active === "stash"
+                  ? "You don't have what any unfilled unit needs"
+                  : "You don't have what any set is missing"
+                : empty && !suggested
+                  ? emptyLabel(selected)
+                  : undefined
           }
           by={by}
           showUpdated={mixed}

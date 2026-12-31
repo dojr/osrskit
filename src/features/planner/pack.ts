@@ -1,7 +1,7 @@
 /** Works out where an Ultimate Ironman's items go for an activity. */
 import { incompletePieces, completableSets } from "../storage/house-sets.ts";
 import type { WornSlot } from "../../shared/item-facts.ts";
-import { fillStash, stashUnits } from "./stash-sets.ts";
+import { fillStash, stashUnits } from "../storage/stash-sets.ts";
 import {
   bagSize,
   capacity,

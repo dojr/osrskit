@@ -142,7 +142,9 @@ export const ItemGrid = memo(function ItemGrid({
         const n = missing ? 1 : item.quantity;
         const locked = !missing && item.storage === deathsCoffer;
         const label = missing
-          ? item.name + (item.unread ? " · Not synced yet" : " · Missing")
+          ? item.name +
+            " · " +
+            (item.unread ? "Not synced yet" : (item.owned ?? "Missing"))
           : item.item_name +
             " × " +
             fmt(n) +
@@ -156,7 +158,9 @@ export const ItemGrid = memo(function ItemGrid({
               missing
                 ? item.unread
                   ? "log-unread"
-                  : "log-missing"
+                  : item.owned
+                    ? "log-missing log-owned"
+                    : "log-missing"
                 : locked
                   ? "log-locked"
                   : undefined

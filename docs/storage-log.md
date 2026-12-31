@@ -22,6 +22,10 @@ STASH units are grouped by clue tier and labelled by location using [RuneLite ob
 
 The House tab shows full and partial sets first, followed by loose items and then empty sets for that furniture. Complete sets have green names. Dimmed icons mark missing pieces in set order. Empty sets count toward the set total. They do not count toward the entry total. Search by set name, stored item or missing piece. Shared pieces appear once, with the variant that has the most matching items. These groups describe the snapshot and do not establish whether a set can be withdrawn in game.
 
+Missing pieces and requirements that are kept somewhere else have a green tick, and selecting one shows where. **Can fill**, at the top of the STASH units tab, lists the units that everything is there for, and **Can complete** on the House tab the costume sets. Both also list what is a single item short. Units that still have to be built are apart from the rest, and those the plugin has not seen yet are marked, as they may be filled already. Each entry stands on its own, so the page says when several need the same item.
+
+What fits in a STASH unit is in `src/features/storage/stash-sets.json`, which the [planner](planner.md) uses too. It starts from the data of Dude, Where's My Stuff?, adds variants that RuneLite's emote clues and the OSRS Wiki both list, and leaves out what is refused. `stash-notes.json` has the notes of those items, and `npm test` fails when `npm run item-facts` changes them. Notes count, but are listed after the item itself. What cannot be fetched does not count: items in STASH units, gravestones, deathpiles, minigames or Grand Exchange offers. Accounts without a bank also cannot take a piece out of the costume room until its whole set is in there, or anything out of a looting bag.
+
 Set names and piece order in `src/features/storage/costume-sets.json` are adapted from the [OSRS Wiki costume room](https://oldschool.runescape.wiki/w/Costume_room) furniture tables by OSRS Wiki contributors, under [CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/). The adapted data uses RuneLite names and groups some variants together.
 
 ## Ships

@@ -11,7 +11,7 @@ import type { ItemBook, WornSlot } from "../../shared/item-facts.ts";
 import type { Item } from "../storage/data";
 import { stashLabel } from "../storage/stash.ts";
 import { unmet, type AccountFacts, type Needs } from "./account-facts.ts";
-import { fillStash, stashPieces } from "./stash-sets.ts";
+import { fillStash, stashPieces } from "../storage/stash-sets.ts";
 import {
   bagPrices,
   bagSize,
