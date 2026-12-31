@@ -15,7 +15,12 @@ import {
   type ServerErrorInfo,
 } from "./server-error.ts";
 
-const serverQueryPrefixes = new Set(["account", "screenshots", "timeline"]);
+const serverQueryPrefixes = new Set([
+  "account",
+  "planner-answers",
+  "screenshots",
+  "timeline",
+]);
 
 /** Cache key storing the active non-retryable service outage inside React Query. */
 export const serviceErrorQueryKey = ["service-error"] as const;

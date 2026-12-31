@@ -4,6 +4,7 @@ import { test } from "node:test";
 import type { Export } from "../storage/export-file";
 import { items } from "../../shared/items.ts";
 import type { AccountFacts } from "./account-facts.ts";
+import { withChanges } from "./answers.ts";
 import { openPlanner, planSchema, setupSchema, type Plan } from "./planner.ts";
 
 const demons = "Tormented Demons";
@@ -292,12 +293,71 @@ test("fills the slots that a setup leaves with potions and food", () => {
 test("says what a setup goes without", () => {
   const { simulated, missing } = open([storage("Inventory")]).suggest({
     activity: demons,
-    worn: ["Abyssal whip", "Abysal whip"],
+    worn: ["Abyssal whip"],
     inventory: [],
+    drop: ["Abysal whip"],
   });
   assert.equal(simulated.ok, false);
   assert.deepEqual(codes(simulated.problems), ["unknown-item", "not-owned"]);
   assert.deepEqual(missing, [{ id: 4151, name: "Abyssal whip", quantity: 1 }]);
+});
+
+test("keeps and gets rid of what the player said", () => {
+  // A sled is easy to replace, so it is left behind if nothing was said.
+  const has = [storage("Inventory", { Sled: 1, "Shark (noted)": 5 })];
+  const answers = {
+    items: {
+      [items.find("Sled")!.id]: { plan: "keep" },
+      385: { plan: "discard" },
+    },
+  } as const;
+  const setup = { activity: demons, worn: [], inventory: [] } as const;
+  const names = (list: { name: string }[]) => list.map(({ name }) => name);
+  const dropped = (
+    more: Parameters<typeof open>[1],
+    extra: { keep?: string[]; drop?: string[] } = {},
+  ) => {
+    const { rest, simulated } = open(has, more).suggest({
+      ...setup,
+      worn: [],
+      inventory: [],
+      ...extra,
+    });
+    return { dropped: names(rest.dropped), simulated };
+  };
+  assert.deepEqual(dropped({}).dropped, ["Sled"]);
+  assert.deepEqual(dropped({ answers }).dropped, ["Shark (noted)"]);
+  assert.equal(dropped({ answers }).simulated.ok, true);
+  // What is said for one plan goes before what was answered.
+  assert.deepEqual(
+    dropped({ answers }, { keep: ["Shark (noted)"] }).dropped,
+    [],
+  );
+
+  const planner = open(has, { answers });
+  assert.deepEqual(problems(planner, move("Sled", "Inventory", "Nowhere")), [
+    "player-keeps",
+  ]);
+  assert.deepEqual(
+    problems(planner, move("Shark (noted)", "Inventory", "Nowhere", 5)),
+    [],
+  );
+});
+
+test("shows changed answers before they are saved", () => {
+  const answers = { items: { 385: { plan: "use" } } } as const;
+  const next = withChanges(answers, [
+    { about: "item", id: 385, answer: null },
+    { about: "item", id: 4151, answer: { plan: "keep" } },
+    { about: "activity", name: demons, answer: { tripMinutes: 20 } },
+    { about: "unsafeDeathpiles", answer: true },
+  ]);
+  assert.deepEqual(next, {
+    unsafeDeathpiles: true,
+    activities: { [demons]: { tripMinutes: 20 } },
+    items: { 4151: { plan: "keep" } },
+  });
+  assert.deepEqual(answers, { items: { 385: { plan: "use" } } });
 });
 
 test("does not plan for others than Ultimate Ironmen", () => {

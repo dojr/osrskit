@@ -149,6 +149,7 @@ export const findingCodes = [
   "pile-risk",
   "pile-too-long",
   "pile-unsafe",
+  "player-keeps",
   "quest",
   "sell-first",
   "slot-taken",
