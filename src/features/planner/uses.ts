@@ -42,6 +42,8 @@ export type PrepData = {
   ][];
   /** Materials that a shop has, and what one costs. */
   shops: [item: number, coins: number][];
+  /** Runes, and how many trips to their altar fit in an hour. */
+  altars: [rune: number, trips: number][];
 };
 // The file is written as PrepData, but its lists are not read as tuples.
 const facts = data as unknown as PrepData;
@@ -60,7 +62,14 @@ export type Use = {
     atLeast?: boolean;
   };
   /** What there is not enough of, and what a shop asks for one if it has it. */
-  missing: { id: number; name: string; quantity: number; coins?: number }[];
+  missing: {
+    id: number;
+    name: string;
+    quantity: number;
+    coins?: number;
+    /** How long it takes to get, and in which way, if that is known. */
+    getting?: { hours: number; how: string };
+  }[];
   experience: { skill: Skill; amount: number }[];
   /** What the character lacks for it, to go after "needs". */
   locked: string[];
@@ -90,6 +99,26 @@ const livesWithoutCompost = 3;
 /** With both burners lit. It offers one bone after the other by itself. */
 const altar = { experience: 3.5, ticks: 5 };
 const buryTicks = 2;
+/** What takes long to get, as the wiki's guides for Ultimate Ironmen have it. */
+const gathered = new Map<number, { anHour: number; how: string }>([
+  [6693, { anHour: 20, how: "hunters' rumours" }], // Crushed nest
+]);
+/** How much essence each holds, from which Runecraft level. */
+const pouches: { name: string; holds: [level: number, essence: number][] }[] = [
+  { name: "Small pouch", holds: [[1, 3]] },
+  { name: "Medium pouch", holds: [[25, 6]] },
+  { name: "Large pouch", holds: [[50, 9]] },
+  { name: "Giant pouch", holds: [[75, 12]] },
+  {
+    name: "Colossal pouch",
+    holds: [
+      [25, 8],
+      [50, 16],
+      [75, 27],
+      [85, 40],
+    ],
+  },
+];
 /** What someone swaps for something else to make things of, one for one. */
 const trades = new Map<number, { gets: number; with: string; needs: Needs }>([
   [
@@ -120,6 +149,7 @@ const recipesFor = groupBy(facts.recipes, ([made]) => [made]);
 const plants = new Map(facts.plants.map((plant) => [plant[0], plant]));
 const offers = new Map(facts.offers.map((offer) => [offer[0], offer]));
 const prices = new Map(facts.shops);
+const altars = new Map(facts.altars);
 
 /**
  * What an item is only good for, if there is such a thing, so that it can be
@@ -137,6 +167,32 @@ export function purposeOf(id: number, items: ItemBook) {
   if (name.startsWith("Raw ") && skillsFor.includes("Cooking"))
     return "it can be cooked";
 }
+
+/** How long a way to use something up takes. */
+export type Takes = {
+  hours: number;
+  /** Whether it is longer than that, as some of it is not known. */
+  open: boolean;
+  /** Whether the player said so. */
+  own?: boolean;
+};
+
+/** With getting what is missing. What a shop has counts as no time. */
+export const takesFor = (
+  { hours, missing }: Use,
+  own: number | undefined,
+): Takes =>
+  own !== undefined
+    ? { hours: own, open: false, own: true }
+    : {
+        hours: missing.reduce(
+          (sum, { getting }) => sum + (getting?.hours ?? 0),
+          hours ?? 0,
+        ),
+        open:
+          hours === undefined ||
+          missing.some(({ coins, getting }) => !coins && !getting),
+      };
 
 export type UseContext = {
   items: ItemBook;
@@ -202,6 +258,7 @@ export function usesFor(
     [...materials].flatMap(([item, needed]) => {
       const short = Math.ceil(needed) - has(item);
       const coins = prices.get(item);
+      const source = gathered.get(item);
       return short > 0
         ? [
             {
@@ -209,6 +266,12 @@ export function usesFor(
               name: label(item, items),
               quantity: short,
               ...(coins && { coins }),
+              ...(source && {
+                getting: {
+                  hours: short / source.anHour,
+                  how: source.how,
+                },
+              }),
             },
           ]
         : [];
@@ -219,6 +282,22 @@ export function usesFor(
     Math.ceil(
       actions / Math.max(1, Math.floor(slots / Math.max(1, slotsEach))),
     );
+
+  /** Essence that fits in what they have, besides the inventory. */
+  const inPouches = pouches.reduce((sum, { name, holds }) => {
+    const pouch = items.find(name);
+    if (!pouch || !has(pouch.id)) return sum;
+    const level = account?.levels.Runecraft ?? 99;
+    return sum + (holds.findLast(([from]) => level >= from)?.[1] ?? 0);
+  }, 0);
+  /** Seconds to take this much essence to the altar of a rune. */
+  function crafting(rune: number, essence: number) {
+    const trips = altars.get(rune);
+    return (
+      trips &&
+      (Math.ceil(essence / (Math.max(1, slots) + inPouches)) * 3600) / trips
+    );
+  }
 
   /** What has been done to all of the item, up to something that was made. */
   type Path = {
@@ -255,10 +334,12 @@ export function usesFor(
         gained += xp;
       }
       // Runs to an altar take far longer than crafting the runes there.
-      const known =
-        ticks !== null &&
-        path.seconds !== undefined &&
-        levels.Runecraft === undefined;
+      const doing =
+        levels.Runecraft !== undefined
+          ? crafting(made, times)
+          : ticks === null
+            ? undefined
+            : making(times, ticks, needed);
       const next: Path = {
         item: made,
         quantity: times * amount,
@@ -266,9 +347,10 @@ export function usesFor(
         materials,
         levels,
         experience,
-        seconds: known
-          ? path.seconds! + gathering + making(times, ticks, needed)
-          : undefined,
+        seconds:
+          doing === undefined || path.seconds === undefined
+            ? undefined
+            : path.seconds + gathering + doing,
         steps: path.steps + 1,
       };
       const cleaned = isGrimy(path.item);

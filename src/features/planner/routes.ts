@@ -25,10 +25,10 @@ import {
   regeneration,
   usualReset,
 } from "./supplies.ts";
-import type { Use } from "./uses.ts";
+import type { Takes, Use } from "./uses.ts";
 
 export type RouteId = "now" | "pile" | "balanced" | "full";
-export type Prep = { id: number; name: string; use: Use };
+export type Prep = { id: number; name: string; use: Use; takes: Takes };
 export type Route = {
   id: RouteId;
   /** What is used up first. */
@@ -39,7 +39,7 @@ export type Route = {
   storages: ReturnType<Planner["observed"]>;
   hours: {
     prep: number;
-    /** Of what is used up, the items for which nobody knows how long it takes. */
+    /** Of what is used up, the items that take longer than is known. */
     unknown: string[];
     /** Nothing without a number of kills. */
     grind?: number;
@@ -152,8 +152,8 @@ export function compareRoutes({
     const from = prep.length ? planner.prepared(prep) : planner;
     const suggested =
       prep.length || leave ? from.suggest({ ...setup, leave }) : now;
-    const done = prep.flatMap(({ id, name, using }): Prep[] =>
-      using ? [{ id, name, use: using }] : [],
+    const done = prep.flatMap(({ id, name, using, takes }): Prep[] =>
+      using && takes ? [{ id, name, use: using, takes }] : [],
     );
     const { hours: grind } = suggested.simulated;
     const minutes = tripOf(suggested, !!leave);
@@ -171,9 +171,9 @@ export function compareRoutes({
         : (resets * (own.resetMinutes ?? usualReset) +
             restocks * (own.restockMinutes ?? 0)) /
           60;
-    const prepHours = done.reduce((sum, { use }) => sum + (use.hours ?? 0), 0);
+    const prepHours = done.reduce((sum, { takes }) => sum + takes.hours, 0);
     const unknown = done
-      .filter(({ use }) => use.hours === undefined)
+      .filter(({ takes }) => takes.open)
       .map(({ name }) => name);
     const experience = new Map<Skill, number>();
     for (const { skill, amount } of done.flatMap(({ use }) => use.experience))
@@ -223,12 +223,10 @@ export function compareRoutes({
     let room = now.room.now;
     const chosen: ItemQuestion[] = [];
     const quick = ready
-      .filter(
-        ({ using }) => using?.hours !== undefined && !using.missing.length,
-      )
-      .toSorted((a, b) => a.using!.hours! - b.using!.hours!);
+      .filter(({ using, takes }) => !takes?.open && !using?.missing.length)
+      .toSorted((a, b) => a.takes!.hours - b.takes!.hours);
     for (const question of quick) {
-      const hours = question.using!.hours!;
+      const hours = question.takes!.hours;
       if (hours > left) break;
       const next = planner.prepared([...chosen, question]).suggest(setup);
       if (next.room.now <= room) continue;

@@ -39,7 +39,7 @@ import {
   type Storages,
 } from "./storages.ts";
 import { styles, suggestPotions } from "./supplies.ts";
-import { usesFor, type Use } from "./uses.ts";
+import { takesFor, usesFor, type Takes, type Use } from "./uses.ts";
 
 const itemSchema = z
   .union([z.int().positive(), z.string().min(1)])
@@ -197,6 +197,8 @@ export type ItemQuestion = {
   uses: Use[];
   /** The way that it is used up, if the player chose one or there is only one. */
   using?: Use;
+  /** How long that takes, if there is such a way. */
+  takes?: Takes;
 };
 
 export type Suggested = {
@@ -210,8 +212,8 @@ export type Suggested = {
    */
   room: { now: number; usedUp: number };
   /**
-   * How long it takes to use that up, without getting what is missing for it.
-   * `unknown` has the items that this leaves out.
+   * How long it takes to use that up, with getting what is missing for it.
+   * `unknown` has the items for which that is not known, or not for all of it.
    */
   prep: { hours: number; unknown: string[] };
   /** Where everything ends up that is not in the setup. */
@@ -659,7 +661,7 @@ export function openPlanner({
           { id, quantity },
           { items, account, owned, slots },
         );
-        const { plan, how } = answerFor(id) ?? {};
+        const { plan, how, hours } = answerFor(id) ?? {};
         const using =
           plan !== "use"
             ? undefined
@@ -670,7 +672,7 @@ export function openPlanner({
           ...question,
           stacks: named(stacks),
           uses,
-          ...(using && { using }),
+          ...(using && { using, takes: takesFor(using, hours) }),
         };
       });
   }
@@ -741,9 +743,9 @@ export function openPlanner({
       ({ id, using }) => planFor(id) === "use" && !using?.locked.length,
     );
     return {
-      hours: using.reduce((sum, { using }) => sum + (using?.hours ?? 0), 0),
+      hours: using.reduce((sum, { takes }) => sum + (takes?.hours ?? 0), 0),
       unknown: using
-        .filter(({ using }) => using?.hours === undefined)
+        .filter(({ takes }) => takes?.open !== false)
         .map(({ name }) => name),
     };
   }

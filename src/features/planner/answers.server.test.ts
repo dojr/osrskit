@@ -42,7 +42,7 @@ test("changes the answers that it is given and leaves the others", async () => {
     {
       about: "item",
       id: 2998,
-      answer: { plan: "use", how: "make-6687" },
+      answer: { plan: "use", how: "make-6687", hours: 12.5 },
     },
     {
       about: "activity",
@@ -91,7 +91,7 @@ test("changes the answers that it is given and leaves the others", async () => {
     },
     items: {
       995: { plan: "keep" },
-      2998: { plan: "use", how: "make-6687" },
+      2998: { plan: "use", how: "make-6687", hours: 12.5 },
       4151: { plan: "keep", why: "It's my \"best\" weapon; '$[1]'" },
     },
   });

@@ -265,11 +265,11 @@ export function RoutesTab({
             <section>
               <h2 className="log-title osrs-text-bold">Use up first</h2>
               <ul className="planner-todo">
-                {prep.map(({ id, name, use }) => (
+                {prep.map(({ id, name, use, takes }) => (
                   <li key={id}>
                     <h3>{some(use.uses, name)}</h3>
                     <p>{use.name}.</p>
-                    {linesFor(use, use.uses).map((line) => (
+                    {linesFor(use, use.uses, takes).map((line) => (
                       <p key={line}>{line}</p>
                     ))}
                   </li>

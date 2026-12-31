@@ -920,6 +920,7 @@ export function formatSavedAnswers(
         name: label(id, itemBook),
         plan: entry.plan,
         ...(entry.how !== undefined && { how: entry.how }),
+        ...(entry.hours !== undefined && { hours: entry.hours }),
         ...(entry.why !== undefined && { why: entry.why }),
       };
     })
