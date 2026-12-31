@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { takeWaiting } from "../converters.server";
+import { takeWaiting } from "../features/screenshots/converters.server";
 
 /** Where the converters ask for pictures. */
 export const Route = createFileRoute("/convert/")({

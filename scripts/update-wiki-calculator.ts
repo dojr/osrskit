@@ -1,8 +1,9 @@
 /**
  * Takes the parts of the OSRS Wiki's DPS calculator that work out damage, and
- * writes them to src/wiki-calculator.js with the gear in src/wiki-gear.json.
- * Run it with "npm run wiki-calculator" after a game update, with a commit to
- * use another version. src/damage.test.ts says if anything we use has changed.
+ * writes them to wiki-calculator.js in src/features/planner, with the gear in
+ * wiki-gear.json. Run it with "npm run wiki-calculator" after a game update, with
+ * a commit to use another version. damage.test.ts there says if anything we use
+ * has changed.
  */
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -10,11 +11,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { rolldown } from "rolldown";
-import { grinds } from "../src/grinds.ts";
+import { grinds } from "../src/features/planner/grinds.ts";
 
 const repository = "https://github.com/weirdgloop/osrs-dps-calc";
 const commit = process.argv[2] ?? "HEAD";
-const src = new URL("../src/", import.meta.url);
+const planner = new URL("../src/features/planner/", import.meta.url);
 
 const entry = `
 export { default as PlayerVsNPCCalc } from "@/lib/PlayerVsNPCCalc";
@@ -38,7 +39,7 @@ type Gear = {
   defensive: Record<string, number>;
   isTwoHanded: boolean;
 };
-/** The numbers of each piece are in this order in src/wiki-gear.json. */
+/** The numbers of each piece are in this order in src/features/planner/wiki-gear.json. */
 const styles = ["stab", "slash", "crush", "magic", "ranged"];
 const numbers = [
   ["bonuses", ["str", "ranged_str", "magic_str", "prayer"]],
@@ -132,7 +133,7 @@ try {
   const { output } = await bundle.generate({ format: "esm", comments: true });
   if (output.length !== 1) throw Error("Expected a single file");
   writeFileSync(
-    new URL("wiki-calculator.js", src),
+    new URL("wiki-calculator.js", planner),
     `/**
  * Part of the OSRS Wiki's DPS calculator by its contributors, GPL-3.0.
  * Written by scripts/update-wiki-calculator.ts, so do not change it here.
@@ -142,7 +143,7 @@ try {
 ${output[0].code.replace(/^\/\/ (?:\0|.*(?=\/(?:src|node_modules)\/)\/)/gm, "// ")}`,
   );
   writeFileSync(
-    new URL("wiki-gear.json", src),
+    new URL("wiki-gear.json", planner),
     `[\n${gear.map((piece) => JSON.stringify(piece)).join(",\n")}\n]\n`,
   );
   console.log(

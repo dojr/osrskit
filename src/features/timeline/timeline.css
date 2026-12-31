@@ -1,0 +1,685 @@
+/* Scrolls as a whole, as it is a map and not a window. */
+.page-open {
+  height: auto;
+  min-height: 100dvh;
+}
+.page-open > main {
+  flex-direction: column;
+  gap: calc(8 * var(--osrs-px));
+}
+.timeline-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: calc(8 * var(--osrs-px));
+  padding-top: calc(4 * var(--osrs-px));
+}
+.timeline-head > div {
+  min-width: 0;
+}
+.timeline-head > button {
+  flex: none;
+}
+.page-open :is(h1, h2, h3) {
+  font-family: var(--osrs-font-bold);
+}
+.timeline-head h1 {
+  font-size: calc(32 * var(--osrs-px));
+  line-height: calc(32 * var(--osrs-px));
+}
+.timeline-names {
+  color: #c9c0ad;
+}
+.timeline-names button {
+  color: var(--osrs-orange);
+  text-decoration: underline;
+  outline: none;
+}
+.timeline-names button:is(:hover, :focus-visible) {
+  color: var(--osrs-white);
+}
+.timeline-notice {
+  justify-content: center;
+  row-gap: calc(4 * var(--osrs-px));
+  text-align: center;
+  text-wrap: balance;
+}
+.timeline-basis {
+  text-align: center;
+  color: #c9c0ad;
+}
+
+/* ---------- Parchment ---------- */
+.parchment {
+  --ink: #3a2410;
+  --ink-red: #8b1a10;
+  color: var(--ink);
+  text-shadow: none;
+  background:
+    radial-gradient(
+      110% 100% at 50% 50%,
+      transparent 60%,
+      rgb(107 67 24 / 0.5)
+    ),
+    #d3b581;
+  border-radius: calc(4 * var(--osrs-px));
+}
+
+/* ---------- Items ---------- */
+.item {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(4 * var(--osrs-px));
+}
+.item img {
+  flex: none;
+  width: calc(36 * var(--osrs-px));
+  height: calc(32 * var(--osrs-px));
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+.item b {
+  font-weight: inherit;
+  white-space: nowrap;
+}
+/* Worth 1M or more. */
+.item:is([data-tier="high"], [data-tier="insane"]) {
+  font-family: var(--osrs-font-bold);
+}
+/* As RuneLite's Ground Items colors what is on the ground. */
+.item[data-tier="low"] {
+  color: #66b2ff;
+}
+.item[data-tier="medium"] {
+  color: #99ff99;
+}
+.item[data-tier="high"] {
+  color: #ff9600;
+}
+.item[data-tier="insane"] {
+  color: #ff66b2;
+}
+/* Darker there, as those are made for a dark background. */
+.parchment .item[data-tier="low"] {
+  color: #0a4fa8;
+}
+.parchment .item[data-tier="medium"] {
+  color: #1a6410;
+}
+.parchment .item[data-tier="high"] {
+  color: #a63f00;
+}
+.parchment .item[data-tier="insane"] {
+  color: #b30d62;
+}
+
+.item-icon {
+  display: grid;
+  place-items: center;
+  width: calc(36 * var(--osrs-px));
+  height: calc(32 * var(--osrs-px));
+  outline: none;
+}
+.item-icon img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+.item-icon:is(:hover, :focus-visible) {
+  background: rgb(255 244 216 / 0.6);
+}
+.item-icon:focus-visible {
+  box-shadow: 0 0 0 calc(2 * var(--osrs-px)) var(--ink);
+}
+.map-about > span {
+  display: block;
+}
+
+/* ---------- Without a folder ---------- */
+.timeline-welcome {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(4 * var(--osrs-px));
+  width: 100%;
+  max-width: calc(400 * var(--osrs-px));
+  margin: auto;
+  padding: calc(24 * var(--osrs-px)) calc(20 * var(--osrs-px));
+  text-align: center;
+  text-wrap: balance;
+}
+.timeline-welcome h2 {
+  font-size: calc(32 * var(--osrs-px));
+  line-height: calc(32 * var(--osrs-px));
+}
+.timeline-welcome .osrs-button {
+  background-color: #3e3529;
+}
+.timeline-welcome .open-path code {
+  color: var(--ink-red);
+}
+.timeline-welcome p button {
+  color: var(--ink-red);
+  text-decoration: underline;
+  outline: none;
+}
+.timeline-welcome p button:is(:hover, :focus-visible) {
+  color: var(--ink);
+}
+.timeline-welcome .open-problem {
+  color: var(--ink-red);
+}
+.timeline-whole {
+  container-type: size;
+}
+.timeline-whole img {
+  max-width: 100cqw;
+  max-height: 100cqh;
+}
+.timeline-about {
+  padding-top: calc(5 * var(--osrs-px));
+}
+
+/* ---------- Treasure map ---------- */
+.map {
+  overflow: hidden;
+  padding-block: calc(16 * var(--osrs-px));
+}
+.map h3 {
+  font-size: calc(32 * var(--osrs-px));
+  line-height: calc(30 * var(--osrs-px));
+}
+/* Pictures on one side of the path and words on the other, taking turns. */
+.map-stop {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  column-gap: calc(64 * var(--osrs-px));
+  min-height: calc(200 * var(--osrs-px));
+  padding: calc(12 * var(--osrs-px)) calc(16 * var(--osrs-px));
+}
+.map-stop > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.map-stop > svg path {
+  fill: none;
+  stroke: #7a3b16;
+  stroke-width: calc(4 * var(--osrs-px));
+  /* In game pixels, by its pathLength. Begins and ends with half a gap. */
+  stroke-dasharray: 12 9;
+  stroke-dashoffset: -4.5;
+}
+:nth-child(even of .map-stop) > svg {
+  scale: -1 1;
+}
+.map-mark {
+  position: absolute;
+  top: 50%;
+  left: 43%;
+  z-index: 1;
+  width: calc(34 * var(--osrs-px));
+  height: calc(34 * var(--osrs-px));
+  padding: calc(5 * var(--osrs-px));
+  outline: none;
+  translate: -50% -50%;
+}
+:nth-child(even of .map-stop) .map-mark {
+  left: 57%;
+}
+/* Only as far as the days, so that the mark stays between the two sides. */
+.map-stop:has(.map-days) > :is(svg, .map-mark) {
+  grid-row: auto / 2;
+}
+.map-mark path {
+  fill: none;
+  stroke: #b01c10;
+  stroke-width: 7;
+  stroke-linecap: round;
+}
+/* The cape is twice as large as others, without its empty sides. */
+.map-mark[data-maxed]:has(> img) {
+  width: calc(46 * var(--osrs-px));
+  height: calc(64 * var(--osrs-px));
+  padding: 0;
+}
+.map-mark > img {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  object-fit: cover;
+  image-rendering: pixelated;
+  /* It is not in the middle of its picture. */
+  translate: calc(4 * var(--osrs-px));
+}
+.map-mark:is(:hover, :focus-visible) > img {
+  filter: brightness(1.25);
+}
+.confetti {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.map-mark:is(:hover, :focus-visible) path {
+  stroke: #e2321f;
+}
+.map-mark:focus-visible {
+  box-shadow: 0 0 0 calc(2 * var(--osrs-px)) var(--ink);
+}
+/*
+ * A note in ink, above the mark and on the side of the photos. It is part of the
+ * mark, so it can be pressed too.
+ */
+.map-hint {
+  /* From the middle of the mark to its top. */
+  --mark: calc(13 * var(--osrs-px));
+  position: absolute;
+  right: 50%;
+  bottom: calc(50% + var(--mark));
+  color: #b01c10;
+}
+.map-hint > span {
+  position: absolute;
+  right: calc(20 * var(--osrs-px));
+  bottom: calc(47 * var(--osrs-px));
+  display: flex;
+  align-items: center;
+  gap: calc(5 * var(--osrs-px));
+  rotate: -5deg;
+}
+/* The photos are below it, however large they are. */
+.map-stop:has(.map-hint) .map-photos {
+  margin-top: calc(76 * var(--osrs-px));
+}
+[data-maxed] > .map-hint {
+  --mark: calc(33 * var(--osrs-px));
+}
+[data-maxed] > .map-hint b {
+  font-size: calc(32 * var(--osrs-px));
+  line-height: 1;
+}
+.map-stop:has([data-maxed]) {
+  min-height: calc(270 * var(--osrs-px));
+}
+.map-stop:has([data-maxed]) .map-photos {
+  margin-top: calc(60 * var(--osrs-px));
+}
+:nth-child(even of .map-stop) .map-hint {
+  right: auto;
+  left: 50%;
+}
+:nth-child(even of .map-stop) .map-hint > span {
+  right: auto;
+  left: calc(20 * var(--osrs-px));
+  rotate: 5deg;
+}
+.map-hint img {
+  width: calc(26 * var(--osrs-px));
+  max-width: none;
+}
+.map-hint b {
+  font: calc(16 * var(--osrs-px)) / calc(14 * var(--osrs-px))
+    var(--osrs-font-bold);
+  text-align: left;
+  white-space: nowrap;
+}
+.map-mark .map-hint svg {
+  position: absolute;
+  right: calc(-4 * var(--osrs-px));
+  bottom: 0;
+  width: calc(24 * var(--osrs-px));
+  height: calc(60 * var(--osrs-px));
+  animation: point 1.2s steps(3) infinite alternate;
+}
+:nth-child(even of .map-stop) .map-hint svg {
+  right: auto;
+  left: calc(-4 * var(--osrs-px));
+  scale: -1 1;
+}
+.map-mark .map-hint path {
+  stroke-width: 3;
+  stroke-linejoin: round;
+}
+@keyframes point {
+  to {
+    translate: 0 calc(3 * var(--osrs-px));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .map-mark .map-hint svg {
+    animation: none;
+  }
+}
+.map-photos {
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-start;
+  /* Clear of the mark. */
+  max-width: 84%;
+}
+:nth-child(even of .map-stop) .map-photos {
+  order: 2;
+  margin-left: auto;
+  justify-content: flex-end;
+}
+:nth-child(even of .map-stop) .map-text {
+  text-align: right;
+}
+.map-photo {
+  flex: 0 1 calc(170 * var(--osrs-px));
+  min-width: 0;
+  padding: calc(5 * var(--osrs-px)) calc(5 * var(--osrs-px))
+    calc(3 * var(--osrs-px));
+  text-align: center;
+  background: #efe0bd;
+  box-shadow: 0 calc(2 * var(--osrs-px)) calc(6 * var(--osrs-px))
+    rgb(58 36 16 / 0.5);
+  outline: none;
+  rotate: -2.5deg;
+}
+.map-photo + .map-photo {
+  margin: calc(22 * var(--osrs-px)) 0 0 calc(-4 * var(--osrs-px));
+  rotate: 3deg;
+}
+:nth-child(even of .map-stop) .map-photo {
+  rotate: 2deg;
+}
+:nth-child(even of .map-stop) .map-photo + .map-photo {
+  rotate: -2deg;
+}
+.map-photo:is(:hover, :focus-visible) {
+  z-index: 1;
+  background: #fff4d8;
+}
+.map-photo:focus-visible {
+  box-shadow: 0 0 0 calc(2 * var(--osrs-px)) var(--ink);
+}
+.map-photo canvas {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  background: #2b2118;
+}
+.map-photo > span {
+  display: block;
+  padding: calc(4 * var(--osrs-px)) calc(2 * var(--osrs-px))
+    calc(2 * var(--osrs-px));
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.map-photo small {
+  display: block;
+  font-size: inherit;
+  color: var(--ink-red);
+}
+.map-text {
+  position: relative;
+  text-wrap: balance;
+}
+.map-text p {
+  margin-top: calc(3 * var(--osrs-px));
+}
+/* Kept on one line each, where they fit. */
+.map-text p span {
+  display: inline-block;
+}
+.map-capes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(4 * var(--osrs-px)) calc(14 * var(--osrs-px));
+  margin-block: calc(4 * var(--osrs-px));
+}
+:nth-child(even of .map-stop) .map-capes {
+  justify-content: flex-end;
+}
+.map-cape {
+  outline: none;
+  text-align: inherit;
+}
+.map-cape img {
+  /* Without the empty sides, as capes are narrow. */
+  width: calc(22 * var(--osrs-px));
+  object-fit: cover;
+}
+/* When a cape was, if only around then is known. */
+.map-capes small {
+  display: block;
+  margin-top: calc(-5 * var(--osrs-px));
+  margin-left: calc(26 * var(--osrs-px));
+  font-size: inherit;
+  color: var(--ink-red);
+}
+.map-cape:is(:hover, :focus-visible) {
+  color: var(--ink-red);
+}
+.map-cape:focus-visible {
+  box-shadow: 0 0 0 calc(2 * var(--osrs-px)) var(--ink);
+}
+.map-icons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(4 * var(--osrs-px));
+  margin-block: calc(4 * var(--osrs-px));
+}
+/* The best is always the closest to the path. */
+:nth-child(even of .map-stop) .map-icons {
+  flex-direction: row-reverse;
+}
+.map-count {
+  color: var(--ink-red);
+}
+.map-days {
+  position: relative;
+  z-index: 1;
+  grid-column: 1 / -1;
+  order: 3;
+  margin-top: calc(10 * var(--osrs-px));
+  padding: calc(8 * var(--osrs-px)) calc(10 * var(--osrs-px));
+  background: #efe0bd;
+  box-shadow: 0 calc(1 * var(--osrs-px)) calc(4 * var(--osrs-px))
+    rgb(58 36 16 / 0.4);
+}
+.map-days > div {
+  display: grid;
+  grid-template-columns: calc(44 * var(--osrs-px)) 1fr;
+  gap: calc(8 * var(--osrs-px));
+  padding-block: calc(2 * var(--osrs-px));
+}
+.map-days i {
+  font-style: normal;
+  color: #6b5b48;
+}
+.map-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 calc(14 * var(--osrs-px));
+}
+.map-items li {
+  display: flex;
+  align-items: center;
+  gap: calc(4 * var(--osrs-px));
+  min-height: calc(32 * var(--osrs-px));
+}
+.map-days dt {
+  color: var(--ink-red);
+}
+/* Takes the place of a few dashes. */
+.map-gap {
+  padding-block: calc(4 * var(--osrs-px));
+  text-align: center;
+  color: var(--ink-red);
+}
+
+@media (max-width: 760px) {
+  .timeline-head h1,
+  .timeline-welcome h2 {
+    line-height: calc(28 * var(--osrs-px));
+  }
+  .map h3 {
+    font-size: calc(16 * var(--osrs-px));
+    line-height: calc(18 * var(--osrs-px));
+  }
+  .map-stop {
+    column-gap: calc(40 * var(--osrs-px));
+    padding-inline: calc(8 * var(--osrs-px));
+  }
+  .map-photo .item {
+    flex-direction: column;
+    gap: 0;
+  }
+  .map-hint > span {
+    gap: calc(3 * var(--osrs-px));
+  }
+  .map-hint img {
+    width: calc(22 * var(--osrs-px));
+  }
+  /* There is only room for it above the arrow. */
+  [data-maxed] > .map-hint > span {
+    right: calc(4 * var(--osrs-px));
+    bottom: calc(60 * var(--osrs-px));
+  }
+  :nth-child(even of .map-stop) [data-maxed] > .map-hint > span {
+    right: auto;
+    left: calc(4 * var(--osrs-px));
+  }
+  /* There is only room for the best one. */
+  .map-photo + .map-photo {
+    display: none;
+  }
+}
+
+/* ---------- Sharing ---------- */
+.share-dialog
+  section
+  > :is(p, ol, .share-actions, .share-failed, .share-options) {
+  margin: calc(4 * var(--osrs-px)) auto 0;
+}
+.share-dialog section > .osrs-button {
+  margin-top: calc(6 * var(--osrs-px));
+}
+.share-dialog .share-actions {
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+}
+.share-dialog p a {
+  color: var(--osrs-white);
+  overflow-wrap: anywhere;
+  text-decoration: underline;
+}
+.share-dialog p a:is(:hover, :focus-visible) {
+  color: var(--osrs-yellow);
+}
+.share-address {
+  color: var(--osrs-white);
+  overflow-wrap: anywhere;
+}
+.share-failed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: calc(4 * var(--osrs-px)) calc(8 * var(--osrs-px));
+}
+.share-steps {
+  padding-left: calc(16 * var(--osrs-px));
+  text-align: left;
+  list-style: decimal;
+}
+.share-steps b {
+  color: var(--osrs-white);
+}
+.share-shots {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: calc(3 * var(--osrs-px));
+  width: 100%;
+  max-height: calc(150 * var(--osrs-px));
+  padding: calc(3 * var(--osrs-px));
+  overflow-y: auto;
+  background: rgb(0 0 0 / 0.2);
+}
+.share-shots button {
+  display: block;
+  width: 100%;
+  outline: none;
+}
+.share-shots canvas {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  background: rgb(0 0 0 / 0.3);
+}
+.share-missing {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 10;
+}
+.share-shots [data-out] canvas,
+.share-canvas[data-out] canvas {
+  opacity: 0.25;
+  filter: grayscale(1);
+}
+.share-shots button:is(:hover, :focus-visible) {
+  box-shadow: 0 0 0 calc(1 * var(--osrs-px)) var(--osrs-yellow);
+}
+.share-editor-window {
+  display: flex;
+  flex-direction: column;
+  width: fit-content;
+  max-width: calc(100% - 1rem);
+  max-height: calc(100dvh - 1rem);
+  text-align: center;
+}
+.share-editor {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(6 * var(--osrs-px));
+  min-height: 0;
+  padding: calc(2 * var(--osrs-px)) calc(4 * var(--osrs-px))
+    calc(4 * var(--osrs-px));
+}
+.share-canvas {
+  position: relative;
+  min-height: 0;
+}
+.share-canvas canvas {
+  display: block;
+  max-width: 100%;
+  /* Leaves room for everything below it. */
+  max-height: calc(100dvh - 1rem - 130 * var(--osrs-px));
+  cursor: crosshair;
+  touch-action: none;
+}
+.share-drag {
+  position: absolute;
+  pointer-events: none;
+  background: rgb(36 29 22 / 0.7);
+  outline: calc(1 * var(--osrs-px)) solid var(--osrs-yellow);
+}
+.share-hide {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: calc(4 * var(--osrs-px)) calc(12 * var(--osrs-px));
+}
+.share-hide label {
+  display: flex;
+  align-items: center;
+  gap: calc(4 * var(--osrs-px));
+  cursor: pointer;
+}
+.share-editor .share-actions {
+  flex-wrap: wrap;
+  justify-content: center;
+}

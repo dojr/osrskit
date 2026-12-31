@@ -112,7 +112,7 @@ https://github.com/weirdgloop/osrs-dps-calc
 GNU General Public License v3.0
 https://www.gnu.org/licenses/gpl-3.0.html
 
-Changes: the parts that work out damage were joined into one file, src/wiki-calculator.js, which says which version it is from. Its list of gear was shortened, in src/wiki-gear.json. The website and most monsters were left out.
+Changes: the parts that work out damage were joined into one file, src/features/planner/wiki-calculator.js, which says which version it is from. Its list of gear was shortened, in src/features/planner/wiki-gear.json. The website and most monsters were left out.
 It includes d3-array, Copyright 2010-2023 Mike Bostock:
 
 Permission to use, copy, modify, and/or distribute this software for any purpose with or without fee is hereby granted, provided that the above copyright notice and this permission notice appear in all copies.
@@ -134,5 +134,5 @@ Creative Commons Attribution-NonCommercial-ShareAlike 3.0 Unported (CC BY-NC-SA 
 https://creativecommons.org/licenses/by-nc-sa/3.0/
 https://creativecommons.org/licenses/by-nc-sa/3.0/legalcode
 
-Changes: the rules were shortened and written as code, in src/storage-rules.ts, and the slots are listed by item ID, in src/item-facts.json. The grind notes and what potions do were shortened and reworded, in src/grinds.ts and src/supplies.ts.
+Changes: the rules were shortened and written as code, in src/features/planner/storage-rules.ts, and the slots are listed by item ID, in src/shared/item-facts.json. The grind notes and what potions do were shortened and reworded, in src/features/planner/grinds.ts and src/features/planner/supplies.ts.
 The adapted lists are shared under the same license.

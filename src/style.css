@@ -29,7 +29,7 @@
   --line: #1f1a14;
   background:
     linear-gradient(#0b090680, #0b0906a6),
-    url("./stone.svg") #181612;
+    url("./shared/stone.svg") #181612;
   background-attachment: fixed;
 }
 @media (min-width: 1440px) {
@@ -156,6 +156,9 @@ button {
   align-items: center;
   padding-inline: calc(7 * var(--osrs-px));
   color: var(--osrs-orange);
+}
+.pages a span {
+  white-space: pre;
 }
 .pages a:is(:hover, [aria-current="page"]) {
   color: var(--osrs-white);
@@ -820,5 +823,21 @@ button {
   }
   .page-search {
     width: 100%;
+  }
+}
+
+/* Phones that are too narrow for the names of all pages. A game pixel is larger
+   on those with less than three device pixels to one. The links share the row. */
+@media (max-width: 389px), (max-width: 449px) and (max-resolution: 2.99dppx) {
+  .pages {
+    width: 100%;
+  }
+  .pages a {
+    flex: auto;
+    justify-content: center;
+    padding-inline: var(--osrs-px);
+  }
+  .pages a span {
+    display: none;
   }
 }

@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { receiveDink } from "../dink.server";
+import { receiveDink } from "../features/account/dink.server";
 
 /** Where Dink sends a character's screenshots. */
 export const Route = createFileRoute("/dink/$token")({

@@ -1,0 +1,205 @@
+import { Link, useSearch } from "@tanstack/react-router";
+import { useState, type ReactNode } from "react";
+import { useShallow } from "zustand/react/shallow";
+import { Button } from "@/components/ui/button";
+import {
+  LeftArrowBtn,
+  LeftArrowHoveredBtn,
+} from "@/components/ui/button-sprites";
+import { CopyPath, localPath, pasteHint } from "../../shared/copy-path";
+import type { Snapshot } from "./data";
+import { ChooseExports } from "./file-status";
+import { dismissProblem, onPhone, useLinkedFile } from "./linked-file";
+import { useShare } from "../sharing/shares";
+import { Shell } from "../../shared/shell";
+
+type PageProps = {
+  title: string;
+  closable?: boolean;
+  children: (data: Snapshot) => ReactNode;
+};
+
+/** A page about the shared export in the URL, or else about the open one. */
+export function ExportPage(props: PageProps) {
+  const { share } = useSearch({ strict: false });
+  return share ? (
+    <SharedPage key={share} id={share} {...props} />
+  ) : (
+    <LinkedPage {...props} />
+  );
+}
+
+function SharedPage({
+  id,
+  title,
+  closable,
+  children,
+}: PageProps & { id: string }) {
+  const { status, data } = useShare(id);
+  if (data) return children(data);
+  if (status === "loading")
+    return (
+      <Shell title={title} closable={closable}>
+        <div className="empty" role="status">
+          Loading...
+        </div>
+      </Shell>
+    );
+  return (
+    <Shell title={title} className="page-fitted">
+      <div className="empty open-file" role="alert">
+        <h1 className="osrs-text-bold">
+          {status === "gone"
+            ? "This link no longer works"
+            : "Couldn't open this link"}
+        </h1>
+        <p>
+          {status === "gone"
+            ? "Shared links only work for up to 24 hours, and whoever made one can delete it sooner. Ask for a new one."
+            : "Check your connection, then reload the page."}
+        </p>
+        <Link to="/storage-log">Open your own storage</Link>
+      </div>
+    </Shell>
+  );
+}
+
+/** Asks for the file when there is none. */
+function LinkedPage({ title, closable, children }: PageProps) {
+  const { status, data } = useLinkedFile(
+    useShallow((s) => ({ status: s.status, data: s.data })),
+  );
+  if (data) return children(data);
+  const reopening = status === "reopening";
+  // Hidden until it is known which of the two sizes is next.
+  if (status === "starting")
+    return (
+      <Shell title={title} closable={closable} className="page-waiting">
+        {null}
+      </Shell>
+    );
+  return (
+    <Shell
+      title={title}
+      closable={closable}
+      className={reopening ? undefined : "page-fitted"}
+    >
+      {reopening ? (
+        <div className="empty" role="status">
+          Loading...
+        </div>
+      ) : (
+        <OpenFile />
+      )}
+    </Shell>
+  );
+}
+
+const Problem = () => {
+  const problem = useLinkedFile((s) => s.problem);
+  return (
+    problem && (
+      <p className="open-problem" role="alert">
+        {problem}
+      </p>
+    )
+  );
+};
+
+/** Where to find a plugin's file and how to open it, with a way back. */
+function PluginFile({
+  title,
+  finding,
+  copying,
+  path,
+  back,
+}: {
+  title: string;
+  /** Where the folder is, on the computer it is on. */
+  finding: string;
+  /** How to get there with the path instead. */
+  copying: string;
+  path: string;
+  back: () => void;
+}) {
+  const status = useLinkedFile((s) => s.status);
+  const local = localPath(path);
+  return (
+    <>
+      <button
+        type="button"
+        className="open-back"
+        aria-label="Choose another plugin"
+        title="Back"
+        onClick={back}
+        // The button that was pressed to get here is gone.
+        autoFocus
+      >
+        <LeftArrowBtn />
+        <LeftArrowHoveredBtn />
+      </button>
+      <h1 className="osrs-text-bold">{title}</h1>
+      <ChooseExports disabled={status === "opening"} />
+      <Problem />
+      {!onPhone() && (
+        <div className="open-path">
+          <p>{finding}</p>
+          <p>{copying}</p>
+          <code>{local}</code>
+          <CopyPath path={local} />
+        </div>
+      )}
+    </>
+  );
+}
+
+function OpenFile() {
+  const [plugin, setPlugin] = useState<"osrskit" | "dwms">();
+  function show(next: typeof plugin) {
+    // What was wrong with the last file is not about the next one.
+    dismissProblem();
+    setPlugin(next);
+  }
+  const back = () => show(undefined);
+  return (
+    <div className="empty open-file">
+      {plugin === "osrskit" ? (
+        <PluginFile
+          title="Open your OSRSKit export"
+          finding="To find it, press Open export folder in the plugin."
+          copying={`Or copy this path and ${pasteHint("folder")}`}
+          path="~/.runelite/plugin-data/osrskit"
+          back={back}
+        />
+      ) : plugin === "dwms" ? (
+        <PluginFile
+          title="Open your DWMS export"
+          finding="To make one, right-click your name in the plugin and press Export items to CSV."
+          copying={`Then copy this path and ${pasteHint("folder")}`}
+          path="~/.runelite/plugin-data/dude-wheres-my-stuff"
+          back={back}
+        />
+      ) : (
+        <>
+          <h1 className="osrs-text-bold">Open your storage</h1>
+          <p>Which RuneLite plugin do you use?</p>
+          <div className="open-buttons">
+            <Button onClick={() => show("osrskit")}>OSRSKit</Button>
+            <Button onClick={() => show("dwms")}>
+              Dude, Where's My Stuff?
+            </Button>
+          </div>
+          <Problem />
+          <p>Or drop its folder anywhere on this page.</p>
+        </>
+      )}
+      <p className="open-private">
+        Your export stays in this browser unless you share it or save it to your
+        account.
+      </p>
+      <Link to="/faq" className="faq-link">
+        Need help? Read the FAQ
+      </Link>
+    </div>
+  );
+}
