@@ -34,6 +34,7 @@ export const routes = [
   "/credits",
   "/dink/$token",
   "/faq",
+  "/history",
   "/loot",
   "/planner",
   "/screenshot/$file",

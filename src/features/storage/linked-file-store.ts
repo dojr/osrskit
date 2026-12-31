@@ -1,12 +1,9 @@
 import { create } from "zustand";
+import { reportBrowserError } from "../../monitoring/report.browser";
 import { readSnapshot, type Snapshot } from "./data";
 import { formatTimestamp } from "./export-file";
 import { holdFiles } from "./kept-files";
-import {
-  saveFolders,
-  savePlayer,
-  type Player,
-} from "./linked-file-db";
+import { saveFolders, savePlayer, type Player } from "./linked-file-db";
 import {
   followed,
   onlyOnline,
@@ -202,6 +199,21 @@ export function reprice() {
   void price();
 }
 
+/**
+ * Records what was read in its character's history. Not for those only here from
+ * the account, as logging out is meant to remove them from this browser.
+ */
+export function addToHistory(player: Player) {
+  if (onlyOnline(player)) return;
+  // Apart from the rest, so that pages load without it.
+  void import("../history/history-state")
+    .then(({ recordHistory }) => recordHistory(player))
+    .catch((error) => {
+      console.error(error);
+      reportBrowserError(error, { surface: "handled", operation: "history" });
+    });
+}
+
 /** Saves what was read for its player, who may be new. */
 export function keep(
   read: Pick<
@@ -238,6 +250,7 @@ export function keep(
   if (player.file && player.file !== held)
     void holdFiles({ [player.id]: player.file });
   void savePlayer(player);
+  addToHistory(player);
   return player;
 }
 

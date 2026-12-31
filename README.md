@@ -1,6 +1,6 @@
 # OSRSKit
 
-A companion site for Old School RuneScape players who use RuneLite. Search everything your character has stored, check your boats, add up your loot and look back at your progress.
+A companion site for Old School RuneScape players who use RuneLite. Search everything your character has stored, check your boats, add up your loot, follow your wealth and look back at your progress.
 
 **[Open OSRSKit](https://osrskit.diarrhea.dev)** or read the [FAQ](https://osrskit.diarrhea.dev/faq).
 
@@ -8,6 +8,7 @@ A companion site for Old School RuneScape players who use RuneLite. Search every
 
 - **Storage Log** - search your bank, house, boats, STASH units and other storage in one place, with values.
 - **Ships** - see each boat's port, hitpoints, facilities, parts and cargo.
+- **History** - your wealth over time, what changed between two days and when you last had an item.
 - **Loot** - see what every boss, monster, clue and chest gave you.
 - **Timeline** - follow your progress month by month on a map made from your screenshots.
 - **Screenshots** - browse RuneLite's screenshots by month and by what they were taken for.
@@ -48,6 +49,7 @@ The site is built with React, TanStack Start and TypeScript, and runs on Cloudfl
 
 - [RuneLite exports](docs/runelite-exports.md) - how files are read and followed, several characters, and CSVs
 - [Storage Log and Ships](docs/storage-log.md) - sorting, values, sets, STASH units and GearScape
+- [History](docs/history.md) - daily snapshots, comparing days, and backups
 - [Loot](docs/loot.md) - sources, how counts are combined, and backups
 - [Timeline](docs/timeline.md) - how it is worked out, sharing, and proving a character is yours
 - [Screenshots](docs/screenshots.md) - storage, uploads and automatic checks

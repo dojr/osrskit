@@ -14,6 +14,7 @@ import { Route as CharacterRouteImport } from './routes/character'
 import { Route as CollectionLogRouteImport } from './routes/collection-log'
 import { Route as CreditsRouteImport } from './routes/credits'
 import { Route as FaqRouteImport } from './routes/faq'
+import { Route as HistoryRouteImport } from './routes/history'
 import { Route as LootRouteImport } from './routes/loot'
 import { Route as PlannerRouteImport } from './routes/planner'
 import { Route as ScreenshotsRouteImport } from './routes/screenshots'
@@ -56,6 +57,11 @@ const CreditsRoute = CreditsRouteImport.update({
 const FaqRoute = FaqRouteImport.update({
   id: '/faq',
   path: '/faq',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const HistoryRoute = HistoryRouteImport.update({
+  id: '/history',
+  path: '/history',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LootRoute = LootRouteImport.update({
@@ -155,6 +161,7 @@ export interface FileRoutesByFullPath {
   '/collection-log': typeof CollectionLogRoute
   '/credits': typeof CreditsRoute
   '/faq': typeof FaqRoute
+  '/history': typeof HistoryRoute
   '/loot': typeof LootRoute
   '/planner': typeof PlannerRoute
   '/screenshots': typeof ScreenshotsRoute
@@ -180,6 +187,7 @@ export interface FileRoutesByTo {
   '/collection-log': typeof CollectionLogRoute
   '/credits': typeof CreditsRoute
   '/faq': typeof FaqRoute
+  '/history': typeof HistoryRoute
   '/loot': typeof LootRoute
   '/planner': typeof PlannerRoute
   '/screenshots': typeof ScreenshotsRoute
@@ -206,6 +214,7 @@ export interface FileRoutesById {
   '/collection-log': typeof CollectionLogRoute
   '/credits': typeof CreditsRoute
   '/faq': typeof FaqRoute
+  '/history': typeof HistoryRoute
   '/loot': typeof LootRoute
   '/planner': typeof PlannerRoute
   '/screenshots': typeof ScreenshotsRoute
@@ -233,6 +242,7 @@ export interface FileRouteTypes {
     | '/collection-log'
     | '/credits'
     | '/faq'
+    | '/history'
     | '/loot'
     | '/planner'
     | '/screenshots'
@@ -258,6 +268,7 @@ export interface FileRouteTypes {
     | '/collection-log'
     | '/credits'
     | '/faq'
+    | '/history'
     | '/loot'
     | '/planner'
     | '/screenshots'
@@ -283,6 +294,7 @@ export interface FileRouteTypes {
     | '/collection-log'
     | '/credits'
     | '/faq'
+    | '/history'
     | '/loot'
     | '/planner'
     | '/screenshots'
@@ -309,6 +321,7 @@ export interface RootRouteChildren {
   CollectionLogRoute: typeof CollectionLogRoute
   CreditsRoute: typeof CreditsRoute
   FaqRoute: typeof FaqRoute
+  HistoryRoute: typeof HistoryRoute
   LootRoute: typeof LootRoute
   PlannerRoute: typeof PlannerRoute
   ScreenshotsRoute: typeof ScreenshotsRoute
@@ -364,6 +377,13 @@ declare module '@tanstack/react-router' {
       path: '/faq'
       fullPath: '/faq'
       preLoaderRoute: typeof FaqRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/history': {
+      id: '/history'
+      path: '/history'
+      fullPath: '/history'
+      preLoaderRoute: typeof HistoryRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/loot': {
@@ -501,6 +521,7 @@ const rootRouteChildren: RootRouteChildren = {
   CollectionLogRoute: CollectionLogRoute,
   CreditsRoute: CreditsRoute,
   FaqRoute: FaqRoute,
+  HistoryRoute: HistoryRoute,
   LootRoute: LootRoute,
   PlannerRoute: PlannerRoute,
   ScreenshotsRoute: ScreenshotsRoute,

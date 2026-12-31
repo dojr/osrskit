@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { reportBrowserError } from "../../monitoring/report.browser";
-import { localDay } from "../../shared/time";
+import { downloadBackup } from "../../shared/download";
 import { writeBackup } from "./loot-backup";
 import type { LootFile } from "./loot-files";
 import {
@@ -109,17 +109,7 @@ export const saveName = (hash: string, name: string) =>
 /** Downloads all saved loot, for every character, as one file. */
 export async function downloadLoot() {
   try {
-    const url = URL.createObjectURL(
-      new Blob([writeBackup(await backUpLoot())], { type: "application/json" }),
-    );
-    const link = document.createElement("a");
-    link.href = url;
-    // Sweden writes dates as 2026-12-24, in the local time zone.
-    link.download =
-      "osrskit-loot-" + localDay(Date.now()) + ".json";
-    link.click();
-    // Some browsers only start reading it after the click.
-    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    downloadBackup("osrskit-loot", writeBackup(await backUpLoot()));
   } catch (error) {
     failed(error);
   }

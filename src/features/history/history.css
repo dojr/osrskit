@@ -1,0 +1,236 @@
+/* The right-click menu goes around the whole view, which fills the pane. */
+.pane > [data-slot="context-menu-trigger"] {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+.history-hint {
+  color: #c9c0ad;
+}
+.history-note {
+  padding: calc(6 * var(--osrs-px));
+  text-align: center;
+  text-wrap: balance;
+  color: #c9c0ad;
+}
+.history-first h2 {
+  color: var(--osrs-yellow);
+}
+.history-first p {
+  max-width: calc(280 * var(--osrs-px));
+  text-wrap: balance;
+}
+
+/* ---------- Wealth over time ---------- */
+.wealth {
+  padding: calc(6 * var(--osrs-px));
+}
+.wealth-day {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 calc(12 * var(--osrs-px));
+  margin-bottom: calc(4 * var(--osrs-px));
+}
+.wealth-day b {
+  color: var(--osrs-white);
+}
+.wealth-day span b {
+  color: var(--osrs-yellow);
+}
+.wealth-day :is(.wealth-value, .wealth-coins)::before {
+  content: "";
+  display: inline-block;
+  width: calc(10 * var(--osrs-px));
+  height: calc(2 * var(--osrs-px));
+  margin-right: calc(4 * var(--osrs-px));
+  vertical-align: middle;
+  background: var(--osrs-orange);
+}
+.wealth-day .wealth-coins::before {
+  background: var(--osrs-yellow);
+}
+.wealth-note,
+.wealth-key,
+.wealth-end,
+.wealth-ends {
+  color: #c9c0ad;
+}
+.wealth-chart {
+  position: relative;
+  height: calc(110 * var(--osrs-px));
+  /* So that the first and last day's dots fit. */
+  margin-inline: calc(3 * var(--osrs-px));
+  border-block: var(--osrs-px) solid rgb(255 255 255 / 0.12);
+  outline: none;
+  cursor: crosshair;
+  /* Dragging sideways picks a day, and up or down still scrolls. */
+  touch-action: pan-y;
+}
+.wealth-chart:focus-visible {
+  box-shadow: 0 0 0 var(--osrs-px) var(--osrs-yellow);
+}
+.wealth-chart svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.wealth-chart path {
+  fill: none;
+  stroke-width: calc(2 * var(--osrs-px));
+  vector-effect: non-scaling-stroke;
+}
+.wealth-chart .wealth-area {
+  fill: rgb(255 152 31 / 0.18);
+}
+.wealth-line {
+  stroke: var(--osrs-orange);
+}
+.wealth-coin-line {
+  stroke: var(--osrs-yellow);
+}
+.wealth-dot {
+  position: absolute;
+  width: calc(4 * var(--osrs-px));
+  height: calc(4 * var(--osrs-px));
+  translate: -50% 50%;
+  background: var(--osrs-orange);
+}
+.wealth-dot.is-new {
+  background: var(--osrs-white);
+  box-shadow: 0 0 0 var(--osrs-px) #000;
+  rotate: 45deg;
+}
+.wealth-dot.is-picked {
+  width: calc(6 * var(--osrs-px));
+  height: calc(6 * var(--osrs-px));
+  background: var(--osrs-yellow);
+  box-shadow: 0 0 0 var(--osrs-px) #000;
+}
+.wealth-at {
+  position: absolute;
+  inset-block: 0;
+  width: var(--osrs-px);
+  translate: -50%;
+  background: rgb(255 255 255 / 0.4);
+}
+.wealth-ends {
+  display: flex;
+  justify-content: space-between;
+}
+.wealth-key {
+  margin-top: calc(3 * var(--osrs-px));
+}
+.wealth-key .wealth-dot {
+  position: static;
+  display: inline-block;
+  translate: none;
+  margin: 0 calc(4 * var(--osrs-px)) calc(2 * var(--osrs-px))
+    calc(3 * var(--osrs-px));
+}
+
+/* ---------- What changed ---------- */
+.history-days {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: calc(6 * var(--osrs-px));
+  padding: calc(6 * var(--osrs-px));
+}
+.history-days .osrs-select-trigger {
+  width: calc(100 * var(--osrs-px));
+}
+.history-sum {
+  max-width: calc(280 * var(--osrs-px));
+  margin: 0 auto;
+  padding: 0 calc(6 * var(--osrs-px)) calc(8 * var(--osrs-px));
+}
+.history-sum > div {
+  display: flex;
+  justify-content: space-between;
+  gap: calc(12 * var(--osrs-px));
+}
+.history-sum > :last-child {
+  margin-top: calc(3 * var(--osrs-px));
+  padding-top: calc(3 * var(--osrs-px));
+  border-top: var(--osrs-px) solid rgb(255 255 255 / 0.12);
+  color: var(--osrs-white);
+}
+[data-tone="gain"] {
+  color: var(--osrs-green) !important;
+}
+[data-tone="loss"] {
+  color: #ff5a3c !important;
+}
+.history-list {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+.history-row {
+  display: flex;
+  align-items: center;
+  gap: calc(6 * var(--osrs-px));
+  min-width: 0;
+  min-height: calc(36 * var(--osrs-px));
+  padding: calc(2 * var(--osrs-px)) calc(6 * var(--osrs-px));
+}
+.history-row:is(:nth-child(4n + 1), :nth-child(4n + 2)) {
+  background: rgb(255 255 255 / 0.06);
+}
+.history-row .potion-icon svg {
+  width: calc(18 * var(--osrs-px));
+  height: calc(18 * var(--osrs-px));
+}
+.history-item,
+.history-amount {
+  display: flex;
+  flex-direction: column;
+}
+.history-item {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.history-amount {
+  text-align: right;
+  white-space: nowrap;
+}
+.history-amount b {
+  color: var(--osrs-white);
+}
+:is(.history-item, .history-amount) span {
+  color: #c9c0ad;
+}
+@media (max-width: 760px) {
+  .history-hint {
+    display: none;
+  }
+  /* Beside the date, so that days with one do not move the chart. */
+  .wealth-day :is(.wealth-value, .wealth-coins) {
+    flex-basis: 100%;
+    order: 1;
+  }
+  .history-days {
+    gap: calc(4 * var(--osrs-px));
+    flex-wrap: nowrap;
+  }
+  .history-days .osrs-select-trigger {
+    flex: 0 1 calc(100 * var(--osrs-px));
+    min-width: 0;
+  }
+  /* Leaves room for both dates on one line. */
+  .history-days > :first-child {
+    display: none;
+  }
+  .history-list {
+    grid-template-columns: 100%;
+  }
+  .history-row:nth-child(n) {
+    background: none;
+  }
+  .history-row:nth-child(odd) {
+    background: rgb(255 255 255 / 0.06);
+  }
+}
