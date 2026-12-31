@@ -39,7 +39,7 @@ export type StorageInfo = {
  * if it is anything else.
  */
 export function readSnapshot(text: string, modified: number, prices?: Lookups) {
-  const { character, rows, storages, boats } = parseExport(text);
+  const { from, character, rows, storages, boats } = parseExport(text);
   fillPrices(rows, prices);
   const cargo = rows.filter((row) => row.category === "sailing");
   // Bank coins also count as a balance. Ultimate Ironmen have no bank, so no rows.
@@ -53,6 +53,7 @@ export function readSnapshot(text: string, modified: number, prices?: Lookups) {
     }));
   rows.push(...bankCoins);
   return {
+    from,
     character,
     rows,
     storages,

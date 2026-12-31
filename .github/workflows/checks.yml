@@ -20,5 +20,7 @@ jobs:
       - run: npm ci
       - run: npm run check
       - run: npm run test:screenshot-queue
-      - run: npx --no-install playwright-core install --with-deps firefox
+      # The runner has the libraries that Firefox needs. With --with-deps it also
+      # gets fonts and codecs that no test uses, which can take over 10 minutes.
+      - run: npx --no-install playwright-core install firefox
       - run: npm run test:sentry

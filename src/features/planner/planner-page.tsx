@@ -1,0 +1,258 @@
+import { Link } from "@tanstack/react-router";
+import { TriangleAlert } from "lucide-react";
+import { useDeferredValue, useMemo, type ReactNode } from "react";
+import { Button } from "@/components/ui/button";
+import { items } from "../../shared/items";
+import { PaneHeading, tabClass } from "../../shared/shell";
+import { showAccount } from "../account/account";
+import { useProfileCharacter, useRuneProfile } from "../character/runeprofile";
+import type { Export } from "../storage/export-file";
+import { fmt } from "../storage/storage";
+import { accountFacts } from "./account-facts";
+import type { ActivityAnswer } from "./answers";
+import { GearTab, type OwnedItem } from "./gear-tab";
+import { GoalTab } from "./goal-tab";
+import type { GrindName } from "./grinds";
+import { ItemsTab } from "./items-tab";
+import { openPlanner, type Observed, type Setup } from "./planner";
+import { worn as wornPlace } from "./storages";
+import { useAnswers } from "./use-answers";
+
+const tabs = [
+  { tab: undefined, label: "1. Goal" },
+  { tab: "gear", label: "2. Gear" },
+  { tab: "items", label: "3. Items" },
+] as const;
+
+/** Everything that is owned, with where it is. Notes count as the item. */
+function ownedItems({ storages }: Observed) {
+  const owned = new Map<number, OwnedItem>();
+  for (const storage of storages)
+    for (const { id, name, quantity } of storage.items) {
+      const item = id === undefined ? undefined : items.get(id);
+      if (!item) continue;
+      const same = owned.get(item.id) ?? {
+        id: item.id,
+        // Without "(noted)".
+        name: item.noted ? item.name : name,
+        quantity: 0,
+        slot: item.slot,
+        places: [],
+      };
+      same.quantity += quantity;
+      if (!same.places.includes(storage.name)) same.places.push(storage.name);
+      owned.set(item.id, same);
+    }
+  return owned;
+}
+
+export function PlannerPage({
+  character,
+  from,
+  search,
+  setKills,
+}: {
+  character?: string;
+  from: Export;
+  search: { tab?: "gear" | "items"; kills?: number };
+  setKills: (kills?: number) => void;
+}) {
+  // The only one there is so far.
+  const goal: GrindName = "Tormented Demons";
+  const { lookupName } = useProfileCharacter();
+  const { state } = useRuneProfile(lookupName);
+  const profile = state.status === "ready" ? state.profile : undefined;
+  const account = useMemo(() => profile && accountFacts(profile), [profile]);
+  const { answers, saved, loggedIn, change, problem, retry } =
+    useAnswers(character);
+  // Working out a plan takes a moment, which must not hold up the buttons.
+  const settled = useDeferredValue(answers);
+  const planner = useMemo(
+    () => openPlanner({ from, account, answers: settled }),
+    [from, account, settled],
+  );
+  const observed = useMemo(() => planner.observed(), [planner]);
+  const owned = useMemo(() => ownedItems(observed), [observed]);
+  const wearing = useMemo(
+    () =>
+      observed.storages
+        .filter(({ name }) => name === wornPlace)
+        .flatMap(({ items }) => items.flatMap(({ id }) => id ?? [])),
+    [observed],
+  );
+  const { kills } = search;
+  const suggested = useMemo(() => {
+    const { worn, bring, styles } = settled?.activities?.[goal] ?? {};
+    const setup: Setup = {
+      activity: goal,
+      kills,
+      worn: worn ?? wearing,
+      inventory: (bring ?? []).map(({ id, quantity }) => ({
+        item: id,
+        quantity,
+      })),
+      styles,
+    };
+    return planner.suggest(setup);
+  }, [planner, settled, wearing, kills, goal]);
+
+  if (retry)
+    return (
+      <Message title="Couldn't load your answers" alert>
+        <p>{problem}</p>
+        <Button size="sm" onClick={retry}>
+          Try again
+        </Button>
+      </Message>
+    );
+  if (!answers || state.status === "loading")
+    return (
+      <div className="empty" role="status">
+        Loading...
+      </div>
+    );
+  if (account && !account.ultimate)
+    return (
+      <Message title="Only for Ultimate Ironmen so far">
+        <p>
+          The planner works out what fits without a bank. {profile?.username}{" "}
+          isn't an Ultimate Ironman.
+        </p>
+      </Message>
+    );
+
+  const own = answers.activities?.[goal] ?? {};
+  const setOwn = (changes: Partial<ActivityAnswer>) => {
+    // Leaves out what was cleared, as nothing is not an answer.
+    const next = Object.fromEntries(
+      Object.entries({ ...own, ...changes }).filter(
+        ([, value]) => value !== undefined,
+      ),
+    );
+    change({
+      about: "activity",
+      name: goal,
+      answer: Object.keys(next).length ? next : null,
+    });
+  };
+  const { room, questions, simulated } = suggested;
+  const answered = questions.filter(({ id }) => answers.items?.[id]).length;
+  const slots = (count: number) =>
+    count < 0
+      ? `${-count} too few`
+      : `${count} ${count === 1 ? "slot" : "slots"}`;
+  const problems = [
+    ...new Set(
+      [...simulated.problems, ...simulated.steps[0].problems].map(
+        ({ message }) => message,
+      ),
+    ),
+  ];
+  const stats: [string, ReactNode][] = [
+    ["Room for potions and food", slots(room.now)],
+    ...(room.usedUp !== room.now
+      ? [["Once things are used up", slots(room.usedUp)] as [string, ReactNode]]
+      : []),
+    ["Items answered", `${answered}/${questions.length}`],
+    ...(simulated.hours !== undefined
+      ? [
+          ["Takes about", fmt(Math.ceil(simulated.hours)) + " hours"] as [
+            string,
+            ReactNode,
+          ],
+        ]
+      : []),
+  ];
+  return (
+    <>
+      <nav className="osrs-tabs-list tab-line" aria-label="Planner steps">
+        {tabs.map(({ tab, label }) => (
+          <Link
+            key={label}
+            className={tabClass}
+            to="/planner"
+            search={{ ...search, tab }}
+            aria-current={tab === search.tab ? "page" : undefined}
+            data-active={tab === search.tab || undefined}
+          >
+            {label}
+          </Link>
+        ))}
+      </nav>
+      <div className="planner" aria-busy={settled !== answers}>
+        <PaneHeading title={goal} stats={stats} />
+        {!saved && (
+          <div className="alert pile planner-notice" role="status">
+            <TriangleAlert aria-hidden />
+            <span>
+              {character
+                ? `${loggedIn ? "Save" : "Log in and save"} ${character} to keep your answers after you close this tab.`
+                : "This export doesn't say whose it is, so your answers are gone after you close this tab."}
+            </span>
+            {character && (
+              <Button size="sm" onClick={() => showAccount(true)}>
+                {loggedIn ? "Account" : "Log in"}
+              </Button>
+            )}
+          </div>
+        )}
+        {problem && (
+          <p className="open-problem planner-problems" role="alert">
+            {problem}
+          </p>
+        )}
+        {problems.length > 0 && (
+          <ul className="planner-problems" aria-label="Problems">
+            {problems.map((message) => (
+              <li key={message}>{message}</li>
+            ))}
+          </ul>
+        )}
+        {!search.tab ? (
+          <GoalTab
+            goal={goal}
+            own={own}
+            setOwn={setOwn}
+            answers={answers}
+            change={change}
+            kills={kills}
+            setKills={setKills}
+            unchecked={!account}
+          />
+        ) : search.tab === "gear" ? (
+          <GearTab
+            worn={own.worn ?? wearing}
+            bring={own.bring ?? []}
+            custom={!!own.worn}
+            owned={owned}
+            setOwn={setOwn}
+          />
+        ) : (
+          <ItemsTab
+            suggested={suggested}
+            observed={observed}
+            answers={answers}
+            change={change}
+          />
+        )}
+      </div>
+    </>
+  );
+}
+
+function Message({
+  title,
+  alert,
+  children,
+}: {
+  title: string;
+  alert?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <div className="empty open-file" role={alert ? "alert" : undefined}>
+      <h1 className="osrs-text-bold">{title}</h1>
+      {children}
+    </div>
+  );
+}

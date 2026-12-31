@@ -1,7 +1,12 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { canFollow, canLink, onPhone, useLinkedFile } from "../features/storage/linked-file";
+import {
+  canFollow,
+  canLink,
+  onPhone,
+  useLinkedFile,
+} from "../features/storage/linked-file";
 import { Shell } from "../shared/shell";
 import "../shared/text-page.css";
 
@@ -369,10 +374,11 @@ const sections: { title: string; questions: [string, ReactNode][] }[] = [
           <p>
             Your Discord user ID and display name, and the newest export and any
             old names of each character you save. If you have screenshots in it,
-            it keeps those with what they were taken for and when. For each link
-            you create for Dink, it also keeps your time zone and Dink's ID for
-            the character. Discord doesn't give us your email, messages or
-            servers. Only you can see what you save, unless you also share it.
+            it keeps those with what they were taken for and when. It also keeps
+            what you answer in the Planner. For each link you create for Dink,
+            it also keeps your time zone and Dink's ID for the character.
+            Discord doesn't give us your email, messages or servers. Only you
+            can see what you save, unless you also share it.
           </p>
           <p>
             Press <b>Account</b> at the top right, then <b>Remove</b> to delete
@@ -562,6 +568,24 @@ const sections: { title: string; questions: [string, ReactNode][] }[] = [
           achievements. RuneProfile only tracks main-game characters, not
           Leagues or Deadman worlds.
         </p>,
+      ],
+      [
+        "What does the Planner do?",
+        <>
+          <p>
+            It helps Ultimate Ironmen fit a long grind in their inventory. The{" "}
+            <Link to="/planner">Planner</Link> takes the character open in your
+            Storage Log, asks how you want to do it and what each item you carry
+            is for, and shows how much room that leaves. It then lists what to
+            do before you go. It only has Tormented Demons so far.
+          </p>
+          <p>
+            It follows rules from the OSRS Wiki and doesn't use AI. It can still
+            be wrong, so check in the game before you drop or sell something.
+            Your answers are saved if the character is in your account.
+            Otherwise they're gone when you close the tab.
+          </p>
+        </>,
       ],
       [
         "Why is something missing or out of date?",

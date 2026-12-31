@@ -148,12 +148,14 @@ button {
 /* One frame around all of the pages. */
 .pages {
   display: flex;
-  height: calc(26 * var(--osrs-px));
+  /* Onto a second line where the names do not fit beside the rest. */
+  flex-wrap: wrap;
   padding: calc(3 * var(--osrs-px));
 }
 .pages a {
   display: flex;
   align-items: center;
+  min-height: calc(20 * var(--osrs-px));
   padding-inline: calc(7 * var(--osrs-px));
   color: var(--osrs-orange);
 }
@@ -826,18 +828,14 @@ button {
   }
 }
 
-/* Phones that are too narrow for the names of all pages. A game pixel is larger
-   on those with less than three device pixels to one. The links share the row. */
-@media (max-width: 389px), (max-width: 449px) and (max-resolution: 2.99dppx) {
+/* Phones are too narrow for the names of all pages, so both lines of them are as
+   wide as the window. */
+@media (max-width: 600px) {
   .pages {
     width: 100%;
   }
   .pages a {
     flex: auto;
     justify-content: center;
-    padding-inline: var(--osrs-px);
-  }
-  .pages a span {
-    display: none;
   }
 }

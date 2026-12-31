@@ -1,6 +1,9 @@
 /** What only the player knows, and how each answer is kept in an account. */
 import { z } from "zod";
+import { wornSlots } from "../../shared/item-facts.ts";
 import { grindNames, type GrindName } from "./grinds.ts";
+import { inventorySize } from "./storage-rules.ts";
+import { styles } from "./supplies.ts";
 
 /** What to do with an item, whatever the grind is. */
 export const itemPlans = ["keep", "use", "store", "discard"] as const;
@@ -15,6 +18,16 @@ const activityAnswerSchema = z.object({
   tripMinutes: z.number().positive().optional(),
   /** Whether a damage prayer, such as Piety, is on the whole time. */
   damagePrayer: z.enum(["always", "partly"]).optional(),
+  /** Whether it is done while it is the Slayer task. */
+  onTask: z.enum(["always", "sometimes", "never"]).optional(),
+  styles: z.array(z.enum(styles)).max(styles.length).optional(),
+  /** What is worn for it, by ID. What is worn now without an answer. */
+  worn: z.array(z.int().positive()).max(wornSlots.length).optional(),
+  /** What else is brought. */
+  bring: z
+    .array(z.object({ id: z.int().positive(), quantity: z.int().positive() }))
+    .max(inventorySize)
+    .optional(),
 });
 /** Whether deathpiles are also fine for activities that are not safe. */
 const deathpilesSchema = z.boolean();
@@ -34,6 +47,7 @@ export const answersSchema = z.object({
   items: z.record(z.string().regex(/^\d+$/), itemAnswerSchema).optional(),
 });
 export type Answers = z.infer<typeof answersSchema>;
+export type ActivityAnswer = z.infer<typeof activityAnswerSchema>;
 
 /** One new answer, or null to forget the one there was. */
 export const answerChangeSchema = z.discriminatedUnion("about", [

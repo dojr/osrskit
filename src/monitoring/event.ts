@@ -34,6 +34,7 @@ export const routes = [
   "/dink/$token",
   "/faq",
   "/loot",
+  "/planner",
   "/screenshot/$file",
   "/screenshots",
   "/share-image/$id",

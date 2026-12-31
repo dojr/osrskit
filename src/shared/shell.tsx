@@ -29,7 +29,8 @@ const pages: readonly {
     | "/loot"
     | "/timeline"
     | "/screenshots"
-    | "/character";
+    | "/character"
+    | "/planner";
   label: string;
   extra?: string;
 }[] = [
@@ -40,6 +41,7 @@ const pages: readonly {
   { to: "/timeline", label: "Timeline" },
   { to: "/screenshots", label: "Screenshots" },
   { to: "/character", label: "Character" },
+  { to: "/planner", label: "Planner" },
 ];
 const aboutPages = [
   { to: "/faq", label: "FAQ" },

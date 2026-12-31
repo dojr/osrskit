@@ -1,0 +1,321 @@
+.planner {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+/* On one line where they fit, as the grids need the height. */
+.planner .pane-heading {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  column-gap: calc(16 * var(--osrs-px));
+}
+.planner .pane-heading h1 {
+  flex-basis: 100%;
+}
+.planner-notice {
+  flex: none;
+  flex-wrap: nowrap;
+  justify-content: center;
+}
+.planner-notice > :not(span) {
+  flex: none;
+}
+.planner-notice span {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.planner-problems {
+  flex: none;
+  max-height: calc(60 * var(--osrs-px));
+  overflow-y: auto;
+  padding: calc(4 * var(--osrs-px)) calc(6 * var(--osrs-px));
+  border-bottom: calc(2 * var(--osrs-px)) solid var(--line);
+  color: #ff5a3c;
+}
+.planner-note {
+  padding: calc(6 * var(--osrs-px));
+  color: #c9c0ad;
+  text-wrap: pretty;
+}
+.planner-number {
+  width: calc(100 * var(--osrs-px));
+}
+.planner-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(3 * var(--osrs-px));
+}
+
+/* ---------- Goal ---------- */
+.planner-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(12 * var(--osrs-px));
+  min-height: calc(32 * var(--osrs-px));
+  padding: calc(4 * var(--osrs-px)) calc(8 * var(--osrs-px));
+}
+.planner-row:nth-of-type(even) {
+  background: rgb(255 255 255 / 0.06);
+}
+.planner-row > :first-child {
+  min-width: 0;
+}
+.planner-row p {
+  color: #c9c0ad;
+}
+.planner-row :is(.osrs-select-trigger, .planner-number) {
+  flex: none;
+  width: calc(124 * var(--osrs-px));
+}
+.planner-row > :last-child {
+  flex: none;
+}
+
+/* ---------- Gear ---------- */
+.planner-gear {
+  display: grid;
+  grid-template-columns: calc(170 * var(--osrs-px)) 1fr;
+  gap: calc(8 * var(--osrs-px));
+}
+.planner-gear .osrs-button {
+  margin-inline: calc(6 * var(--osrs-px));
+}
+.planner-worn {
+  display: grid;
+  grid-template-columns: repeat(3, calc(40 * var(--osrs-px)));
+  justify-content: center;
+  gap: calc(6 * var(--osrs-px)) calc(10 * var(--osrs-px));
+  padding: calc(8 * var(--osrs-px));
+}
+.planner-worn button {
+  display: grid;
+  place-items: center;
+  height: calc(36 * var(--osrs-px));
+  background: rgb(0 0 0 / 0.2);
+  outline: none;
+}
+.planner-worn button:is(:hover, :focus-visible) {
+  background: rgb(255 255 255 / 0.1);
+}
+.planner-worn button:focus-visible {
+  box-shadow: 0 0 0 var(--osrs-px) var(--osrs-yellow);
+}
+.planner-slot-name {
+  color: var(--grey);
+}
+.planner-bring li {
+  display: flex;
+  align-items: center;
+  gap: calc(6 * var(--osrs-px));
+  padding: calc(2 * var(--osrs-px)) calc(6 * var(--osrs-px));
+}
+.planner-bring li:nth-child(odd) {
+  background: rgb(255 255 255 / 0.06);
+}
+.planner-bring li > span {
+  flex: 1;
+  min-width: 0;
+  color: var(--osrs-white);
+}
+.planner-bring .planner-number {
+  width: calc(56 * var(--osrs-px));
+}
+.planner-bring .osrs-button {
+  margin: 0;
+}
+.planner-bring + .osrs-button {
+  margin-top: calc(6 * var(--osrs-px));
+}
+.planner-picker-list {
+  height: min(calc(240 * var(--osrs-px)), 60dvh);
+  margin-top: calc(6 * var(--osrs-px));
+}
+.planner-picker-list .osrs-list-item {
+  display: flex;
+  align-items: center;
+  gap: calc(6 * var(--osrs-px));
+  width: 100%;
+  min-height: calc(24 * var(--osrs-px));
+  text-align: left;
+  color: var(--osrs-orange);
+}
+.planner-picker-list .osrs-list-item:is(:hover, :focus-visible) {
+  color: var(--osrs-white);
+}
+.planner-picker-list small {
+  display: block;
+  font-size: inherit;
+  color: #c9c0ad;
+}
+
+/* ---------- Items ---------- */
+.planner-items {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: start;
+  gap: calc(8 * var(--osrs-px));
+}
+.planner .pane-scroll {
+  container-type: size;
+}
+/* Stays beside the questions, to see what an answer does. In a low window it
+   scrolls by itself. */
+.planner-grids {
+  position: sticky;
+  top: 0;
+  max-height: 100cqh;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--osrs-highlight) transparent;
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(6 * var(--osrs-px));
+  box-sizing: content-box;
+  width: calc(322 * var(--osrs-px));
+  padding: calc(4 * var(--osrs-px)) calc(8 * var(--osrs-px))
+    calc(4 * var(--osrs-px)) calc(4 * var(--osrs-px));
+}
+.planner-grids h2 {
+  padding-bottom: calc(4 * var(--osrs-px));
+  text-align: center;
+  color: var(--osrs-white);
+}
+.planner-grids h2 b {
+  color: var(--osrs-yellow);
+}
+.planner-slots {
+  display: grid;
+  grid-template-columns: repeat(4, calc(38 * var(--osrs-px)));
+  gap: calc(2 * var(--osrs-px));
+}
+.planner-slots > * {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: calc(34 * var(--osrs-px));
+  background: rgb(0 0 0 / 0.16);
+  outline: none;
+}
+.planner-slots > button:is(:hover, :focus-visible) {
+  background: rgb(255 255 255 / 0.14);
+}
+.planner-slots > button:focus-visible {
+  box-shadow: 0 0 0 var(--osrs-px) var(--osrs-yellow);
+}
+.planner-slots > [data-kind="setup"] {
+  background: rgb(0 180 60 / 0.2);
+}
+.planner-slots > [data-kind="open"]:not(:hover, :focus-visible) {
+  background: rgb(255 190 0 / 0.16);
+}
+.planner-key {
+  display: flex;
+  flex-basis: 100%;
+  gap: calc(12 * var(--osrs-px));
+  color: #c9c0ad;
+}
+.planner-key span {
+  display: flex;
+  align-items: center;
+  gap: calc(4 * var(--osrs-px));
+}
+.planner-key span::before {
+  content: "";
+  width: calc(9 * var(--osrs-px));
+  height: calc(9 * var(--osrs-px));
+  background: rgb(0 180 60 / 0.5);
+}
+.planner-key [data-kind="open"]::before {
+  background: rgb(255 190 0 / 0.5);
+}
+.planner-questions {
+  min-width: 0;
+}
+.planner-accept {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(4 * var(--osrs-px)) calc(8 * var(--osrs-px));
+  padding: calc(4 * var(--osrs-px)) calc(6 * var(--osrs-px));
+}
+.planner-question {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(3 * var(--osrs-px)) calc(6 * var(--osrs-px));
+  padding: calc(5 * var(--osrs-px)) calc(6 * var(--osrs-px));
+}
+.planner-question:nth-child(odd) {
+  background: rgb(255 255 255 / 0.06);
+}
+/* Too little room beside the buttons puts those on a line of their own. */
+.planner-question > .planner-about {
+  flex: 1 1 calc(170 * var(--osrs-px));
+  min-width: 0;
+}
+/* Under the name, past the icon. */
+.planner-question > :nth-child(n + 4) {
+  flex: 1 1 100%;
+  margin-left: calc(42 * var(--osrs-px));
+}
+.planner-question .osrs-button {
+  padding-inline: calc(4 * var(--osrs-px));
+}
+.planner-about h3 {
+  color: var(--osrs-orange);
+}
+.planner-about h3 span {
+  color: var(--osrs-white);
+}
+.planner-about p {
+  color: #c9c0ad;
+}
+.planner-reason {
+  text-align: left;
+  color: var(--osrs-yellow);
+  overflow-wrap: anywhere;
+}
+.planner-reason:is(:hover, :focus-visible) {
+  color: var(--osrs-white);
+}
+.planner-why {
+  display: flex;
+  gap: calc(4 * var(--osrs-px));
+}
+.planner-why .osrs-input {
+  flex: 1;
+  min-width: 0;
+}
+.planner-todo li {
+  padding: calc(3 * var(--osrs-px)) calc(6 * var(--osrs-px));
+  color: #c9c0ad;
+  overflow-wrap: anywhere;
+}
+.planner-todo li:nth-child(odd) {
+  background: rgb(255 255 255 / 0.06);
+}
+
+@media (max-width: 760px) {
+  .planner-row {
+    flex-wrap: wrap;
+  }
+  .planner-gear,
+  .planner-items {
+    grid-template-columns: 100%;
+  }
+  .planner-grids {
+    position: static;
+    justify-content: center;
+    box-sizing: border-box;
+    width: auto;
+    max-height: none;
+  }
+  .planner-key {
+    justify-content: center;
+  }
+}
