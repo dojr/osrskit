@@ -1,3 +1,4 @@
+import { optionGroups } from "../../shared/shell";
 import type { Item, Snapshot } from "./data";
 import { itemKey, parsePlace, placeKey, type Place } from "./favourites";
 import { houseSets, type LogSection, type MissingPiece } from "./house-sets";
@@ -13,8 +14,13 @@ import {
   sortSets,
   type Valuation,
 } from "./log-sort";
-import { compareStashes, stashLabel, stashParts } from "./stash";
-import requirements from "./stash-requirements.json";
+import {
+  shortOf,
+  stashUnits,
+  type OwnedElsewhere,
+  type Ready,
+} from "./owned-elsewhere";
+import { compareStashes, stashParts } from "./stash";
 import { categoryInfo, combineItems, fmt, groupItems } from "./storage";
 
 export type LogSearch = {
@@ -34,17 +40,27 @@ export type ViewOption = {
   items: Item[];
   /** What the option lists. The catch-alls are not a place. */
   place?: Place;
+  /** Set for the list of what can be filled or completed. */
+  ready?: Ready;
 };
 
 export const favouritesTab = "favourites";
 
-// A single icon can represent several alternatives.
-export const stashRequirements = new Map(
-  Object.entries(requirements).map(([unit, pieces]) => [
-    stashLabel("STASH #" + unit),
-    Object.entries(pieces).map(([name, id]) => ({ name, id: String(id) })),
-  ]),
-);
+/** What the list of what can be filled or completed is called in the URL. */
+const readyView = "ready";
+
+/** How many are ready, as opposed to an item short. */
+function readyOption(active: string, ready: Ready): ViewOption {
+  const count = ready.sections.filter(
+    ({ group }) => group !== shortOf.stash && group !== shortOf.poh,
+  ).length;
+  return {
+    value: readyView,
+    label: (active === "stash" ? "Can fill" : "Can complete") + ` (${count})`,
+    items: [],
+    ready,
+  };
+}
 
 export type StorageGroup = { category: string; name: string; items: Item[] };
 
@@ -58,7 +74,7 @@ export function buildStorageGroups(
     group.category + "/" + group.name;
   if (only) return groups.filter((group) => key(group) === key(only));
   const recorded = new Set(groups.map(key));
-  const units = [...stashRequirements.keys()].map((name) => ({
+  const units = [...stashUnits.keys()].map((name) => ({
     category: "stash",
     name,
   }));
@@ -80,6 +96,7 @@ export function buildViewOptions({
   favouritePlaces,
   favouriteRows,
   hasFavouriteItems,
+  ready,
 }: {
   groups: StorageGroup[];
   rows: Item[];
@@ -89,6 +106,8 @@ export function buildViewOptions({
   favouritePlaces: string[];
   favouriteRows: Item[];
   hasFavouriteItems: boolean;
+  /** What can be filled or completed in the active category, if anything. */
+  ready?: Ready;
 }): ViewOption[] {
   const categoryOption = (key: string): ViewOption => ({
     value: key,
@@ -131,7 +150,7 @@ export function buildViewOptions({
 
   if (active) {
     const stash = active === "stash";
-    return groups
+    const places = groups
       .filter((group) => group.category === active)
       .sort((a, b) =>
         stash
@@ -142,6 +161,7 @@ export function buildViewOptions({
         const [group, label] = stash ? stashParts(name) : [undefined, name];
         return { value: name, label, group, items, place: { category, name } };
       });
+    return ready ? [readyOption(active, ready), ...places] : places;
   }
 
   return [
@@ -167,6 +187,7 @@ export function buildLogSections({
   house,
   mixed,
   notStored,
+  elsewhere,
 }: {
   selected: ViewOption;
   rows: Item[];
@@ -180,6 +201,7 @@ export function buildLogSections({
   house: boolean;
   mixed: boolean;
   notStored: MissingPiece[];
+  elsewhere: OwnedElsewhere;
 }) {
   const sorts = sortOptions(
     house ? "house" : kind === "bank" ? "bank" : mixed ? "mixed" : "location",
@@ -191,35 +213,41 @@ export function buildLogSections({
   const potions =
     kind === "bank" && place === potionStorage && sort === "stored";
 
+  const unit = unfilled && place ? elsewhere.requirementsOf(place) : undefined;
   const sections: LogSection[] = unfilled
-    ? [{ name: "", items: [], slots: stashRequirements.get(place ?? "") }]
-    : house
-      ? sortSets(houseSets(sorted, place ?? "", rows), sort, by)
-      : !active && !selected.value && !isRanking(sort)
-        ? tabs.map((key) => ({
-            name: categoryInfo(key)[0],
-            items: sorted.filter((item) => item.category === key),
-          }))
-        : potions
-          ? potionSections(sorted)
-          : kind === "bank" &&
-              sort === "stored" &&
-              sorted.some((item) => item.tab)
-            ? bankTabs(sorted)
-            : [
-                { name: "", items: sorted },
-                ...(notStored.length
-                  ? [{ name: "Not stored", items: [], slots: notStored }]
-                  : []),
-              ];
+    ? [{ name: "", items: [], slots: unit?.pieces }]
+    : selected.ready
+      ? selected.ready.sections
+      : house
+        ? elsewhere.annotate(
+            sortSets(houseSets(sorted, place ?? "", rows), sort, by),
+          )
+        : !active && !selected.value && !isRanking(sort)
+          ? tabs.map((key) => ({
+              name: categoryInfo(key)[0],
+              items: sorted.filter((item) => item.category === key),
+            }))
+          : potions
+            ? potionSections(sorted)
+            : kind === "bank" &&
+                sort === "stored" &&
+                sorted.some((item) => item.tab)
+              ? bankTabs(sorted)
+              : [
+                  { name: "", items: sorted },
+                  ...(notStored.length
+                    ? [{ name: "Not stored", items: [], slots: notStored }]
+                    : []),
+                ];
 
-  return { sorts, sort, potions, sections };
+  return { sorts, sort, potions, sections, unit };
 }
 
 export function filterLogSections(
   sections: LogSection[],
   term: string,
   house: boolean,
+  suggested: boolean,
 ): LogSection[] {
   const matches = (item: Item | MissingPiece) => {
     const fields =
@@ -234,7 +262,11 @@ export function filterLogSections(
   };
   return sections
     .flatMap((section) => {
-      if (!term || (house && section.name.toLowerCase().includes(term)))
+      if (
+        !term ||
+        ((house || suggested) &&
+          [section.name, section.note].join(" ").toLowerCase().includes(term))
+      )
         return [section];
       if (section.slots) return section.slots.some(matches) ? [section] : [];
       const items = section.items.filter(matches);
@@ -256,6 +288,8 @@ export function buildLogStats({
   selected,
   observed,
   imported,
+  unit,
+  unbuilt,
 }: {
   empty: boolean;
   emptyText: string;
@@ -269,6 +303,10 @@ export function buildLogStats({
   selected: ViewOption;
   observed: Map<string, string | undefined>;
   imported: Set<string>;
+  /** The selected STASH unit, when nothing is in it. */
+  unit?: ReturnType<OwnedElsewhere["requirementsOf"]>;
+  /** Whether the selected place is a STASH unit that is not built. */
+  unbuilt: boolean;
 }): {
   stats: [string, string][];
   owned: Item[];
@@ -278,9 +316,22 @@ export function buildLogStats({
   const completedSets = visibleSets.filter((section) =>
     section.slots?.every((piece) => !("id" in piece)),
   );
-  const stats: [string, string][] = [
-    empty ? ["Status", emptyText] : ["Entries", fmt(entries.length)],
-  ];
+  const suggested = Boolean(selected.ready);
+  const stats: [string, string][] = suggested
+    ? optionGroups(visible).map(([group, found]) => [
+        group ?? "",
+        fmt(found.length),
+      ])
+    : [
+        empty
+          ? ["Status", unit && unbuilt ? "Not built yet" : emptyText]
+          : ["Entries", fmt(entries.length)],
+      ];
+  if (unit)
+    stats.push([
+      "You have",
+      `${unit.sources.length - unit.missing}/${unit.sources.length} items`,
+    ]);
   if (stash) {
     const units = groups.filter((group) => group.category === "stash");
     stats.push([
@@ -288,7 +339,7 @@ export function buildLogStats({
       units.filter((unit) => unit.items.length).length + "/" + units.length,
     ]);
   }
-  if (mixed)
+  if (mixed && !suggested)
     stats.push([
       "Locations",
       fmt(

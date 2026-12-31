@@ -43,13 +43,14 @@ is under the SIL Open Font License.
 
 
 ================================================================================
-RuneLite - STASH unit IDs, tiers and locations
+RuneLite - STASH unit IDs, tiers and locations, and the items units accept
 https://github.com/runelite/runelite
 ================================================================================
 
 BSD 2-Clause License
 
 Copyright (c) 2016-2017, Adam <Adam@sigterm.info>
+Copyright (c) 2018, Lotto <https://github.com/devLotto>
 All rights reserved.
 
 Redistribution and use in source and binary forms, with or without

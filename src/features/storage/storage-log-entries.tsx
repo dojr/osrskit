@@ -1,4 +1,4 @@
-import { useDeferredValue, useState } from "react";
+import { Fragment, useDeferredValue, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import {
@@ -12,12 +12,7 @@ import { RelativeAge } from "../../shared/relative-time";
 import type { Item } from "./data";
 import { ItemMenu } from "./favourites";
 import type { LogSection, MissingPiece } from "./house-sets";
-import {
-  balances,
-  deathsCoffer,
-  itemValue,
-  type Valuation,
-} from "./log-sort";
+import { balances, deathsCoffer, itemValue, type Valuation } from "./log-sort";
 import { currentItem, fmt, ItemGrid, PotionList } from "./storage";
 import type { LogSearch } from "./storage-log-view";
 
@@ -68,7 +63,7 @@ export function LogEntries({
       {/* A new search starts at the top. */}
       <ScrollArea className="pane-scroll" key={term}>
         <ItemMenu character={character}>
-          {sections.map(({ name, items, slots }) => {
+          {sections.map(({ name, items, slots, note, group }, i) => {
             if (left <= 0) return null;
             const all = slots ?? items;
             const drawn = all.length > left ? all.slice(0, left) : all;
@@ -95,13 +90,22 @@ export function LogEntries({
             if (house) {
               const complete = slots?.every((piece) => !("id" in piece));
               return (
-                <section
-                  className={complete ? "log-set log-set-complete" : "log-set"}
-                  key={name}
-                >
-                  <h2 className={items.length ? undefined : "muted"}>{name}</h2>
-                  {grid}
-                </section>
+                <Fragment key={[group, note, name].join("/")}>
+                  {group && group !== sections[i - 1]?.group && (
+                    <h2 className="log-title osrs-text-bold">{group}</h2>
+                  )}
+                  <section
+                    className={
+                      complete ? "log-set log-set-complete" : "log-set"
+                    }
+                  >
+                    <h2 className={items.length || group ? undefined : "muted"}>
+                      {name}
+                      {note && <small>{note}</small>}
+                    </h2>
+                    {grid}
+                  </section>
+                </Fragment>
               );
             }
             return (
@@ -121,11 +125,17 @@ export function LogEntries({
             <>
               <span>
                 <b>{item.name}</b> ·{" "}
-                {house
-                  ? "Missing from this set"
-                  : unfilled
-                    ? "Required for this STASH"
+                {unfilled
+                  ? "Required for this STASH"
+                  : house
+                    ? "Missing from this set"
                     : "Not stored anywhere"}
+                {item.owned && (
+                  <>
+                    {" · "}
+                    <span className="log-owned-text">{item.owned}</span>
+                  </>
+                )}
               </span>
               {house && <span>#{item.id}</span>}
             </>

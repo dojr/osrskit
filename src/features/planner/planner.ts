@@ -22,7 +22,7 @@ import {
 import { grindNames, grinds, type GrindName } from "./grinds.ts";
 import { hintFor, type Hint } from "./item-hints.ts";
 import { packAndStore, sourceRank, type Packed, type Wanted } from "./pack.ts";
-import { stashUnits } from "./stash-sets.ts";
+import { stashUnits } from "../storage/stash-sets.ts";
 import { capacity, lootingBags } from "./storage-rules.ts";
 import {
   add,

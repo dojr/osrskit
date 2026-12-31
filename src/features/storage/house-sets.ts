@@ -9,11 +9,17 @@ export type MissingPiece = {
   id: string;
   /** Set when it may not be missing, as nothing has looked yet. */
   unread?: boolean;
+  /** Where it is, if it is owned but kept somewhere else. */
+  owned?: string;
 };
 export type LogSection = {
   name: string;
   items: Item[];
   slots?: (Item | MissingPiece)[];
+  /** Shown under the name. */
+  note?: string;
+  /** Heading to list the section under. */
+  group?: string;
 };
 
 const catalog = new Map<string, MissingPiece[]>();
@@ -146,16 +152,19 @@ export function alreadyStored(stored: Item[], item: Item) {
   return own.length > 0 && own.every(({ key }) => taken.has(key));
 }
 
+/** The costume furniture. */
+export const furniture = [...locations.keys()];
+/** Whether pieces can be taken out of there, unlike the rest of the house. */
+export const inCostumeRoom = (storage: string) =>
+  locations.has(storage) || storage === "POH Uncategorised";
+
 /**
  * The costume room pieces whose set is not all in there. A piece shared by
  * several sets only needs one of them.
  */
 export function incompletePieces(rows: Item[]) {
   const stored = rows
-    .filter(
-      ({ storage }) =>
-        locations.has(storage) || storage === "POH Uncategorised",
-    )
+    .filter(({ storage }) => inCostumeRoom(storage))
     .map((item) => ({ item, choices: choicesFor(item) }));
   const present = new Map<string, Set<number>>();
   for (const { name, order } of stored.flatMap(({ choices }) => choices))

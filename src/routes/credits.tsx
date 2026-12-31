@@ -58,9 +58,10 @@ const credits: { title: string; body: ReactNode }[] = [
     body: (
       <p>
         Item icons, item names and Grand Exchange guide prices come from{" "}
-        {away("https://runelite.net", "RuneLite")}. The STASH unit list is based
-        on its {away("https://github.com/runelite/runelite", "source code")},
-        used under the BSD 2-Clause License. OSRSKit isn't made or endorsed by
+        {away("https://runelite.net", "RuneLite")}. The STASH unit list and the
+        items each unit accepts are based on its{" "}
+        {away("https://github.com/runelite/runelite", "source code")}, used
+        under the BSD 2-Clause License. OSRSKit isn't made or endorsed by
         RuneLite.
       </p>
     ),

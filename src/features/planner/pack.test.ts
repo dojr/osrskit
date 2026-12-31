@@ -6,7 +6,7 @@ import { items } from "../../shared/items.ts";
 import { checkStep, type Activity, type Move } from "./check.ts";
 import { homesFor, pack, packAndStore } from "./pack.ts";
 import { readStorages, type Stack } from "./storages.ts";
-import { fillStash } from "./stash-sets.ts";
+import { fillStash } from "../storage/stash-sets.ts";
 import { tradeableForm } from "./storage-rules.ts";
 
 const id = (name: string) => {

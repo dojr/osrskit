@@ -9,7 +9,7 @@ import type { Item } from "../storage/data";
 import type { Export } from "../storage/export-file";
 import { alreadyStored } from "../storage/house-sets.ts";
 import type { ItemBook } from "../../shared/item-facts.ts";
-import { isStashUnit } from "./stash-sets.ts";
+import { isStashUnit } from "../storage/stash-sets.ts";
 
 /** Some of an item. A noted one has the ID of its note. */
 export type Stack = { id: number; quantity: number };

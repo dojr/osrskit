@@ -32,6 +32,8 @@ export type StorageInfo = {
   updated?: string;
   /** The plugin imported this record and has not observed it directly yet. */
   imported?: boolean;
+  /** Whether a STASH unit is built, if the export says so. */
+  built?: boolean;
 };
 
 /**
