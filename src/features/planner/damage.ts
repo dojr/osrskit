@@ -72,6 +72,9 @@ const pieces = () =>
 export const prayerBonus = (worn: number[]) =>
   worn.reduce((sum, id) => sum + (gear(id)?.bonuses.prayer ?? 0), 0);
 
+/** Whether it is a spell that does damage. */
+export const knowsSpell = (name: string) => !!spellByName(name);
+
 const plain = (name: string) =>
   name
     .toLowerCase()

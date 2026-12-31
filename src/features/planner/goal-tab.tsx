@@ -3,8 +3,9 @@ import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { OptionSelect } from "../../shared/shell";
 import type { ActivityAnswer, AnswerChange, Answers } from "./answers";
-import { grinds, type GrindName } from "./grinds";
+import { grinds, type Grind, type GrindName } from "./grinds";
 import { NumberField } from "./number-field";
+import type { Rate } from "./rate";
 import { styles, usualReset } from "./supplies";
 
 const styleNames = { melee: "Melee", ranged: "Ranged", magic: "Magic" };
@@ -58,9 +59,23 @@ function Choice<T extends string>({
   );
 }
 
+function rateHint({ rate }: Grind, estimate?: Rate) {
+  if (!estimate)
+    return `The wiki says ${rate.perHour} with ${rate.with}. Pick two styles and your gear to get an estimate for you.`;
+  const { onTask, offTask } = estimate;
+  return (
+    "Estimated for your gear: " +
+    (onTask === offTask
+      ? `${onTask}.`
+      : `${onTask} on a Slayer task and ${offTask} off it.`) +
+    " Expect fewer while you learn the fight."
+  );
+}
+
 /** What only the player knows about the grind itself. */
 export function GoalTab({
   goal,
+  estimate,
   own,
   setOwn,
   answers,
@@ -70,6 +85,8 @@ export function GoalTab({
   unchecked,
 }: {
   goal: GrindName;
+  /** Nothing if there is none for these answers. */
+  estimate?: Rate;
   own: ActivityAnswer;
   setOwn: (changes: Partial<ActivityAnswer>) => void;
   answers: Answers;
@@ -80,7 +97,8 @@ export function GoalTab({
   unchecked: boolean;
 }) {
   const id = useId();
-  const { rate, task } = grinds[goal];
+  const grind = grinds[goal];
+  const { rate, task } = grind;
   const using = own.styles ?? [];
   const { unsafeDeathpiles, deathpileHours } = answers;
   return (
@@ -104,13 +122,13 @@ export function GoalTab({
         </Row>
         <Row
           label="How many do you kill in an hour?"
-          hint={`The wiki says ${rate.perHour} with ${rate.with}.`}
+          hint={rateHint(grind, estimate)}
           htmlFor={id + "rate"}
         >
           <NumberField
             id={id + "rate"}
             value={own.killsAnHour}
-            placeholder={String(rate.perHour)}
+            placeholder={String(estimate?.killsAnHour ?? rate.perHour)}
             min={0.1}
             onChange={(killsAnHour) => setOwn({ killsAnHour })}
           />

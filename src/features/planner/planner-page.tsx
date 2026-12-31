@@ -1,3 +1,4 @@
+import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { TriangleAlert } from "lucide-react";
 import {
@@ -29,6 +30,13 @@ import { timeText } from "./use-details";
 const RoutesTab = lazy(() =>
   import("./routes-tab").then((m) => ({ default: m.RoutesTab })),
 );
+
+const rateQuery = {
+  queryKey: ["planner-rate"],
+  // Without it the page goes by the wiki's kills an hour.
+  queryFn: () => import("./rate").then((m) => m.estimateRate),
+  staleTime: Infinity,
+};
 
 const tabs = [
   { tab: undefined, label: "1. Goal" },
@@ -80,11 +88,7 @@ export function PlannerPage({
     useAnswers(character);
   // Working out a plan takes a moment, which must not hold up the buttons.
   const settled = useDeferredValue(answers);
-  const planner = useMemo(
-    () => openPlanner({ from, account, answers: settled }),
-    [from, account, settled],
-  );
-  const observed = useMemo(() => planner.observed(), [planner]);
+  const observed = useMemo(() => openPlanner({ from }).observed(), [from]);
   const owned = useMemo(() => ownedItems(observed), [observed]);
   const wearing = useMemo(
     () =>
@@ -94,13 +98,9 @@ export function PlannerPage({
     [observed],
   );
   const { kills } = search;
+  const settledOwn = settled?.activities?.[goal];
   const setup = useMemo((): Setup => {
-    const {
-      worn,
-      bring = [],
-      potions,
-      styles,
-    } = settled?.activities?.[goal] ?? {};
+    const { worn, bring = [], potions, styles } = settledOwn ?? {};
     const stacks = (list: typeof bring) =>
       list.map(({ id, quantity }) => ({ item: id, quantity }));
     return {
@@ -111,7 +111,29 @@ export function PlannerPage({
       styles,
       potions: potions && stacks(potions),
     };
-  }, [settled, wearing, kills, goal]);
+  }, [settledOwn, wearing, kills, goal]);
+  const { data: estimateRate } = useQuery(rateQuery);
+  // Apart from the other answers, as it takes a while and few of them matter.
+  const rate = useMemo(
+    () =>
+      estimateRate?.({
+        setup,
+        observed,
+        account,
+        answers: { activities: { [goal]: settledOwn } },
+      }),
+    [estimateRate, setup, observed, account, settledOwn, goal],
+  );
+  const planner = useMemo(
+    () =>
+      openPlanner({
+        from,
+        account,
+        answers: settled,
+        rates: { [goal]: rate?.killsAnHour },
+      }),
+    [from, account, settled, rate, goal],
+  );
   const suggested = useMemo(() => planner.suggest(setup), [planner, setup]);
 
   if (retry)
@@ -231,6 +253,7 @@ export function PlannerPage({
         {!search.tab ? (
           <GoalTab
             goal={goal}
+            estimate={rate}
             own={own}
             setOwn={setOwn}
             answers={answers}
