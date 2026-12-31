@@ -26,9 +26,17 @@ planner.check(plan, { hours: 60 }).problems;
 
 What was observed, what is planned and what would happen are kept apart. Nothing here changes the export, and every result says which one it started from, in `source`. Open a new planner for a newer export and check a saved plan again with it.
 
-`planSchema`, `setupSchema` and `answersSchema` read what comes from outside, such as from a model. A plan only names its activity. Whether that is safe, what it needs and how long it takes is looked up, so a plan that claims any of it is refused. Items go by ID or by the name they are listed with, such as "Shark (noted)". Problems have a `code` from `findingCodes`, which stay the same, and a message for the player.
+`planSchema`, `setupSchema` and the `answersSchema` in `answers.ts` read what comes from outside, such as from a model. A plan only names its activity. Whether that is safe, what it needs and how long it takes is looked up, so a plan that claims any of it is refused. Items go by ID or by the name they are listed with, such as "Shark (noted)". Problems have a `code` from `findingCodes`, which stay the same, and a message for the player.
 
 A test follows every import from here and fails if one needs more than Zod. It loads the facts of every item, so a page has to import it only when it is needed. Working out a whole plan takes over 100 ms, more than a Worker on Cloudflare's free plan may use for a request.
+
+## Answers
+
+Some things only the player knows: what they want to do with an item, how many they kill in an hour, how long their trips are, whether a damage prayer is always on and when deathpiles are fine. `answers.ts` has what can be answered. An item can be something to `keep`, `use` up, `store` or `discard`, with a reason in the player's own words. `suggest` brings along what they keep and leaves behind what they discard, and `check` rejects a plan that throws away or sells something they keep. A setup can still keep something this once that they would discard. Nothing is done with `use` and `store` yet.
+
+Two answers are about deathpiles, on top of the limit for how long a trip can be. `deathpileHours` is how long a whole grind can take for them to be fine, whether it is safe or not. It counts every step of a plan that does the same grind, so splitting a long one up does not get around it, and a plan has to say how many kills it is for. Without an answer there is no limit, and with 0 they are turned off. `unsafeDeathpiles` also has to be on for grinds that are not safe.
+
+Answers are kept in the [account](accounts.md), for characters that are saved to it, so that every device has them. Each is a row of its own in the `answers` table, so changing one never undoes another that was changed elsewhere. `saved-answers.ts` loads and saves them for a page, and `answers.server.ts` is the part for the database, which only needs to know whose character it is. Answers that a version does not know are skipped. There is no page that asks for them yet.
 
 ## Inside
 

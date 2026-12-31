@@ -76,6 +76,19 @@ export const exportsTable = sqliteTable("exports", {
   text: text("text").notNull(),
 });
 
+/** What a player told the planner about a saved character, one row for each. */
+export const answers = sqliteTable(
+  "answers",
+  {
+    characterId: text("character_id")
+      .notNull()
+      .references(() => exportsTable.characterId, { onDelete: "cascade" }),
+    question: text("question").notNull(),
+    answer: text("answer").notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.characterId, table.question] })],
+);
+
 /**
  * Pictures that RuneLite took. The hash is of the PNG it saved, so that the
  * same one is only kept once. The pictures themselves are not in here.

@@ -1,0 +1,125 @@
+/** What only the player knows, and how each answer is kept in an account. */
+import { z } from "zod";
+import { grindNames, type GrindName } from "./grinds.ts";
+
+/** What to do with an item, whatever the grind is. */
+export const itemPlans = ["keep", "use", "store", "discard"] as const;
+export type ItemPlan = (typeof itemPlans)[number];
+const itemAnswerSchema = z.object({
+  plan: z.enum(itemPlans),
+  /** In their own words, for whoever suggests something else. */
+  why: z.string().trim().min(1).max(200).optional(),
+});
+const activityAnswerSchema = z.object({
+  killsAnHour: z.number().positive().optional(),
+  tripMinutes: z.number().positive().optional(),
+  /** Whether a damage prayer, such as Piety, is on the whole time. */
+  damagePrayer: z.enum(["always", "partly"]).optional(),
+});
+/** Whether deathpiles are also fine for activities that are not safe. */
+const deathpilesSchema = z.boolean();
+/**
+ * How many hours a whole grind can take for deathpiles to be fine, safe or not.
+ * They never are with 0, and always without an answer.
+ */
+const deathpileHoursSchema = z.number().nonnegative();
+
+export const answersSchema = z.object({
+  unsafeDeathpiles: deathpilesSchema.optional(),
+  deathpileHours: deathpileHoursSchema.optional(),
+  activities: z
+    .partialRecord(z.enum(grindNames), activityAnswerSchema)
+    .optional(),
+  /** By the ID of the item itself, which also goes for its notes. */
+  items: z.record(z.string().regex(/^\d+$/), itemAnswerSchema).optional(),
+});
+export type Answers = z.infer<typeof answersSchema>;
+
+/** One new answer, or null to forget the one there was. */
+export const answerChangeSchema = z.discriminatedUnion("about", [
+  z.strictObject({
+    about: z.literal("item"),
+    id: z.int().positive(),
+    answer: itemAnswerSchema.strict().nullable(),
+  }),
+  z.strictObject({
+    about: z.literal("activity"),
+    name: z.enum(grindNames),
+    answer: activityAnswerSchema.strict().nullable(),
+  }),
+  z.strictObject({
+    about: z.literal("unsafeDeathpiles"),
+    answer: deathpilesSchema.nullable(),
+  }),
+  z.strictObject({
+    about: z.literal("deathpileHours"),
+    answer: deathpileHoursSchema.nullable(),
+  }),
+]);
+export type AnswerChange = z.infer<typeof answerChangeSchema>;
+
+const isGrind = (name: string): name is GrindName =>
+  (grindNames as readonly string[]).includes(name);
+
+/** An answer as the database has it. The answer is JSON. */
+export type AnswerRow = { question: string; answer: string };
+
+export function questionOf(change: AnswerChange) {
+  switch (change.about) {
+    case "item":
+      return "item/" + change.id;
+    case "activity":
+      return "activity/" + change.name;
+    case "unsafeDeathpiles":
+    case "deathpileHours":
+      return change.about;
+  }
+}
+
+/**
+ * Puts saved answers together. Those that this version cannot read are left out,
+ * as another one may have written them.
+ */
+export function answersFrom(rows: AnswerRow[]): Answers {
+  const answers = {
+    activities: {} as NonNullable<Answers["activities"]>,
+    items: {} as NonNullable<Answers["items"]>,
+  };
+  let unsafeDeathpiles: boolean | undefined;
+  let deathpileHours: number | undefined;
+  for (const { question, answer } of rows) {
+    const [, about, subject = ""] = /^(\w+)(?:\/(.+))?$/.exec(question) ?? [];
+    const value: unknown = JSON.parse(answer);
+    if (about === "item" && /^\d+$/.test(subject)) {
+      const item = itemAnswerSchema.safeParse(value);
+      if (item.success) answers.items[subject] = item.data;
+    } else if (about === "activity" && isGrind(subject)) {
+      const activity = activityAnswerSchema.safeParse(value);
+      if (activity.success) answers.activities[subject] = activity.data;
+    } else if (about === "unsafeDeathpiles")
+      unsafeDeathpiles = deathpilesSchema.safeParse(value).data;
+    else if (about === "deathpileHours")
+      deathpileHours = deathpileHoursSchema.safeParse(value).data;
+  }
+  return { ...answers, unsafeDeathpiles, deathpileHours };
+}
+
+/** The answers as they are with these changes, to show before they are saved. */
+export const withChanges = (answers: Answers, changes: AnswerChange[]) => {
+  const next = {
+    ...answers,
+    activities: { ...answers.activities },
+    items: { ...answers.items },
+  };
+  for (const change of changes)
+    if (change.about === "unsafeDeathpiles")
+      next.unsafeDeathpiles = change.answer ?? undefined;
+    else if (change.about === "deathpileHours")
+      next.deathpileHours = change.answer ?? undefined;
+    else if (change.about === "item")
+      if (change.answer) next.items[change.id] = change.answer;
+      else delete next.items[change.id];
+    else if (change.answer) next.activities[change.name] = change.answer;
+    else delete next.activities[change.name];
+  return next;
+};
