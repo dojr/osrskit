@@ -85,6 +85,18 @@ export async function loadKills(key: string) {
   return kills?.split("\n") ?? [];
 }
 
+/** All of a character's kills by source, read in one go. */
+export async function loadAllKills(character: string) {
+  const { store } = (await open()).transaction(killsStore);
+  // Every key that starts with the character and a slash, which "0" follows.
+  const range = IDBKeyRange.bound(character + "/", character + "0", true, true);
+  const [keys, texts] = await Promise.all([
+    store.getAllKeys(range),
+    store.getAll(range),
+  ]);
+  return new Map(keys.map((key, i) => [key, texts[i].split("\n")]));
+}
+
 /** Everything that is saved, for every character. */
 export async function backUpLoot(): Promise<Backup> {
   const tx = (await open()).transaction(stores, "readonly");

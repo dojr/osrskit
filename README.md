@@ -52,7 +52,7 @@ The site is built with React, TanStack Start and TypeScript, and runs on Cloudfl
 - [Storage Log and Ships](docs/storage-log.md) - sorting, values, sets, STASH units and GearScape
 - [Tidy Up](docs/tidy-up.md) - split up stacks, alching, unseen storages and supplies
 - [History](docs/history.md) - daily snapshots, comparing days, and backups
-- [Loot](docs/loot.md) - sources, how counts are combined, and backups
+- [Loot](docs/loot.md) - sources, how counts are combined, stats, and backups
 - [Timeline](docs/timeline.md) - how it is worked out, sharing, and proving a character is yours
 - [Screenshots](docs/screenshots.md) - storage, uploads and automatic checks
 - [Dink](docs/dink.md) - receiving screenshots from the game

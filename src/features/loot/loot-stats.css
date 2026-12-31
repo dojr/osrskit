@@ -1,0 +1,193 @@
+/* ---------- Everything on the Stats tab ---------- */
+.stats-none {
+  gap: calc(8 * var(--osrs-px));
+}
+.stats-none p {
+  max-width: calc(300 * var(--osrs-px));
+  text-wrap: balance;
+}
+.stats-note {
+  padding: calc(6 * var(--osrs-px)) calc(8 * var(--osrs-px))
+    calc(8 * var(--osrs-px));
+  text-align: center;
+  text-wrap: balance;
+  color: #c9c0ad;
+}
+.stats-table :is(th, td):last-child {
+  display: table-cell;
+  color: var(--osrs-yellow);
+}
+.stats-table th:last-child {
+  color: var(--osrs-white);
+}
+.stats-table :is(th, td) + :is(th, td) {
+  white-space: nowrap;
+}
+.stats-table .stats-name {
+  text-align: left;
+}
+.stats-facts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: calc(2 * var(--osrs-px)) calc(14 * var(--osrs-px));
+  padding: calc(6 * var(--osrs-px));
+}
+.stats-facts > div {
+  display: flex;
+  gap: calc(4 * var(--osrs-px));
+}
+.stats-facts dd {
+  color: var(--osrs-yellow);
+}
+
+/* ---------- Records ---------- */
+.stats-record {
+  min-width: 0;
+}
+.stats-record p {
+  padding: calc(5 * var(--osrs-px)) calc(6 * var(--osrs-px));
+}
+.stats-record .log-grid + p {
+  padding-top: 0;
+}
+.stats-record b {
+  color: var(--osrs-yellow);
+}
+.stats-record a {
+  color: var(--osrs-white);
+}
+.stats-record a:is(:hover, :focus-visible) {
+  color: var(--osrs-yellow);
+  outline: none;
+  text-decoration: underline;
+}
+
+/* ---------- Calendar ---------- */
+/* As many months in a row as fit, with days on whole game pixels. */
+.pane-scroll:has(> * > .calendar) {
+  container-type: inline-size;
+}
+.calendar {
+  --months: 12;
+  --gap: var(--osrs-px);
+  --between: calc(6 * var(--osrs-px));
+  /* Up to six weeks to a month, which takes one column more when it is long. */
+  --day: round(
+    down,
+    calc(
+      (100cqw - 2 * var(--between) - (var(--months) - 1) * var(--between)) /
+        (var(--months) * 6) - var(--gap)
+    ),
+    var(--osrs-px)
+  );
+  display: grid;
+  grid-template-columns: repeat(var(--months), max-content);
+  justify-content: center;
+  gap: calc(8 * var(--osrs-px)) var(--between);
+  padding: calc(8 * var(--osrs-px)) var(--between) calc(4 * var(--osrs-px));
+}
+.calendar h3 {
+  color: var(--osrs-white);
+}
+.calendar section > div {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template: repeat(7, var(--day)) / repeat(6, var(--day));
+  gap: var(--gap);
+}
+@container (max-width: 800px) {
+  .calendar {
+    --months: 6;
+  }
+}
+@container (max-width: 480px) {
+  .calendar {
+    --months: 4;
+  }
+}
+.calendar button {
+  outline: none;
+}
+.calendar button:is(:hover, :focus-visible) {
+  box-shadow: 0 0 0 var(--osrs-px) var(--osrs-white);
+}
+/* The dark line keeps it apart from the days around it, whatever their shade. */
+.calendar button[aria-pressed="true"] {
+  position: relative;
+  box-shadow:
+    0 0 0 var(--osrs-px) var(--osrs-white),
+    0 0 0 calc(2 * var(--osrs-px)) #000;
+}
+.calendar-key {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: calc(2 * var(--osrs-px));
+  padding: 0 calc(8 * var(--osrs-px)) calc(6 * var(--osrs-px));
+  color: #c9c0ad;
+}
+.calendar-key span {
+  width: calc(9 * var(--osrs-px));
+  height: calc(9 * var(--osrs-px));
+}
+.calendar-key span:first-of-type {
+  margin-left: calc(3 * var(--osrs-px));
+}
+.calendar-key span:last-of-type {
+  margin-right: calc(3 * var(--osrs-px));
+}
+[data-shade="0"] {
+  background: rgb(0 0 0 / 0.25);
+}
+[data-shade="1"] {
+  background: #7a4a14;
+}
+[data-shade="2"] {
+  background: #b8691a;
+}
+[data-shade="3"] {
+  background: #ff981f;
+}
+[data-shade="4"] {
+  background: #ffe34d;
+}
+
+/* ---------- Recap ---------- */
+.recap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(8 * var(--osrs-px));
+  padding: calc(8 * var(--osrs-px)) calc(6 * var(--osrs-px));
+  text-align: center;
+}
+/* Drawn with three pixels to a game pixel, and shown like the rest of the page. */
+.recap-picture {
+  width: calc(358 * var(--osrs-px));
+  max-width: 100%;
+  height: auto;
+  image-rendering: pixelated;
+}
+@media (max-width: 760px) {
+  /* Shrunk to fit, which pixelated letters do not take well. */
+  .recap-picture {
+    image-rendering: auto;
+  }
+}
+.recap label {
+  display: flex;
+  align-items: center;
+  gap: calc(8 * var(--osrs-px));
+  cursor: pointer;
+}
+.recap p {
+  text-wrap: balance;
+  color: #c9c0ad;
+}
+
+@media (max-width: 760px) {
+  .stats-wide {
+    display: none;
+  }
+}

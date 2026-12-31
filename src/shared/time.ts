@@ -80,6 +80,10 @@ export const utcShortDayFormat = new Intl.DateTimeFormat("en-US", {
   day: "numeric",
   timeZone: "UTC",
 });
+export const utcShortMonthFormat = new Intl.DateTimeFormat("en-US", {
+  month: "short",
+  timeZone: "UTC",
+});
 export const utcShortMonthYearFormat = new Intl.DateTimeFormat("en-US", {
   month: "short",
   year: "numeric",
@@ -112,6 +116,8 @@ export const formatUtcLongDate = (value: Date | number) =>
   utcLongDateFormat.format(value);
 export const formatUtcShortDay = (value: Date | number) =>
   utcShortDayFormat.format(value);
+export const formatUtcShortMonth = (value: Date | number) =>
+  utcShortMonthFormat.format(value);
 export const formatUtcShortMonthYear = (value: Date | number) =>
   utcShortMonthYearFormat.format(value);
 export const formatUtcLongMonthYear = (value: Date | number) =>

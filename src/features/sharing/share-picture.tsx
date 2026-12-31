@@ -1,5 +1,10 @@
 import { useEffect, useRef } from "react";
-import { iconData, iconPixels, padding, paintItems } from "../../shared/item-image";
+import {
+  iconData,
+  iconPixels,
+  padding,
+  paintItems,
+} from "../../shared/item-image";
 import { quantityText, type Preview } from "./share-preview";
 
 async function loadIcon(id: number) {
@@ -86,13 +91,16 @@ export function SharePicture({ preview }: { preview: Preview }) {
   );
 }
 
+/** A preview that can also have lines of facts, each with its name and value. */
+export type Picture = Preview & { facts?: [name: string, value: string][] };
+
 const lineHeight = 14;
 const titleGap = 3;
 const titleFont = '16px "RuneScape Bold 12"';
 const textFont = '16px "RuneScape Plain 12"';
 
 /** The same as one image, with the text in it. */
-async function drawPicture(preview: Preview) {
+export async function drawPicture(preview: Picture) {
   await Promise.all([
     loadIcons(preview),
     document.fonts.load(titleFont),
@@ -112,31 +120,41 @@ async function drawPicture(preview: Preview) {
     }
     return lines;
   };
+  const { facts = [] } = preview;
   const titles = wrap(preview.title, titleFont);
+  const texts = wrap(preview.description, textFont);
   const lines = [
     ...titles.map((text) => ({ text, font: titleFont, color: "#ff981f" })),
-    ...wrap(preview.description, textFont).map((text) => ({
-      text,
-      font: textFont,
-      color: "#ffffff",
-    })),
+    ...texts.map((text) => ({ text, font: textFont, color: "#ffffff" })),
   ];
+  const factsTop = lines.length * lineHeight + (facts.length && titleGap);
   const { context } = draw(
     canvas,
     preview,
     3,
-    lines.length * lineHeight + titleGap + 6,
+    factsTop + facts.length * lineHeight + titleGap + 6,
   );
-  lines.forEach(({ text, font, color }, i) => {
-    context.font = font;
+  /** `align` is 0 for the left side, 0.5 for the middle and 1 for the right. */
+  function write(text: string, color: string, y: number, align: number) {
     // On whole game pixels, which keeps the letters sharp.
-    const x = Math.round((width - context.measureText(text).width) / 2);
-    const y =
-      padding + i * lineHeight + 10 + (i < titles.length ? 0 : titleGap);
+    const room = width - 2 * padding - context.measureText(text).width;
+    const x = padding + Math.round(room * align);
     context.fillStyle = "#000000";
     context.fillText(text, x + 1, y + 1);
     context.fillStyle = color;
     context.fillText(text, x, y);
+  }
+  const top = padding + 10;
+  lines.forEach(({ text, font, color }, i) => {
+    context.font = font;
+    const gap = i < titles.length ? 0 : titleGap;
+    write(text, color, top + i * lineHeight + gap, 0.5);
+  });
+  context.font = textFont;
+  facts.forEach(([name, value], i) => {
+    const y = top + factsTop + i * lineHeight + titleGap;
+    write(name, "#ff981f", y, 0);
+    write(value, "#ffff00", y, 1);
   });
   return new Promise<Blob>((resolve, reject) =>
     canvas.toBlob(
@@ -147,7 +165,7 @@ async function drawPicture(preview: Preview) {
 }
 
 /** Copies the picture, without anything leaving the browser. */
-export const copyPicture = (preview: Preview) =>
+export const copyPicture = (preview: Picture) =>
   navigator.clipboard.write([
     // Safari only allows copying during the click, so it gets a promise.
     new ClipboardItem({ "image/png": drawPicture(preview) }),

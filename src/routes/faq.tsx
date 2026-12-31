@@ -334,6 +334,14 @@ const sections: { title: string; questions: [string, ReactNode][] }[] = [
         </p>,
       ],
       [
+        "Why are my calendar and trips empty?",
+        <p>
+          They need to know when you got each drop. Only the Loot Logger plugin
+          saves that, from the day you install it. RuneLite's Loot Tracker only
+          keeps totals.
+        </p>,
+      ],
+      [
         "Can I back up my loot or move it to another browser?",
         <>
           <p>

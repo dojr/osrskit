@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { ArrowLeftRight } from "lucide-react";
 import {
   memo,
   useCallback,
@@ -19,7 +20,8 @@ import {
   type Valuation,
 } from "../storage/log-sort";
 import { fmt, ItemGrid } from "../storage/storage";
-import { decodeKill, logTime } from "./loot-data";
+import { decodeKill, logTime, type Source } from "./loot-data";
+import { reportLootError, type statsTab, type StatsView } from "./loot-log";
 import { formatLocalMediumDate, formatLocalShortTime } from "../../shared/time";
 import {
   killBars,
@@ -29,10 +31,13 @@ import {
   type LootTab,
 } from "./loot-sources";
 import { loadKills } from "./loot-store";
+import { SourceTrips } from "./loot-trips";
 
 export type LootSearch = {
   character?: string;
-  tab?: LootTab;
+  tab?: LootTab | typeof statsTab;
+  /** What the stats tab shows. */
+  view?: StatsView;
   /** A source's ID, or `allItems`. */
   source?: string;
   sort?: string;
@@ -87,7 +92,7 @@ export const SourceTable = memo(function SourceTable({
   );
 });
 
-export function KillChart({
+function KillChart({
   days,
   count,
   inspect,
@@ -136,33 +141,41 @@ export function KillChart({
   );
 }
 
-const killsShown = 25;
-
-export function LatestKills({
-  entry,
-  find,
-  by,
-  inspect,
-}: {
-  entry: LootEntry;
-  find: FindItem;
-  by: Valuation;
-  inspect: (item: Item | MissingPiece) => void;
-}) {
+/** A source's kills from Loot Logger, once they are read. */
+function useKills({ key, log }: Source) {
   const [kills, setKills] = useState<string[]>();
-  const [shown, setShown] = useState(killsShown);
-  const { key, log } = entry.source;
   useEffect(() => {
     let current = true;
     if (log)
       loadKills(key).then(
         (kills) => current && setKills(kills),
-        () => current && setKills([]),
+        (error: unknown) => {
+          reportLootError(error);
+          if (current) setKills([]);
+        },
       );
     return () => {
       current = false;
     };
   }, [key, log]);
+  return kills;
+}
+
+const killsShown = 25;
+function LatestKills({
+  entry,
+  kills,
+  find,
+  by,
+  inspect,
+}: {
+  entry: LootEntry;
+  kills?: string[];
+  find: FindItem;
+  by: Valuation;
+  inspect: (item: Item | MissingPiece) => void;
+}) {
+  const [shown, setShown] = useState(killsShown);
   const latest = useMemo(
     () =>
       (kills?.slice(-shown) ?? []).reverse().map((text) => {
@@ -180,7 +193,7 @@ export function LatestKills({
   return (
     <section>
       <h2 className="log-title osrs-text-bold">Latest loot</h2>
-      {!log ? (
+      {!entry.source.log ? (
         <p className="loot-none">
           Loot Tracker only keeps totals. Loot Logger records each kill.
         </p>
@@ -206,6 +219,75 @@ export function LatestKills({
     </section>
   );
 }
+
+/** What a source gave over time, under its items. */
+function SourceHistory({
+  entry,
+  count,
+  find,
+  by,
+  inspect,
+  setDetail,
+}: {
+  entry: LootEntry;
+  count: string;
+  find: FindItem;
+  by: Valuation;
+  inspect: (item: Item | MissingPiece) => void;
+  setDetail: (detail: ReactNode) => void;
+}) {
+  const kills = useKills(entry.source);
+  return (
+    <>
+      {entry.source.log && (
+        <KillChart
+          days={entry.source.log.days}
+          count={count}
+          inspect={setDetail}
+        />
+      )}
+      {kills && <SourceTrips kills={kills} count={count} find={find} by={by} />}
+      <LatestKills
+        entry={entry}
+        kills={kills}
+        find={find}
+        by={by}
+        inspect={inspect}
+      />
+    </>
+  );
+}
+
+/** A heading's total, which switches between the two kinds of value. */
+export function ValueToggle({
+  value,
+  by,
+  toggle,
+}: {
+  value: number;
+  by: Valuation;
+  toggle: () => void;
+}) {
+  return (
+    <button
+      className="value-toggle"
+      title={
+        by === "alch" ? "Show Grand Exchange value" : "Show high alch value"
+      }
+      onClick={toggle}
+    >
+      {by === "alch" ? "High alch" : "GE value"}: <b>{fmt(value)} GP</b>
+      <ArrowLeftRight aria-hidden />
+    </button>
+  );
+}
+
+/** What is selected, under a pane. */
+export const LootDetail = ({ children }: { children: ReactNode }) => (
+  <div className="log-detail-slot">
+    <div className="log-detail">{children}</div>
+  </div>
+);
 
 /** Items on their own, or with a source's kills under them. */
 export function LootView({
@@ -251,29 +333,20 @@ export function LootView({
         <ItemMenu character={character}>
           <ItemGrid items={items} inspect={inspect} />
           {entry && !searching && (
-            <>
-              {entry.source.log && (
-                <KillChart
-                  days={entry.source.log.days}
-                  count={count}
-                  inspect={setDetail}
-                />
-              )}
-              <LatestKills
-                entry={entry}
-                find={find}
-                by={by}
-                inspect={inspect}
-              />
-            </>
+            <SourceHistory
+              entry={entry}
+              count={count}
+              find={find}
+              by={by}
+              inspect={inspect}
+              setDetail={setDetail}
+            />
           )}
         </ItemMenu>
       </ScrollArea>
-      <div className="log-detail-slot">
-        <div className="log-detail">
-          {detail ?? "Select an item to see its quantity and value."}
-        </div>
-      </div>
+      <LootDetail>
+        {detail ?? "Select an item to see its quantity and value."}
+      </LootDetail>
     </>
   );
 }
