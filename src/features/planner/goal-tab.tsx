@@ -126,7 +126,7 @@ export function GoalTab({
         </Row>
         <Row
           label="How long between trips, in minutes?"
-          hint="To the bank for supplies and back."
+          hint="To the bank and back, with supplies that are ready to take."
           htmlFor={id + "reset"}
         >
           <NumberField
@@ -135,6 +135,32 @@ export function GoalTab({
             placeholder={String(usualReset)}
             min={0}
             onChange={(resetMinutes) => setOwn({ resetMinutes })}
+          />
+        </Row>
+        <Row
+          label="How long is a restock, in minutes?"
+          hint="Such as filling a chugging barrel and cooking fish."
+          htmlFor={id + "restock"}
+        >
+          <NumberField
+            id={id + "restock"}
+            value={own.restockMinutes}
+            placeholder="None"
+            min={0}
+            onChange={(restockMinutes) => setOwn({ restockMinutes })}
+          />
+        </Row>
+        <Row
+          label="How many trips does a restock last?"
+          htmlFor={id + "restock-trips"}
+        >
+          <NumberField
+            id={id + "restock-trips"}
+            value={own.restockTrips}
+            placeholder="Not sure"
+            min={1}
+            whole
+            onChange={(restockTrips) => setOwn({ restockTrips })}
           />
         </Row>
         {task && (

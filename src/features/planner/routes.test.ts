@@ -101,7 +101,7 @@ test("only has going now if there is nothing to use up", () => {
 });
 
 test("counts trips and the time between them once their length is known", () => {
-  const trips = (own: { tripMinutes?: number; resetMinutes?: number }) => {
+  const trips = (own: Parameters<typeof compare>[0]["own"]) => {
     const { hours, trip } = route(compare({ has: {}, own }), "now");
     return [trip?.count, hours.between, hours.total];
   };
@@ -113,6 +113,13 @@ test("counts trips and the time between them once their length is known", () => 
     [20, 3.8, 13.8],
   );
   assert.deepEqual(trips({ tripMinutes: 30, resetMinutes: 0 }), [20, 0, 10]);
+
+  // Restocks after trips 6, 12 and 18, on top of the 19 resets.
+  const often = { tripMinutes: 30, resetMinutes: 6, restockMinutes: 20 };
+  assert.deepEqual(trips({ ...often, restockTrips: 6 }), [20, 2.9, 12.9]);
+  // None is needed after the last trip, and without how many it is not counted.
+  assert.deepEqual(trips({ ...often, restockTrips: 20 }), [20, 1.9, 11.9]);
+  assert.deepEqual(trips(often), [20, 1.9, 11.9]);
 
   const open = route(
     compare({ has: {}, own: { tripMinutes: 30 }, kills: null }),

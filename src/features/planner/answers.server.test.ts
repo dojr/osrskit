@@ -49,6 +49,8 @@ test("changes the answers that it is given and leaves the others", async () => {
       answer: {
         killsAnHour: 49.5,
         resetMinutes: 0,
+        restockMinutes: 12.5,
+        restockTrips: 4,
         damagePrayer: "always",
         onTask: "always",
         styles: ["melee", "magic"],
@@ -71,6 +73,8 @@ test("changes the answers that it is given and leaves the others", async () => {
       "Tormented Demons": {
         killsAnHour: 49.5,
         resetMinutes: 0,
+        restockMinutes: 12.5,
+        restockTrips: 4,
         damagePrayer: "always",
         onTask: "always",
         styles: ["melee", "magic"],

@@ -162,6 +162,12 @@ export function RoutesTab({
   const unsaid = [
     ...(setup.kills ? [] : ["how many you want to kill"]),
     ...(own.tripMinutes ? [] : ["how long a trip is"]),
+    ...(own.restockMinutes && !own.restockTrips
+      ? ["how many trips a restock lasts"]
+      : []),
+    ...(own.restockTrips && own.restockMinutes === undefined
+      ? ["how long a restock is"]
+      : []),
     ...(setup.styles ? [] : ["which styles you use"]),
   ];
   const todo = todoFor(suggested);
