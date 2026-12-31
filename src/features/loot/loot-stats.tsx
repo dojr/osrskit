@@ -7,6 +7,7 @@ import {
   type StatsView,
   type ViewProps,
 } from "./loot-log";
+import { LuckView } from "./loot-luck-view";
 import { Recap } from "./loot-recap";
 import { Records } from "./loot-records";
 import type { LootEntry } from "./loot-sources";
@@ -29,6 +30,7 @@ const views = {
   records: Records,
   calendar: Calendar,
   trips: Trips,
+  luck: LuckView,
   recap: Recap,
 };
 const viewNames = Object.entries(statsViews) as [StatsView, string][];

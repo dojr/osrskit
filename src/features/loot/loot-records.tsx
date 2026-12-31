@@ -6,7 +6,8 @@ import type { MissingPiece } from "../storage/house-sets";
 import { totalValue } from "../storage/log-sort";
 import { fmt, ItemGrid } from "../storage/storage";
 import { best, countDays, dayText, gpText } from "./loot-insights";
-import { statsViews, timeText, type ViewProps } from "./loot-log";
+import { statsViews, timeText, type LootLog, type ViewProps } from "./loot-log";
+import { expectedText, rateText } from "./loot-luck";
 import { lootItems, type LootEntry } from "./loot-sources";
 import { LootDetail } from "./loot-view";
 
@@ -19,7 +20,7 @@ function RecordSet({
 }: {
   title: string;
   date?: string;
-  items?: Item[];
+  items?: (Item | MissingPiece)[];
   children: ReactNode;
   inspect: (item: Item | MissingPiece) => void;
 }) {
@@ -37,7 +38,15 @@ function RecordSet({
   );
 }
 
-export function Records({ log, entries, find, by, toggle, link }: ViewProps) {
+export function Records({
+  log,
+  entries,
+  find,
+  by,
+  toggle,
+  specialMode,
+  link,
+}: ViewProps) {
   const [detail, setDetail] = useState<ReactNode>();
   const inspect = useCallback(
     (item: Item | MissingPiece) => {
@@ -72,6 +81,16 @@ export function Records({ log, entries, find, by, toggle, link }: ViewProps) {
     ({ kills }) => kills,
   );
   const valuable = largest(entries, value);
+  // Drop rates are different in special game modes.
+  const dry = specialMode
+    ? undefined
+    : log.sources.reduce<LootLog["sources"][number] | undefined>(
+        (most, source) =>
+          (source.dry?.expected ?? 0) > (most?.dry?.expected ?? 0)
+            ? source
+            : most,
+        undefined,
+      );
   return (
     <>
       <PaneHeading
@@ -138,9 +157,27 @@ export function Records({ log, entries, find, by, toggle, link }: ViewProps) {
             {link(valuable)}, worth <b>{gpText(value(valuable))}</b> in total
           </RecordSet>
         )}
+        {dry?.dry && (
+          <RecordSet
+            title="Longest dry streak"
+            date={
+              dry.dry.from && dry.dry.to
+                ? timeText(dry.dry.from) + " to " + timeText(dry.dry.to)
+                : undefined
+            }
+            items={[
+              { id: String(dry.dry.rate.ids[0]), name: dry.dry.rate.name },
+            ]}
+            inspect={inspect}
+          >
+            <b>{fmt(dry.dry.kills)}</b> kills of {link(dry.entry)} without{" "}
+            <b>{dry.dry.rate.name}</b>. At a rate of {rateText(dry.dry.rate)},{" "}
+            {expectedText(dry.dry.expected)} were expected.
+          </RecordSet>
+        )}
         <p className="stats-note">
           {log.sources.length
-            ? "Drops, single loots and days are from Loot Logger. The totals include Loot Tracker. "
+            ? "Drops, single loots, days and streaks are from Loot Logger. The totals include Loot Tracker. "
             : "Loot Tracker only keeps totals. Add a Loot Logger folder to see your biggest drop and best day too. "}
           Values use today's prices.
         </p>

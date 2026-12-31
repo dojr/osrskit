@@ -12,6 +12,12 @@ import {
   type SourceKills,
   type Worth,
 } from "./loot-insights";
+import {
+  driestStreak,
+  ratesOf,
+  type DropRates,
+  type DryStreak,
+} from "./loot-luck";
 import type { FindItem, LootEntry } from "./loot-sources";
 import { loadAllKills } from "./loot-store";
 
@@ -21,6 +27,7 @@ export const statsViews = {
   records: "Records",
   calendar: "Calendar",
   trips: "Trips",
+  luck: "Luck",
   recap: "Recap",
 };
 export type StatsView = keyof typeof statsViews;
@@ -29,12 +36,29 @@ export type StatsView = keyof typeof statsViews;
 export const reportLootError = (error: unknown) =>
   reportBrowserError(error, { surface: "handled", operation: "loot" });
 
+let loading: Promise<DropRates | null> | undefined;
+/** Loaded only for luck. Null if that fails, such as while offline. */
+export const loadRates = () =>
+  (loading ??= import("./drop-rates.json").then(
+    (rates): DropRates => rates.default,
+    (error: unknown) => {
+      reportLootError(error);
+      // The next one tries again.
+      loading = undefined;
+      return null;
+    },
+  ));
 export const timeText = (time: number) =>
   time ? dayText(dayOf(time)) : "No date";
 
 /** Everything Loot Logger has of a character, read once for all of the views. */
 export type LootLog = {
-  sources: (SourceKills & { entry: LootEntry; pace: Pace })[];
+  sources: (SourceKills & {
+    entry: LootEntry;
+    pace: Pace;
+    /** Only for sources with known drop rates. */
+    dry?: DryStreak;
+  })[];
   /** Every source's kills with dates, in order. */
   dated: DatedKill[];
 };
@@ -53,14 +77,23 @@ async function readLog(
   find: FindItem,
   stopped: () => boolean,
 ): Promise<LootLog | undefined> {
-  const kills = await loadAllKills(character);
+  const [kills, rates] = await Promise.all([
+    loadAllKills(character),
+    loadRates(),
+  ]);
   const sources: LootLog["sources"] = [];
   let since = performance.now();
   for (const entry of entries) {
     const own = kills.get(entry.source.key);
     if (!own) continue;
     const read = readKills(own, sources.length, worthOf(find));
-    sources.push({ ...read, entry, pace: paceOfKills(read.dated) });
+    const drops = rates ? ratesOf(rates, entry.source) : undefined;
+    sources.push({
+      ...read,
+      entry,
+      pace: paceOfKills(read.dated),
+      dry: drops && driestStreak(own, drops),
+    });
     // Lets the page respond in between, as there can be very many kills.
     if (performance.now() - since > 30) {
       await new Promise((resolve) => setTimeout(resolve));
@@ -105,6 +138,8 @@ export type ViewProps = {
   find: FindItem;
   by: Valuation;
   toggle: ValueToggle;
+  /** Whether it is not from the main game, such as from Leagues. */
+  specialMode: boolean;
   /** The character's name, if it is known. */
   name?: string;
   /** Links to a source's own loot. */

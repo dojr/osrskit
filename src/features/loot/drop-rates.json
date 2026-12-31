@@ -1,0 +1,482 @@
+{
+  "abyssal sire": [{ "name": "Unsired", "ids": [13273, 25624], "oneIn": 100 }],
+  "alchemical hydra": [
+    {
+      "name": "Brimstone ring pieces",
+      "ids": [22973, 22971, 22969],
+      "oneIn": 60.367
+    },
+    { "name": "Hydra tail", "ids": [22988, 22989], "oneIn": 513 },
+    { "name": "Hydra leather", "ids": [22983, 22984], "oneIn": 514 },
+    { "name": "Hydra's claw", "ids": [22966, 22967], "oneIn": 1001 },
+    { "name": "Alchemical hydra heads", "ids": [23077], "oneIn": 256 },
+    { "name": "Jar of Chemicals", "ids": [23064, 23065], "oneIn": 2000 }
+  ],
+  "amoxliatl": [
+    { "name": "Glacial temotli", "ids": [29889, 29890], "oneIn": 100 }
+  ],
+  "araxxor": [
+    {
+      "name": "Noxious halberd pieces",
+      "ids": [29794, 29790, 29792],
+      "oneIn": 66.667
+    },
+    { "name": "Araxyte fang", "ids": [29799], "oneIn": 600 },
+    { "name": "Araxyte head", "ids": [29788], "oneIn": 250 },
+    { "name": "Jar of Venom", "ids": [29786], "oneIn": 1500 }
+  ],
+  "artio": [
+    { "name": "Claws of Callisto", "ids": [27667, 27668], "oneIn": 618 },
+    { "name": "Tyrannical ring", "ids": [12603, 12604], "oneIn": 716 },
+    { "name": "Voidwaker hilt", "ids": [27681, 27682], "oneIn": 912 },
+    { "name": "Dragon pickaxe", "ids": [11920, 11921, 12797], "oneIn": 358 },
+    { "name": "Dragon 2h sword", "ids": [7158, 7407, 20559], "oneIn": 358 }
+  ],
+  "brutus": [
+    {
+      "name": "Cow slippers",
+      "ids": [33093, 33094, 33096, 33097, 33098],
+      "oneIn": 150
+    }
+  ],
+  "bryophyta (chest)": [
+    { "name": "Bryophyta's essence", "ids": [22372, 22373], "oneIn": 118 }
+  ],
+  "calvar'ion": [
+    { "name": "Skull of Vet'ion", "ids": [27673, 27674], "oneIn": 618 },
+    { "name": "Ring of the gods", "ids": [12601, 12602], "oneIn": 716 },
+    { "name": "Voidwaker blade", "ids": [27684, 27685], "oneIn": 912 },
+    { "name": "Dragon pickaxe", "ids": [11920, 11921, 12797], "oneIn": 358 },
+    { "name": "Dragon 2h sword", "ids": [7158, 7407, 20559], "oneIn": 358 }
+  ],
+  "cerberus": [
+    { "name": "Primordial crystal", "ids": [13231, 13232], "oneIn": 520 },
+    { "name": "Pegasian crystal", "ids": [13229, 13230], "oneIn": 520 },
+    { "name": "Eternal crystal", "ids": [13227, 13228], "oneIn": 520 },
+    { "name": "Smouldering stone", "ids": [13233, 13234], "oneIn": 520 },
+    { "name": "Jar of Souls", "ids": [13245, 13246], "oneIn": 2000 }
+  ],
+  "chaos elemental": [
+    { "name": "Dragon pickaxe", "ids": [11920, 11921, 12797], "oneIn": 256 }
+  ],
+  "chaos fanatic": [
+    { "name": "Odium shard 1", "ids": [11928, 11945], "oneIn": 256 },
+    { "name": "Malediction shard 1", "ids": [11931, 11948], "oneIn": 256 }
+  ],
+  "commander zilyana": [
+    { "name": "Saradomin sword", "ids": [11838, 11839], "oneIn": 127 },
+    { "name": "Saradomin's light", "ids": [13256, 13257], "oneIn": 254 },
+    {
+      "name": "Armadyl crossbow",
+      "ids": [11785, 11786, 23611, 23612],
+      "oneIn": 508
+    },
+    { "name": "Saradomin hilt", "ids": [11814, 11815], "oneIn": 508 },
+    {
+      "name": "Godsword shards",
+      "ids": [11818, 11819, 11820, 11821, 11822, 11823],
+      "oneIn": 254
+    }
+  ],
+  "corporeal beast": [
+    { "name": "Spectral sigil", "ids": [12823, 12824], "oneIn": 1365 },
+    { "name": "Arcane sigil", "ids": [12827, 12828], "oneIn": 1365 },
+    { "name": "Elysian sigil", "ids": [12819, 12820], "oneIn": 4095 },
+    {
+      "name": "Spirit shield",
+      "ids": [12829, 12830, 23599, 23600],
+      "oneIn": 64
+    },
+    { "name": "Holy elixir", "ids": [12833, 12834], "oneIn": 170.667 },
+    { "name": "Jar of Spirits", "ids": [25521, 25522], "oneIn": 1000 }
+  ],
+  "crazy archaeologist": [
+    { "name": "Odium shard 2", "ids": [11929, 11946], "oneIn": 256 },
+    { "name": "Malediction shard 2", "ids": [11932, 11949], "oneIn": 256 },
+    { "name": "Fedora", "ids": [11990, 11991], "oneIn": 128 }
+  ],
+  "dagannoth prime": [
+    { "name": "Seers ring", "ids": [6731, 6732], "oneIn": 128 },
+    { "name": "Dragon axe", "ids": [6739, 6740], "oneIn": 128 },
+    { "name": "Mud battlestaff", "ids": [6562, 6726], "oneIn": 128 }
+  ],
+  "dagannoth rex": [
+    { "name": "Berserker ring", "ids": [6737, 6738], "oneIn": 128 },
+    { "name": "Warrior ring", "ids": [6735, 6736], "oneIn": 128 },
+    { "name": "Dragon axe", "ids": [6739, 6740], "oneIn": 128 }
+  ],
+  "dagannoth supreme": [
+    { "name": "Archers ring", "ids": [6733, 6734], "oneIn": 128 },
+    { "name": "Dragon axe", "ids": [6739, 6740], "oneIn": 128 },
+    { "name": "Seercull", "ids": [6724, 6725], "oneIn": 128 }
+  ],
+  "dusk": [
+    {
+      "name": "Granite maul",
+      "ids": [4153, 4154, 12848, 20557, 24225, 24227],
+      "oneIn": 250,
+      "rolls": 2
+    },
+    {
+      "name": "Granite gloves",
+      "ids": [21736, 21737],
+      "oneIn": 500,
+      "rolls": 2
+    },
+    { "name": "Granite ring", "ids": [21739, 21740], "oneIn": 500, "rolls": 2 },
+    {
+      "name": "Granite hammer",
+      "ids": [21742, 21743],
+      "oneIn": 750,
+      "rolls": 2
+    },
+    {
+      "name": "Black tourmaline core",
+      "ids": [21730, 21731],
+      "oneIn": 1000,
+      "rolls": 2
+    },
+    { "name": "Jar of Stone", "ids": [21745, 21746], "oneIn": 5000 }
+  ],
+  "general graardor": [
+    {
+      "name": "Bandos chestplate",
+      "ids": [11832, 11833, 34611, 34612],
+      "oneIn": 381
+    },
+    {
+      "name": "Bandos tassets",
+      "ids": [11834, 11835, 23646, 23647],
+      "oneIn": 381
+    },
+    { "name": "Bandos boots", "ids": [11836, 11837], "oneIn": 381 },
+    { "name": "Bandos hilt", "ids": [11812, 11813], "oneIn": 508 },
+    {
+      "name": "Godsword shards",
+      "ids": [11818, 11819, 11820, 11821, 11822, 11823],
+      "oneIn": 254
+    }
+  ],
+  "grotesque guardians": [
+    {
+      "name": "Granite maul",
+      "ids": [4153, 4154, 12848, 20557, 24225, 24227],
+      "oneIn": 250,
+      "rolls": 2
+    },
+    {
+      "name": "Granite gloves",
+      "ids": [21736, 21737],
+      "oneIn": 500,
+      "rolls": 2
+    },
+    { "name": "Granite ring", "ids": [21739, 21740], "oneIn": 500, "rolls": 2 },
+    {
+      "name": "Granite hammer",
+      "ids": [21742, 21743],
+      "oneIn": 750,
+      "rolls": 2
+    },
+    {
+      "name": "Black tourmaline core",
+      "ids": [21730, 21731],
+      "oneIn": 1000,
+      "rolls": 2
+    },
+    { "name": "Jar of Stone", "ids": [21745, 21746], "oneIn": 5000 }
+  ],
+  "k'ril tsutsaroth": [
+    { "name": "Zamorakian spear", "ids": [11824, 11825], "oneIn": 127 },
+    { "name": "Steam battlestaff", "ids": [11787, 11788, 12795], "oneIn": 127 },
+    {
+      "name": "Staff of the Dead",
+      "ids": [11791, 11792, 23613, 23614],
+      "oneIn": 508
+    },
+    { "name": "Zamorak hilt", "ids": [11816, 11817], "oneIn": 508 },
+    {
+      "name": "Godsword shards",
+      "ids": [11818, 11819, 11820, 11821, 11822, 11823],
+      "oneIn": 254
+    }
+  ],
+  "kalphite queen": [
+    {
+      "name": "Dragon chainbody",
+      "ids": [2513, 3140, 3141, 20428],
+      "oneIn": 128
+    },
+    { "name": "Dragon 2h sword", "ids": [7158, 7407, 20559], "oneIn": 256 },
+    { "name": "Dragon pickaxe", "ids": [11920, 11921, 12797], "oneIn": 400 },
+    { "name": "Jar of Sand", "ids": [12885, 12886], "oneIn": 2000 }
+  ],
+  "king black dragon": [
+    { "name": "Dragon pickaxe", "ids": [11920, 11921, 12797], "oneIn": 1000 },
+    { "name": "Draconic visage", "ids": [11286, 11287], "oneIn": 5000 },
+    { "name": "Kbd heads", "ids": [7980, 8265], "oneIn": 128 }
+  ],
+  "kraken": [
+    {
+      "name": "Trident of the Seas (full)",
+      "ids": [11905, 11906],
+      "oneIn": 512
+    },
+    { "name": "Kraken tentacle", "ids": [12004, 12005], "oneIn": 400 },
+    { "name": "Jar of Dirt", "ids": [12007, 12008], "oneIn": 1000 }
+  ],
+  "kree'arra": [
+    { "name": "Armadyl helmet", "ids": [11826, 11827], "oneIn": 381 },
+    { "name": "Armadyl chestplate", "ids": [11828, 11829], "oneIn": 381 },
+    { "name": "Armadyl chainskirt", "ids": [11830, 11831], "oneIn": 381 },
+    { "name": "Armadyl hilt", "ids": [11810, 11811], "oneIn": 508 },
+    {
+      "name": "Godsword shards",
+      "ids": [11818, 11819, 11820, 11821, 11822, 11823],
+      "oneIn": 254
+    }
+  ],
+  "mad angel": [
+    { "name": "Hallowfell", "ids": [34027, 34028], "oneIn": 127 },
+    { "name": "Jar of Light", "ids": [34030], "oneIn": 1000 }
+  ],
+  "phantom muspah": [
+    { "name": "Venator shard", "ids": [27614], "oneIn": 100 },
+    { "name": "Ancient icon", "ids": [27627], "oneIn": 50 }
+  ],
+  "phosani's nightmare": [
+    { "name": "Nightmare staff", "ids": [24422, 24506], "oneIn": 507.246 },
+    {
+      "name": "Inquisitor's great helm",
+      "ids": [24419, 24500, 27195],
+      "oneIn": 700
+    },
+    {
+      "name": "Inquisitor's hauberk",
+      "ids": [24420, 24502, 27196],
+      "oneIn": 700
+    },
+    {
+      "name": "Inquisitor's plateskirt",
+      "ids": [24421, 24504, 27197],
+      "oneIn": 700
+    },
+    {
+      "name": "Inquisitor's mace",
+      "ids": [24417, 24498, 27198],
+      "oneIn": 1129.032
+    },
+    { "name": "Eldritch orb", "ids": [24517, 24518], "oneIn": 1600 },
+    { "name": "Harmonised orb", "ids": [24511, 24512], "oneIn": 1600 },
+    { "name": "Volatile orb", "ids": [24514, 24515], "oneIn": 1600 },
+    { "name": "Jar of Dreams", "ids": [24495, 24496], "oneIn": 4000 }
+  ],
+  "sarachnis": [
+    { "name": "Sarachnis cudgel", "ids": [23528, 23529], "oneIn": 384 },
+    { "name": "Jar of Eyes", "ids": [23525, 23526], "oneIn": 2000 }
+  ],
+  "scorpia": [
+    { "name": "Odium shard 3", "ids": [11930, 11947], "oneIn": 256 },
+    { "name": "Malediction shard 3", "ids": [11933, 11950], "oneIn": 256 }
+  ],
+  "shellbane gryphon": [
+    { "name": "Belle's folly (tarnished)", "ids": [31245, 31246], "oneIn": 75 },
+    { "name": "Jar of Feathers", "ids": [32921], "oneIn": 2000 }
+  ],
+  "skotizo": [
+    { "name": "Dark claw", "ids": [21275], "oneIn": 25 },
+    { "name": "Jar of Darkness", "ids": [19701, 19702], "oneIn": 200 }
+  ],
+  "spindel": [
+    { "name": "Fangs of Venenatis", "ids": [27670, 27671], "oneIn": 618 },
+    { "name": "Treasonous ring", "ids": [12605, 12606], "oneIn": 716 },
+    { "name": "Voidwaker gem", "ids": [27687, 27688], "oneIn": 912 },
+    { "name": "Dragon pickaxe", "ids": [11920, 11921, 12797], "oneIn": 358 },
+    { "name": "Dragon 2h sword", "ids": [7158, 7407, 20559], "oneIn": 358 }
+  ],
+  "thermonuclear smoke devil": [
+    { "name": "Occult necklace", "ids": [12002, 12003, 23654], "oneIn": 350 },
+    { "name": "Smoke battlestaff", "ids": [11998, 11999], "oneIn": 512 },
+    {
+      "name": "Dragon chainbody",
+      "ids": [2513, 3140, 3141, 20428],
+      "oneIn": 2000
+    },
+    { "name": "Jar of Smoke", "ids": [25524, 25525], "oneIn": 2000 }
+  ],
+  "vorkath": [
+    { "name": "Dragonbone necklace", "ids": [22111, 22112], "oneIn": 1000 },
+    { "name": "Skeletal visage", "ids": [22006, 22007], "oneIn": 5000 },
+    { "name": "Draconic visage", "ids": [11286, 11287], "oneIn": 5000 },
+    { "name": "Jar of Decay", "ids": [22106, 22107], "oneIn": 3000 }
+  ],
+  "zulrah": [
+    {
+      "name": "Tanzanite fang",
+      "ids": [12922, 12923],
+      "oneIn": 1024,
+      "rolls": 2
+    },
+    { "name": "Magic fang", "ids": [12932, 12933], "oneIn": 1024, "rolls": 2 },
+    {
+      "name": "Serpentine visage",
+      "ids": [12927, 12928],
+      "oneIn": 1024,
+      "rolls": 2
+    },
+    { "name": "Tanzanite mutagen", "ids": [13200], "oneIn": 13107, "rolls": 2 },
+    { "name": "Magma mutagen", "ids": [13201], "oneIn": 13107, "rolls": 2 },
+    { "name": "Jar of Swamp", "ids": [12936, 12937], "oneIn": 3000 }
+  ],
+  "abyssal demon": [
+    { "name": "Abyssal whip", "ids": [4151, 4152, 4178, 20405], "oneIn": 512 },
+    { "name": "Abyssal dagger", "ids": [13265, 13266], "oneIn": 32000 },
+    { "name": "Abyssal head", "ids": [7979, 8264, 30662], "oneIn": 6000 }
+  ],
+  "adamant dragon": [
+    { "name": "Dragon limbs", "ids": [21918, 21919], "oneIn": 1000 },
+    { "name": "Dragon metal slice", "ids": [22100, 22101], "oneIn": 5000 },
+    { "name": "Draconic visage", "ids": [11286, 11287], "oneIn": 9000 }
+  ],
+  "ancient wyvern": [
+    { "name": "Granite longsword", "ids": [21646, 21647], "oneIn": 600 },
+    { "name": "Granite boots", "ids": [21643, 21644], "oneIn": 600 },
+    { "name": "Wyvern visage", "ids": [21637, 21638], "oneIn": 10000 }
+  ],
+  "brutal black dragon": [
+    { "name": "Draconic visage", "ids": [11286, 11287], "oneIn": 10000 }
+  ],
+  "brutal blue dragon": [
+    { "name": "Draconic visage", "ids": [11286, 11287], "oneIn": 10000 }
+  ],
+  "brutal red dragon": [
+    { "name": "Draconic visage", "ids": [11286, 11287], "oneIn": 10000 }
+  ],
+  "cave horror": [
+    { "name": "Black mask (10)", "ids": [8901, 8902], "oneIn": 512 }
+  ],
+  "dark beast": [
+    {
+      "name": "Dark bow",
+      "ids": [11235, 11236, 12765, 12766, 12767, 12768, 20408],
+      "oneIn": 512
+    }
+  ],
+  "demonic gorilla": [
+    { "name": "Zenyte shard", "ids": [19529, 19530], "oneIn": 300 },
+    { "name": "Ballista limbs", "ids": [19592, 19593], "oneIn": 500 },
+    { "name": "Ballista spring", "ids": [19601, 19602], "oneIn": 500 },
+    { "name": "Light frame", "ids": [19586, 19587], "oneIn": 750 },
+    { "name": "Heavy frame", "ids": [19589, 19590], "oneIn": 1500 },
+    { "name": "Monkey tail", "ids": [19610, 19611], "oneIn": 1500 }
+  ],
+  "deviant spectre": [
+    {
+      "name": "Mystic robe bottom (dark)",
+      "ids": [4103, 4104, 27159],
+      "oneIn": 512
+    }
+  ],
+  "dust devil": [
+    { "name": "Dust battlestaff", "ids": [20736, 20737], "oneIn": 4000 }
+  ],
+  "elder chaos druid": [
+    { "name": "Elder chaos hood", "ids": [20595, 20596, 27176], "oneIn": 1419 },
+    { "name": "Elder chaos top", "ids": [20517, 20518, 27174], "oneIn": 1419 },
+    { "name": "Elder chaos robe", "ids": [20520, 20521, 27175], "oneIn": 1419 }
+  ],
+  "frost dragon": [
+    { "name": "Draconic visage", "ids": [11286, 11287], "oneIn": 10000 }
+  ],
+  "gargoyle": [
+    {
+      "name": "Granite maul",
+      "ids": [4153, 4154, 12848, 20557, 24225, 24227],
+      "oneIn": 256
+    },
+    {
+      "name": "Mystic robe top (dark)",
+      "ids": [4101, 4102, 27158],
+      "oneIn": 512
+    }
+  ],
+  "kurask": [
+    { "name": "Leaf-bladed sword", "ids": [11902, 11903], "oneIn": 384 },
+    { "name": "Leaf-bladed battleaxe", "ids": [20727, 20728], "oneIn": 1026 },
+    {
+      "name": "Mystic robe top (light)",
+      "ids": [4111, 4112, 27160],
+      "oneIn": 512
+    },
+    { "name": "Kurask head", "ids": [7978, 8263, 30661], "oneIn": 3000 }
+  ],
+  "lava dragon": [
+    { "name": "Draconic visage", "ids": [11286, 11287], "oneIn": 10000 }
+  ],
+  "lizardman shaman": [
+    { "name": "Dragon warhammer", "ids": [13576, 13577, 20785], "oneIn": 3000 }
+  ],
+  "long-tailed wyvern": [
+    { "name": "Granite longsword", "ids": [21646, 21647], "oneIn": 512 },
+    { "name": "Granite boots", "ids": [21643, 21644], "oneIn": 2560 },
+    { "name": "Wyvern visage", "ids": [21637, 21638], "oneIn": 12000 }
+  ],
+  "mithril dragon": [
+    { "name": "Dragon full helm", "ids": [11335, 11336], "oneIn": 32768 },
+    { "name": "Draconic visage", "ids": [11286, 11287], "oneIn": 10000 }
+  ],
+  "rune dragon": [
+    { "name": "Dragon limbs", "ids": [21918, 21919], "oneIn": 800 },
+    { "name": "Dragon metal lump", "ids": [22103, 22104], "oneIn": 5000 },
+    { "name": "Draconic visage", "ids": [11286, 11287], "oneIn": 8000 }
+  ],
+  "skeletal wyvern": [
+    { "name": "Granite legs", "ids": [6809, 6813], "oneIn": 512 },
+    { "name": "Draconic visage", "ids": [11286, 11287], "oneIn": 10000 }
+  ],
+  "smoke devil": [
+    { "name": "Occult necklace", "ids": [12002, 12003, 23654], "oneIn": 512 },
+    {
+      "name": "Dragon chainbody",
+      "ids": [2513, 3140, 3141, 20428],
+      "oneIn": 32768
+    }
+  ],
+  "spiritual mage": [
+    {
+      "name": "Dragon boots",
+      "ids": [11840, 11841, 34621, 34622],
+      "oneIn": 128
+    }
+  ],
+  "spitting wyvern": [
+    { "name": "Granite longsword", "ids": [21646, 21647], "oneIn": 512 },
+    { "name": "Granite boots", "ids": [21643, 21644], "oneIn": 2560 },
+    { "name": "Wyvern visage", "ids": [21637, 21638], "oneIn": 12000 }
+  ],
+  "sulphur lizard": [
+    { "name": "Mystic gloves (light)", "ids": [4115, 4116], "oneIn": 512 }
+  ],
+  "taloned wyvern": [
+    { "name": "Granite longsword", "ids": [21646, 21647], "oneIn": 512 },
+    { "name": "Granite boots", "ids": [21643, 21644], "oneIn": 2560 },
+    { "name": "Wyvern visage", "ids": [21637, 21638], "oneIn": 12000 }
+  ],
+  "tormented demon": [
+    { "name": "Burning claw", "ids": [29574, 29575], "oneIn": 501.002 },
+    { "name": "Tormented synapse", "ids": [29580, 29581], "oneIn": 500 }
+  ],
+  "turoth": [
+    { "name": "Leaf-bladed sword", "ids": [11902, 11903], "oneIn": 500 },
+    {
+      "name": "Mystic robe bottom (light)",
+      "ids": [4113, 4114, 27161],
+      "oneIn": 512
+    }
+  ],
+  "vyrewatch sentinel": [
+    { "name": "Blood shard", "ids": [24777, 24778], "oneIn": 1500 }
+  ],
+  "waterfiend": [
+    { "name": "Mist battlestaff", "ids": [20730, 20731], "oneIn": 3000 }
+  ]
+}

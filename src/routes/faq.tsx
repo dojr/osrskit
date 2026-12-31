@@ -342,6 +342,16 @@ const sections: { title: string; questions: [string, ReactNode][] }[] = [
         </p>,
       ],
       [
+        "How does it know how lucky I am?",
+        <p>
+          It compares your drops with their rates on the OSRS Wiki. "Drier than
+          87% of players" means that 87% of players with as many kills would
+          have more of that drop. It only does this for drops with the same
+          chance on every kill. In a raid, for example, the chance depends on
+          your points, which RuneLite doesn't save.
+        </p>,
+      ],
+      [
         "Can I back up my loot or move it to another browser?",
         <>
           <p>
