@@ -1,3 +1,4 @@
+import { useLocation, useNavigate } from "@tanstack/react-router";
 import { useRef } from "react";
 import { ChevronDown } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
@@ -19,7 +20,12 @@ import {
 import { OptionSelect } from "../../shared/shell";
 import { RelativeAge } from "../../shared/relative-time";
 
-/** Swaps between the characters whose files are open, and adds more or closes all. */
+const everyone = "everyone";
+
+/**
+ * Swaps between the characters whose files are open, or shows them together, and
+ * adds more or closes all.
+ */
 export function PlayersMenu() {
   const { players, player, canRefresh } = useLinkedFile(
     useShallow((s) => ({
@@ -29,6 +35,10 @@ export function PlayersMenu() {
     })),
   );
   const input = useRef<HTMLInputElement>(null);
+  const navigate = useNavigate();
+  const together = useLocation({
+    select: ({ pathname }) => pathname === "/everyone",
+  });
   const shown = players.find(({ id }) => id === player);
   if (!shown) return null;
   return (
@@ -37,13 +47,20 @@ export function PlayersMenu() {
         <OptionSelect
           className="character-select"
           label="Character"
-          options={players.map(({ id, label, saved }) => ({
-            value: id,
-            label,
-            note: <RelativeAge updated={saved} />,
-          }))}
-          value={shown.id}
-          onChange={(id) => void showPlayer(id)}
+          options={[
+            { value: everyone, label: "All characters" },
+            ...players.map(({ id, label, saved }) => ({
+              value: id,
+              label,
+              note: <RelativeAge updated={saved} />,
+            })),
+          ]}
+          value={together ? everyone : shown.id}
+          onChange={(id) => {
+            if (id === everyone) return void navigate({ to: "/everyone" });
+            void showPlayer(id);
+            if (together) void navigate({ to: "/storage-log" });
+          }}
         />
       )}
       <DropdownMenu>

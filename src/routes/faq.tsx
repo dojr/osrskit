@@ -689,6 +689,10 @@ const sections: { title: string; questions: [string, ReactNode][] }[] = [
             Favourites are kept separately for each character.
           </p>
           <p>
+            Pick <b>All characters</b> in that list to see what they're worth
+            together, and to find which of them has an item.
+          </p>
+          <p>
             After exporting a new character, press <b>Storage folder</b>, then{" "}
             <b>Refresh</b>, or choose the folder again if it isn't there.
             Leagues and Deadman are listed separately, as your character has

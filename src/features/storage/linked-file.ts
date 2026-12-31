@@ -55,9 +55,27 @@ import {
   subscribe,
   update,
   useLinkedFile,
+  type ListedPlayer,
 } from "./linked-file-store";
 import { characterOf, findPlayer, ownerOf, withCharacter } from "./players";
-import { getKnownLookups } from "../../shared/prices";
+import { getKnownLookups, type Lookups } from "../../shared/prices";
+
+/**
+ * The last export of each of these open characters, for what shows them
+ * together. The other pages only read the one that is shown.
+ */
+export const openSnapshots = (players: ListedPlayer[], prices?: Lookups) =>
+  players.flatMap(({ id, label }) => {
+    const player = runtime.players.find((other) => other.id === id);
+    if (!player) return [];
+    const { from, rows, saved } = readSnapshot(
+      player.text,
+      player.modified,
+      prices,
+    );
+    // Set for special worlds, such as "Deadman".
+    return [{ id, label, saved, rows, mode: from.mode }];
+  });
 
 export {
   canFollow,
