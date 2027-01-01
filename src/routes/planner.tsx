@@ -9,10 +9,7 @@ import "../features/planner/planner.css";
 const plannerSearchSchema = z.object({
   tab: z.enum(["gear", "items", "routes"]).optional().catch(undefined),
   /** Which one is shown on the last tab. */
-  route: z
-    .enum(["pile", "bank", "balanced", "full"])
-    .optional()
-    .catch(undefined),
+  route: z.enum(["pile", "balanced", "full"]).optional().catch(undefined),
   /** What the plan is for. The page knows which there are. */
   goal: z.string().optional().catch(undefined),
   /** Which level to train to. */

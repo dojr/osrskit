@@ -125,7 +125,8 @@ test("counts the trips to an altar, with the pouches that they have", () => {
   const shards = (
     has: Record<string, number>,
     level = 99,
-    slots = 13,
+    // One of them is for the runes.
+    slots = 14,
     name = "Blood rune",
   ) =>
     way(
@@ -169,6 +170,38 @@ test("makes several runes of an essence at higher levels", () => {
   assert.deepEqual(natures(91).experience, natures(90).experience);
   // Without a character nobody knows.
   assert.equal(natures().makes?.quantity, 100);
+});
+
+test("goes the fast way to an altar with what that takes", () => {
+  const natures = (has: Record<string, number>, name = "Nature rune") =>
+    way(
+      uses("Daeyalt shard", 6400, {
+        has,
+        slots: 25,
+        account: account({ Runecraft: 98 }),
+      }),
+      name,
+    );
+  const near = (a: number | undefined, b: number) =>
+    assert.ok(Math.abs(a! - b) < 1e-9, `${a} is not ${b}`);
+  const pouch = { "Colossal pouch": 1 };
+  const slow = natures(pouch);
+  near(slow.hours, 100 / 55);
+  assert.equal(slow.tip, undefined);
+  for (const cape of ["Achievement diary cape", "Achievement diary cape (t)"]) {
+    const fast = natures({ ...pouch, [cape]: 1 });
+    near(fast.hours, 100 / 120);
+    assert.deepEqual(
+      fast.brings?.map(({ name }) => name),
+      ["Colossal pouch", cape],
+    );
+    assert.ok(fast.tip);
+    // It only goes near that one.
+    assert.equal(
+      natures({ ...pouch, [cape]: 1 }, "Blood rune").brings?.length,
+      1,
+    );
+  }
 });
 
 test("counts getting what is missing, or says that it is not known", () => {

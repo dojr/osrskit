@@ -4,7 +4,7 @@ The planner works out what an Ultimate Ironman can carry for a goal, and what to
 
 ## The page
 
-`/planner` asks about one grind in four tabs. **Goal** has which one it is, how many hours a day they play and when they want to be done. For something to kill it also asks how many, how fast, how long trips take and when deathpiles are fine. For training it asks which level they want and how much XP they get in an hour. **Gear** has what is worn and brought, and the potions, which are suggested until the player changes one. **Items** goes through everything that would still be carried, and shows what the inventory and looting bag would look like. **Routes** compares going now with using things up first. Each answer is used right away. The tab, the goal, the number of kills or the level, and the route that is shown are in the address.
+`/planner` asks about one grind in four tabs. **Goal** has which one it is, how many hours a day they play and when they want to be done. For something to kill it also asks how many, how fast, how long trips take and when deathpiles are fine. For training it asks which level they want and how much XP they get in an hour. For what is safe it also asks whether everything else can be in a deathbank. **Gear** has what is worn and brought, and the potions, which are suggested until the player changes one. **Items** goes through everything that would still be carried, and shows what the inventory and looting bag would look like. **Routes** compares going now with using things up first. Each answer is used right away. The tab, the goal, the number of kills or the level, and the route that is shown are in the address.
 
 It runs in the browser, with the character that is open in the Storage Log and what [RuneProfile](character.md) knows about them. No model is asked. For anyone but an Ultimate Ironman it says that it can't help yet.
 
@@ -77,7 +77,7 @@ The facts are in `prep-facts.json`, which `npm run prep-facts` takes from the wi
 
 - An Ultimate Ironman works from notes, so recipes are done in batches of the slots that are free, with 15 seconds for each to use the notes on a banker. That is a guess.
 - A patch takes 45 seconds, as the wiki has five to ten minutes for a run of the ten herb patches. Growing is apart from that, in `runs`. Harvests are what to expect at their Farming level with ultracompost, without disease or magic secateurs. `atLeast` is set if the wiki doesn't say how much it is.
-- Making runes goes by the trips an hour in the wiki's money making guides, of which it takes the slowest for each rune. A trip has as much essence as fits in the free slots and the pouches that they have. Runes without a guide, such as body runes, have no time. `multiples` has from which level an essence makes several of a rune. What the Raiments of the Eye and lanterns add is not counted, so it is always `atLeast`.
+- Making runes goes by the trips an hour in the wiki's money making guides, of which it takes the slowest for each rune. `shortcuts` in `uses.ts` has faster ways for who has what they take, such as the diary cape for nature runes. A trip has as much essence as fits in the pouches that they have and the free slots, without one for the runes. `brings` has the pouches and such, which take slots too. Runes without a guide, such as body runes, have no time. `multiples` has from which level an essence makes several of a rune. What the Raiments of the Eye and lanterns add is not counted, so it is always `atLeast`.
 - `missing` has what there is not enough of. What a shop has counts as no time. `gathered` in `uses.ts` has how fast some of the rest can be found. `takesFor` adds that up, and sets `open` if nobody knows how long all of it takes. Two ways that need the same material each count all of it.
 - Spells, Construction and Sailing are left out, and so are the steps from a seed to a sapling.
 
@@ -87,9 +87,10 @@ The facts are in `prep-facts.json`, which `npm run prep-facts` takes from the wi
 
 - **Go now** uses nothing up first.
 - **Go now with a deathpile** leaves everything else in a pile. It is only there if the player allows unsafe deathpiles, said how long a trip is, and `check` finds nothing wrong with it, which includes their limit for the whole grind. Its trips stay under the 45 minutes that a pile can be left for.
-- **Go now with a deathbank** leaves everything that isn't in the setup at Hespori. It is only there for what is safe, with 65 Farming, if it frees a slot and nothing is in a deathbank yet.
 - **Balanced** only has prep that frees a slot, needs nothing that is missing and has a known time. All of it takes at most a tenth of the grind, or an hour if it isn't known how long the grind is.
 - **Full prep** has everything they want to use up and can. It is left out if Balanced has all of that.
+
+Every route of a safe grind starts with everything else in a deathbank, as that is how long grinds are done. `deathbankFor` gives the one at Hespori for `leave`, or why there is none: it needs 65 Farming, dying would lose what is in a deathbank already, or the player said no with `deathbank` in the answers. What is used up first comes along, and what it makes is carried from then on. So prep has the slots that are free with only those items, what they need, such as pouches, and the setup.
 
 `waiting` has what they want to use up that no route has, because no way is chosen or the character can't do it yet.
 

@@ -4,10 +4,9 @@
  */
 import type { ItemBook, Skill } from "../../shared/item-facts.ts";
 import { items as allItems } from "../../shared/items.ts";
-import { unmet, type AccountFacts } from "./account-facts.ts";
+import type { AccountFacts } from "./account-facts.ts";
 import type { Answers } from "./answers.ts";
 import { prayerBonus } from "./damage.ts";
-import { grinds } from "./grinds.ts";
 import type {
   ItemQuestion,
   NamedStack,
@@ -15,9 +14,9 @@ import type {
   Setup,
   Suggested,
 } from "./planner.ts";
-import { easiestDeathbank, pileTripMinutes } from "./storage-rules.ts";
+import { pileTripMinutes } from "./storage-rules.ts";
 import { scheduleFor, type Schedule } from "./schedule.ts";
-import { deathbankName, deathpile } from "./storages.ts";
+import { deathpile } from "./storages.ts";
 import {
   drains,
   hearts,
@@ -28,7 +27,7 @@ import {
 } from "./supplies.ts";
 import type { Takes, Use } from "./uses.ts";
 
-export type RouteId = "now" | "pile" | "bank" | "balanced" | "full";
+export type RouteId = "now" | "pile" | "balanced" | "full";
 export type Prep = { id: number; name: string; use: Use; takes: Takes };
 export type Route = {
   id: RouteId;
@@ -152,7 +151,9 @@ export function compareRoutes({
   function route(id: RouteId, prep: ItemQuestion[], leave?: string): Route {
     const from = prep.length ? planner.prepared(prep) : planner;
     const suggested =
-      prep.length || leave ? from.suggest({ ...setup, leave }) : now;
+      prep.length || leave
+        ? from.suggest({ ...setup, ...(leave && { leave }) })
+        : now;
     const done = prep.flatMap(({ id, name, using, takes }): Prep[] =>
       using && takes ? [{ id, name, use: using, takes }] : [],
     );
@@ -239,16 +240,11 @@ export function compareRoutes({
   }
 
   const routes = [route("now", [])];
-  /** Leaves everything else somewhere, if that can be done and is of use. */
-  function leaveAt(id: RouteId, place: string) {
-    const left = route(id, [], place);
+  if (answers.unsafeDeathpiles && own.tripMinutes && !setup.leave) {
+    const left = route("pile", [], deathpile);
     if (left.suggested.simulated.ok && left.suggested.room.now > now.room.now)
       routes.push(left);
   }
-  if (answers.unsafeDeathpiles && own.tripMinutes) leaveAt("pile", deathpile);
-  const { unsafe } = grinds[setup.activity].activity;
-  if (!unsafe && account && !unmet(easiestDeathbank.needs, account).length)
-    leaveAt("bank", deathbankName(easiestDeathbank.name));
   const balanced = worthIt();
   if (balanced.length) routes.push(route("balanced", balanced));
   // The same as the last one if that has all there is.

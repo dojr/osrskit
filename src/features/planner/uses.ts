@@ -73,6 +73,10 @@ export type Use = {
     getting?: { hours: number; how: string };
   }[];
   experience: { skill: Skill; amount: number }[];
+  /** What is carried for it all the time, such as pouches. */
+  brings?: { id: number; name: string }[];
+  /** What else to know to do it this fast. */
+  tip?: string;
   /** What the character lacks for it, to go after "needs". */
   locked: string[];
   /** Of doing it, without getting what is missing. Not set if nobody knows. */
@@ -121,6 +125,24 @@ const pouches: { name: string; holds: [level: number, essence: number][] }[] = [
     ],
   },
 ];
+/**
+ * Faster ways to an altar than the slowest one, for who has what it takes. By
+ * the rune, with any one of these items. From the wiki's guide for each:
+ * https://oldschool.runescape.wiki/w/Money_making_guide/Crafting_double_nature_runes_(Achievement_Diary_Cape_teleport)
+ */
+const shortcuts = new Map<
+  number,
+  { trips: number; with: string[]; tip: string }
+>([
+  [
+    561, // Nature rune
+    {
+      trips: 120,
+      with: ["Achievement diary cape (t)", "Achievement diary cape"],
+      tip: "Teleport to Kaleb Paramaya with the cape, and to Jarr for the bank. Wear a nature tiara, or a Hat of the Eye attuned to one.",
+    },
+  ],
+]);
 /** What someone swaps for something else to make things of, one for one. */
 const trades = new Map<number, { gets: number; with: string; needs: Needs }>([
   [
@@ -286,20 +308,35 @@ export function usesFor(
       actions / Math.max(1, Math.floor(slots / Math.max(1, slotsEach))),
     );
 
-  /** Essence that fits in what they have, besides the inventory. */
-  const inPouches = pouches.reduce((sum, { name, holds }) => {
-    const pouch = items.find(name);
-    if (!pouch || !has(pouch.id)) return sum;
+  /** The first of these that they have. */
+  const firstOf = (names: string[]) =>
+    names.flatMap((name) => items.find(name) ?? []).find(({ id }) => has(id));
+  /** The pouches that they have, with how much essence fits in each. */
+  const ownPouches = pouches.flatMap(({ name, holds }) => {
+    const pouch = firstOf([name]);
     const level = account?.levels.Runecraft ?? 99;
-    return sum + (holds.findLast(([from]) => level >= from)?.[1] ?? 0);
-  }, 0);
+    const fits = holds.findLast(([from]) => level >= from)?.[1];
+    return pouch && fits ? [{ id: pouch.id, name, fits }] : [];
+  });
+  /** The fastest way to the altar of a rune, with what is carried for it. */
+  function altarRun(rune: number) {
+    const shortcut = shortcuts.get(rune);
+    const taking = shortcut && firstOf(shortcut.with);
+    return {
+      trips: taking ? shortcut.trips : altars.get(rune),
+      tip: taking && shortcut.tip,
+      brings: [...ownPouches, ...(taking ? [taking] : [])].map(
+        ({ id, name }) => ({ id, name }),
+      ),
+    };
+  }
   /** Seconds to take this much essence to the altar of a rune. */
   function crafting(rune: number, essence: number) {
-    const trips = altars.get(rune);
-    return (
-      trips &&
-      (Math.ceil(essence / (Math.max(1, slots) + inPouches)) * 3600) / trips
-    );
+    const { trips } = altarRun(rune);
+    // The runes of earlier trips are carried too, as there is no bank.
+    const inventory = Math.max(1, slots - 1);
+    const fits = ownPouches.reduce((sum, { fits }) => sum + fits, inventory);
+    return trips && (Math.ceil(essence / fits) * 3600) / trips;
   }
 
   /** What has been done to all of the item, up to something that was made. */
@@ -374,6 +411,8 @@ export function usesFor(
   const isGrimy = (item: number) => label(item, items).startsWith("Grimy ");
   const finish = (path: Path, does?: string): Use => {
     const name = label(path.item, items);
+    const run =
+      path.levels.Runecraft === undefined ? undefined : altarRun(path.item);
     return {
       id: "make-" + path.item,
       name: does ?? "Make " + name,
@@ -391,6 +430,8 @@ export function usesFor(
         .map(([skill, amount]) => ({ skill, amount: Math.round(amount) })),
       locked: lockedBy({ levels: path.levels, quests: trade?.needs.quests }),
       ...(path.seconds !== undefined && { hours: path.seconds / 3600 }),
+      ...(run?.brings.length && { brings: run.brings }),
+      ...(run?.tip && { tip: run.tip }),
     };
   };
 
