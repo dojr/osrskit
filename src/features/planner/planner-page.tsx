@@ -138,7 +138,13 @@ export function PlannerPage({
       }),
     [from, account, settled, rate, goal],
   );
-  const suggested = useMemo(() => planner.suggest(setup), [planner, setup]);
+  const deathbank = useMemo(() => planner.deathbankFor(goal), [planner, goal]);
+  const { leave } = deathbank;
+  const leaving = useMemo(
+    () => (leave ? { ...setup, leave } : setup),
+    [setup, leave],
+  );
+  const suggested = useMemo(() => planner.suggest(leaving), [planner, leaving]);
 
   if (retry)
     return (
@@ -196,7 +202,10 @@ export function PlannerPage({
       slots(room.now) +
         (room.usedUp !== room.now ? `, ${slots(room.usedUp)} after prep` : ""),
     ],
-    ["Items answered", `${answered}/${questions.length}`],
+    // What is in a deathbank takes no slot, so nobody has to say.
+    leave
+      ? ["Left at Hespori", countOf(suggested.rest.left.length, "item")]
+      : ["Items answered", `${answered}/${questions.length}`],
     ...(prep.hours > 0
       ? [
           [
@@ -272,6 +281,7 @@ export function PlannerPage({
             goal={goal}
             today={today}
             estimate={rate}
+            deathbank={deathbank}
             own={own}
             setOwn={setOwn}
             answers={answers}
@@ -304,7 +314,7 @@ export function PlannerPage({
           >
             <RoutesTab
               planner={planner}
-              setup={setup}
+              setup={leaving}
               account={account}
               answers={settled ?? answers}
               today={today}
@@ -315,6 +325,7 @@ export function PlannerPage({
           <ItemsTab
             suggested={suggested}
             observed={observed}
+            leave={leave && "a deathbank"}
             answers={answers}
             change={change}
           />
@@ -324,6 +335,8 @@ export function PlannerPage({
   );
 }
 
+const countOf = (count: number, what: string) =>
+  `${count} ${what}${count === 1 ? "" : "s"}`;
 const hoursLeft = (hours: number) =>
   hours ? "about " + timeText(hours) : "none";
 

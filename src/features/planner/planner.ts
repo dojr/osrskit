@@ -11,7 +11,7 @@ import { stashLabel } from "../storage/stash.ts";
 import type { ItemBook, Skill } from "../../shared/item-facts.ts";
 import { items as allItems } from "../../shared/items.ts";
 import { levelForXp, xpForLevel } from "../character/character.ts";
-import { withExperience, type AccountFacts } from "./account-facts.ts";
+import { unmet, withExperience, type AccountFacts } from "./account-facts.ts";
 import type { Answers, ItemPlan } from "./answers.ts";
 import {
   checkStep,
@@ -24,11 +24,13 @@ import { grindNames, grinds, type GrindName, type Training } from "./grinds.ts";
 import { hintFor, type Hint } from "./item-hints.ts";
 import { packAndStore, sourceRank, type Packed, type Wanted } from "./pack.ts";
 import { stashUnits } from "../storage/stash-sets.ts";
-import { capacity, lootingBags } from "./storage-rules.ts";
+import { capacity, easiestDeathbank, lootingBags } from "./storage-rules.ts";
 import {
   add,
   copy,
+  deathbankName,
   inventory,
+  isDeathbank,
   label,
   lootingBag,
   nowhere,
@@ -36,6 +38,7 @@ import {
   shop,
   stacksIn,
   take,
+  type Place,
   type Stack,
   type Storages,
 } from "./storages.ts";
@@ -252,9 +255,19 @@ export type Suggested = {
   missing: NamedStack[];
 };
 
+/** Whether everything that is not brought can be in a deathbank, and is. */
+export type DeathbankUse =
+  | { leave: string }
+  | {
+      leave?: undefined;
+      why: "unsafe" | "unwanted" | "in-use" | "locked";
+    };
+
 /** STASH units go by where they are, as on the rest of the site. */
 const placeIds = new Map(stashUnits.map((id) => [stashLabel(id), id]));
 const placeId = (name: string) => placeIds.get(name) ?? name;
+const isFilledDeathbank = (place: Place) =>
+  isDeathbank(place) && place.stacks.length > 0;
 /** Whether what goes there is not theirs anymore. */
 const isGone = (place: string) => place === nowhere || place === shop;
 
@@ -264,6 +277,7 @@ export function openPlanner({
   account,
   answers = {},
   rates = {},
+  carried = [],
   items = allItems,
 }: {
   from: Export;
@@ -271,6 +285,8 @@ export function openPlanner({
   answers?: Answers;
   /** Kills an hour as rate.ts estimates them, for grinds they gave none for. */
   rates?: Partial<Record<GrindName, number>>;
+  /** Items that cannot be left in a deathbank, as they are made after that. */
+  carried?: number[];
   items?: ItemBook;
 }): Planner {
   const start = readStorages(from, items);
@@ -574,6 +590,7 @@ export function openPlanner({
       inventory: bringAll(setup.inventory),
       pouch: setup.pouch && bringAll(setup.pouch),
       leave: setup.leave,
+      carry: carried,
       keep: [...keep, ...answered("keep")],
       drop: [...drop, ...answered("discard")],
       sell,
@@ -585,12 +602,25 @@ export function openPlanner({
       checked.slots.free - (activity.freeSlots ?? 0);
     const bare = packWith({});
     const now = roomIn(bare);
-    const prepared = answered("use").length
-      ? usedUp(questionsAbout(bare, owned, now, skill))
-      : undefined;
+    const used = answered("use").length
+      ? questionsAbout(bare, owned, now, skill).filter(isUsed)
+      : [];
+    // All of it comes along until it is used up, with what that takes.
+    const working = used.length
+      ? roomIn(
+          packWith({
+            carry: [...carried, ...used.map(({ id }) => id)],
+            ...takenFor(used, wanted),
+          }),
+        )
+      : now;
     const room = {
       now,
-      usedUp: prepared ? roomIn(packWith({}, prepared)) : now,
+      usedUp: used.length
+        ? roomIn(
+            packWith({ carry: [...carried, ...madeOf(used)] }, usedUp(used)),
+          )
+        : now,
     };
     const potions = setup.potions
       ? bringAll(setup.potions)
@@ -627,7 +657,7 @@ export function openPlanner({
       ...packed.checked.problems.filter(({ code }) => code === "not-owned"),
     ];
     const { extra, dropped, sold, bought, alongside, store } = packed;
-    const questions = questionsAbout(packed, owned, now, skill);
+    const questions = questionsAbout(packed, owned, working, skill);
     return {
       plan,
       simulated: {
@@ -728,8 +758,10 @@ export function openPlanner({
               ? uses[0]
               : uses.find((use) => use.id === how);
         const helps = uses.some(
-          ({ locked, experience }) =>
-            !locked.length && experience.some((gains) => gains.skill === skill),
+          ({ locked, missing, experience }) =>
+            !locked.length &&
+            !missing.length &&
+            experience.some((gains) => gains.skill === skill),
         );
         return {
           ...question,
@@ -775,8 +807,46 @@ export function openPlanner({
       account: account && withExperience(account, gainedFrom(questions)),
       answers,
       rates,
+      carried: [...carried, ...madeOf(questions.filter(isUsed))],
       items,
     });
+  }
+
+  /** What using these up makes. */
+  const madeOf = (used: ItemQuestion[]) =>
+    used.flatMap(({ using }) => using?.makes?.id ?? []);
+
+  /** A setup with one of everything that it takes to use these up. */
+  function takenFor(used: ItemQuestion[], setup: Wanted) {
+    const oneOfEach = (list: { id: number }[]): Stack[] =>
+      [...new Set(list.map(({ id }) => id))].map((id) => ({ id, quantity: 1 }));
+    const wears = oneOfEach(used.flatMap(({ using }) => using?.wears ?? []));
+    const slots = new Set(wears.map(({ id }) => items.get(id)?.slot));
+    return {
+      // These go where the setup has something else, which is for later.
+      worn: [
+        ...setup.worn.filter(({ id }) => !slots.has(items.get(id)?.slot)),
+        ...wears,
+      ],
+      inventory: [
+        ...setup.inventory,
+        ...oneOfEach(used.flatMap(({ using }) => using?.brings ?? [])),
+      ],
+    };
+  }
+
+  /**
+   * Long safe grinds are done with everything else in a deathbank. Dying loses
+   * what is in one already, so then it stays as it is.
+   */
+  function deathbankFor(name: GrindName): DeathbankUse {
+    if (grinds[name].activity.unsafe) return { why: "unsafe" };
+    if ([...start.places.values()].some(isFilledDeathbank))
+      return { why: "in-use" };
+    if (account && unmet(easiestDeathbank.needs, account).length)
+      return { why: "locked" };
+    if (answersFor(name).deathbank === false) return { why: "unwanted" };
+    return { leave: deathbankName(easiestDeathbank.name) };
   }
 
   /** Whether the player wants to use it up, and can. */
@@ -865,11 +935,12 @@ export function openPlanner({
     return [];
   }
 
-  return { observed, check, suggest, prepared };
+  return { observed, check, suggest, prepared, deathbankFor };
 }
 export type Planner = {
   observed: () => Observed;
   check: (plan: Plan, limits?: { hours?: number }) => Simulated;
   suggest: (setup: Setup) => Suggested;
   prepared: (questions: ItemQuestion[]) => Planner;
+  deathbankFor: (name: GrindName) => DeathbankUse;
 };

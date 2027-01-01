@@ -52,6 +52,7 @@ const way = (list: ReturnType<typeof uses>, made: string) => {
   assert.ok(found, made);
   return found;
 };
+const names = (list: { name: string }[] = []) => list.map(({ name }) => name);
 const lacks = ({ missing }: ReturnType<typeof uses>[number]) =>
   Object.fromEntries(missing.map(({ name, quantity }) => [name, quantity]));
 
@@ -125,7 +126,8 @@ test("counts the trips to an altar, with the pouches that they have", () => {
   const shards = (
     has: Record<string, number>,
     level = 99,
-    slots = 13,
+    // One of them is for the runes.
+    slots = 14,
     name = "Blood rune",
   ) =>
     way(
@@ -153,6 +155,98 @@ test("counts the trips to an altar, with the pouches that they have", () => {
   // The wiki has no trips for these.
   assert.equal(shards({}, 99, 13, "Body rune").hours, undefined);
   assert.ok(uses("Daeyalt shard", 500).some(({ id }) => id === "trade"));
+});
+
+test("makes several runes of an essence at higher levels", () => {
+  const natures = (level?: number) =>
+    way(
+      uses("Daeyalt shard", 100, {
+        account: level ? account({ Runecraft: level }) : undefined,
+      }),
+      "Nature rune",
+    );
+  assert.equal(natures(90).makes?.quantity, 100);
+  assert.equal(natures(91).makes?.quantity, 200);
+  // It takes no more essence, so it gives no more experience.
+  assert.deepEqual(natures(91).experience, natures(90).experience);
+  // Without a character nobody knows.
+  assert.equal(natures().makes?.quantity, 100);
+});
+
+test("goes the fast way to an altar with what that takes", () => {
+  const natures = (has: Record<string, number>, name = "Nature rune") =>
+    way(
+      uses("Daeyalt shard", 6400, {
+        has,
+        slots: 25,
+        account: account({ Runecraft: 98 }),
+      }),
+      name,
+    );
+  const near = (a: number | undefined, b: number) =>
+    assert.ok(Math.abs(a! - b) < 1e-9, `${a} is not ${b}`);
+  const pouch = { "Colossal pouch": 1 };
+  const slow = natures(pouch);
+  near(slow.hours, 100 / 55);
+  assert.equal(slow.tip, undefined);
+  for (const cape of ["Achievement diary cape", "Achievement diary cape (t)"]) {
+    const fast = natures({ ...pouch, [cape]: 1 });
+    near(fast.hours, 100 / 120);
+    assert.deepEqual(names(fast.brings), ["Colossal pouch"]);
+    assert.deepEqual(names(fast.wears), [cape]);
+    assert.match(fast.tip!, /need a Nature tiara or a Catalytic tiara/);
+    // It only goes near that one.
+    assert.equal(natures({ [cape]: 1 }, "Blood rune").wears, undefined);
+  }
+  const wearing = (has: Record<string, number>) =>
+    natures({ ...pouch, "Achievement diary cape": 1, ...has });
+  const tiara = wearing({ "Catalytic tiara": 1 });
+  assert.ok(names(tiara.wears).includes("Catalytic tiara"));
+  assert.doesNotMatch(tiara.tip!, /tiara/);
+  // The hat works as one.
+  const hat = wearing({ "Catalytic tiara": 1, "Hat of the Eye (red)": 1 });
+  assert.deepEqual(names(hat.wears), [
+    "Hat of the Eye (red)",
+    "Achievement diary cape",
+  ]);
+  assert.match(hat.tip!, /attuned/);
+});
+
+test("makes more runes in the Raiments of the Eye", () => {
+  const made = (has: Record<string, number>, name = "Nature rune") =>
+    way(
+      uses("Daeyalt shard", 1000, {
+        has,
+        account: account({ Runecraft: 98 }),
+      }),
+      name,
+    );
+  const some = { "Hat of the Eye (red)": 1, "Robe top of the Eye (blue)": 1 };
+  const all = { ...some, "Robe bottoms of the Eye": 1, "Boots of the Eye": 1 };
+  const plain = made({});
+  assert.equal(plain.makes?.quantity, 2000);
+  assert.equal(made(some).makes?.quantity, 2400);
+  assert.equal(made(some).makes?.atLeast, true);
+  assert.equal(made(all).makes?.quantity, 3200);
+  assert.equal(made(all).makes?.atLeast, undefined);
+  assert.deepEqual(made(all).experience, plain.experience);
+  assert.equal(made(all, "Body rune").makes?.quantity, 4800);
+  assert.equal(
+    way(uses("Pure essence", 100, { has: all }), "Wrath rune").makes?.quantity,
+    160,
+  );
+  // Another colour of a piece adds nothing.
+  assert.equal(
+    made({ ...some, "Hat of the Eye (blue)": 1 }).makes?.quantity,
+    2400,
+  );
+  // Only pouches need the lantern.
+  const lantern = { "Abyssal lantern (redwood logs)": 1 };
+  assert.equal(made(lantern).wears, undefined);
+  assert.deepEqual(
+    names(made({ ...lantern, "Colossal pouch": 1 }).wears),
+    Object.keys(lantern),
+  );
 });
 
 test("counts getting what is missing, or says that it is not known", () => {

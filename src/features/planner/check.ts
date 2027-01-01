@@ -266,6 +266,9 @@ export function checkStep(
   const inDeathbanks = [...after.places.values()].filter(
     (place) => isDeathbank(place) && place.stacks.length,
   );
+  const dies = picked.some(
+    ({ to }) => to === deathpile || deathbankType(to) !== "",
+  );
   const diesAt = picked.find(({ to }) => to.startsWith("Deathbank ("))?.to;
   if (diesAt && inDeathbanks.length)
     problem(
@@ -390,10 +393,12 @@ export function checkStep(
             stuck,
           );
       } else if (name === lootingBag) {
-        note(
-          "opens-bag",
-          "Emptying a looting bag means dying with it or destroying it in the Wilderness, more than two tiles from the ditch and not in Ferox Enclave.",
-        );
+        // Dying for a deathbank or a pile empties it too.
+        if (!dies)
+          note(
+            "opens-bag",
+            "Emptying a looting bag means dying with it or destroying it in the Wilderness, more than two tiles from the ditch and not in Ferox Enclave.",
+          );
       } else if (isDeathbank(place)) {
         const type = deathbankType(name);
         const cost = deathbankCosts[type];
@@ -455,9 +460,6 @@ export function checkStep(
   /** Emptying a bag or dying destroys it, and a new one has to be paid for. */
   function replaceBag() {
     const bag = lootingBags[0];
-    const dies = picked.some(
-      ({ to }) => to === deathpile || deathbankType(to) !== "",
-    );
     if (dies && stacksIn(after, lootingBag).length)
       problem(
         "bag-empties",
@@ -529,7 +531,7 @@ export function checkStep(
       else if (isDeathbank(place))
         note(
           "fill-deathbank",
-          `Dying at ${deathbankType(name)} with everything puts it in there. Then take out what is needed, for ${amount(deathbankCosts[deathbankType(name)] ?? 0, "coins")}.`,
+          `Dying at ${deathbankType(name)} with everything puts it in there. Then take out what is needed, for ${amount(deathbankCosts[deathbankType(name)] ?? 0, "coins")}. Do nothing unsafe until the rest is out too, as another death loses it.`,
         );
       else if (name === deathpile)
         note(

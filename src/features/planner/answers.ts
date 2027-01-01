@@ -39,6 +39,11 @@ const activityAnswerSchema = z.object({
   damagePrayer: z.enum(["always", "partly"]).optional(),
   /** Whether it is done while it is the Slayer task. */
   onTask: z.enum(["always", "sometimes", "never"]).optional(),
+  /**
+   * Whether everything that is not brought can be in a deathbank, which is only
+   * for what is safe. It is without an answer.
+   */
+  deathbank: z.boolean().optional(),
   styles: z.array(z.enum(styles)).max(styles.length).optional(),
   /** What is worn for it, by ID. What is worn now without an answer. */
   worn: z.array(z.int().positive()).max(wornSlots.length).optional(),

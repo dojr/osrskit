@@ -57,6 +57,8 @@ export type Wanted = {
   store?: Home[];
   /** A new deathbank or deathpile to leave everything else in. */
   leave?: string;
+  /** What is carried all the same then, such as what is used up first. */
+  carry?: number[];
   /** Items the player would rather get rid of than carry. */
   drop?: number[];
   /** Items to sell first, as something to do before the trip. */
@@ -302,6 +304,11 @@ function packOnce(
       continue;
     const item = items.get(stack.id);
     let kept = stack.quantity;
+    if (wanted.leave && wanted.carry?.includes(item?.id ?? stack.id)) {
+      extra.inventory.push({ ...stack });
+      move(stack, from, inventory);
+      continue;
+    }
     if (wanted.leave) {
       extra.left.push({ ...stack });
       move(stack, from, wanted.leave);

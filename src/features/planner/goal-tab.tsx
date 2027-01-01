@@ -17,8 +17,10 @@ import {
   type Training,
 } from "./grinds";
 import { NumberField } from "./number-field";
+import type { DeathbankUse } from "./planner";
 import type { Rate } from "./rate";
 import { daysUntil, usualHoursADay } from "./schedule";
+import { easiestDeathbank } from "./storage-rules";
 import { styles, usualReset } from "./supplies";
 import { timeText } from "./use-details";
 
@@ -282,11 +284,50 @@ function PileRows({
   );
 }
 
+/** Everything else goes there for a safe grind, unless they don't want that. */
+function DeathbankRow({
+  deathbank,
+  setOwn,
+}: Pick<Own, "setOwn"> & { deathbank: DeathbankUse }) {
+  const { name, needs } = easiestDeathbank;
+  const why = deathbank.leave === undefined ? deathbank.why : undefined;
+  if (why === "unsafe") return;
+  return (
+    <Row
+      label={`Leave everything else in a deathbank at ${name}?`}
+      hint={
+        why === "in-use"
+          ? "You already have a deathbank, and dying again would lose what's in it. So the plan leaves it as it is."
+          : why === "locked"
+            ? `You need ${needs.levels.Farming} Farming for it.`
+            : "You only take what's under 2. Gear and what you use up first. Do nothing unsafe until you have the rest back."
+      }
+    >
+      {why === "in-use" || why === "locked" ? (
+        <span>{why === "in-use" ? "In use" : "Not yet"}</span>
+      ) : (
+        <OptionSelect
+          label={`Deathbank at ${name}`}
+          options={[
+            { value: "yes", label: "Yes" },
+            { value: "no", label: "No" },
+          ]}
+          value={why ? "no" : "yes"}
+          onChange={(next) =>
+            setOwn({ deathbank: next === "no" ? false : undefined })
+          }
+        />
+      )}
+    </Row>
+  );
+}
+
 /** What only the player knows about the grind itself. */
 export function GoalTab({
   goal,
   today,
   estimate,
+  deathbank,
   own,
   setOwn,
   answers,
@@ -301,6 +342,7 @@ export function GoalTab({
   today: string;
   /** Nothing if there is none for these answers. */
   estimate?: Rate;
+  deathbank: DeathbankUse;
   answers: Answers;
   change: (...changes: AnswerChange[]) => void;
   kills?: number;
@@ -446,6 +488,7 @@ export function GoalTab({
             />
           </Row>
         )}
+        <DeathbankRow deathbank={deathbank} setOwn={setOwn} />
       </div>
     </ScrollArea>
   );

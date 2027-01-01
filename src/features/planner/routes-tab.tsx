@@ -12,21 +12,19 @@ import { grinds, type Grind } from "./grinds";
 import type { Planner, Setup } from "./planner";
 import { compareRoutes, type Route, type RouteId } from "./routes";
 import { cellsOf, Slots } from "./slots";
-import { bagSize, easiestDeathbank, inventorySize } from "./storage-rules";
+import { bagSize, inventorySize } from "./storage-rules";
 import { inventory, lootingBag } from "./storages";
 import { linesFor, listed, roundHours, some, timeText } from "./use-details";
 
 const names: Record<RouteId, string> = {
   now: "Go now",
   pile: "Go now with a deathpile",
-  bank: "Go now with a deathbank",
   balanced: "Balanced",
   full: "Full prep",
 };
 const about: Record<RouteId, string> = {
   now: "Without using anything up first.",
   pile: "Everything else stays in a pile, and you're back at it every trip.",
-  bank: `Everything that isn't under 2. Gear stays at ${easiestDeathbank.name}. Do nothing unsafe until you have it back.`,
   balanced:
     "Only quick prep that frees a slot and needs nothing you don't have.",
   full: "Uses up everything you chose, as far as you can.",
@@ -141,7 +139,10 @@ function Card({
   const lines = [
     inTime(route),
     route === now ? undefined : verdict(route, now),
-    training && time?.from === "wiki" && room.now < training.slots
+    training &&
+    hours.grind &&
+    time?.from === "wiki" &&
+    room.now < training.slots
       ? `Expect it to take longer, as the wiki's setup leaves ${training.slots} slots free.`
       : undefined,
     schedule?.growing &&
@@ -235,6 +236,21 @@ export function RoutesTab({
           ...(setup.styles ? [] : ["which styles you use"]),
         ];
   const todo = todoFor(suggested);
+  // A deathbank comes before the prep, which is done with what is taken out.
+  if (setup.leave && prep.length)
+    todo.push(
+      `Take out ${listed.format(prep.map(({ name, use }) => some(use.uses, name)))} too, to use up.`,
+    );
+  const beforeYouGo = todo.length > 0 && (
+    <section>
+      <h2 className="log-title osrs-text-bold">Before you go</h2>
+      <ul className="planner-todo">
+        {todo.map((text) => (
+          <li key={text}>{text}</li>
+        ))}
+      </ul>
+    </section>
+  );
   return (
     <ScrollArea className="pane-scroll">
       {unsaid.length > 0 && (
@@ -284,6 +300,7 @@ export function RoutesTab({
           </p>
         </div>
         <div className="planner-questions">
+          {setup.leave && beforeYouGo}
           {prep.length > 0 && (
             <section>
               <h2 className="log-title osrs-text-bold">Use up first</h2>
@@ -300,16 +317,7 @@ export function RoutesTab({
               </ul>
             </section>
           )}
-          {todo.length > 0 && (
-            <section>
-              <h2 className="log-title osrs-text-bold">Before you go</h2>
-              <ul className="planner-todo">
-                {todo.map((text) => (
-                  <li key={text}>{text}</li>
-                ))}
-              </ul>
-            </section>
-          )}
+          {!setup.leave && beforeYouGo}
           {waiting.length > 0 && (
             <section>
               <h2 className="log-title osrs-text-bold">Not in any route</h2>

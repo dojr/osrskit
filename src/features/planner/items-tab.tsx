@@ -31,7 +31,11 @@ function showQuestion(id: number) {
   row?.querySelector("button")?.focus({ preventScroll: true });
 }
 
-const goesText = ({ goes, place }: ItemQuestion) =>
+const goesText = (
+  { goes, place }: ItemQuestion,
+  answer?: ItemAnswer,
+  leave?: string,
+) =>
   goes === "inventory"
     ? "In your inventory"
     : goes === "bag"
@@ -39,26 +43,37 @@ const goesText = ({ goes, place }: ItemQuestion) =>
       : goes === "stored"
         ? "Put away in " + place
         : goes === "left"
-          ? "Left in the pile"
+          ? answer?.plan === "use"
+            ? "Comes along until it's used up"
+            : "Left in " + leave
           : "Left behind";
 
+const suggestion = (plan: ItemPlan, why: string) =>
+  `Suggested: ${planNames[plan].toLowerCase()}, as ${why}.`;
 function adviceFor({ goes, hint }: ItemQuestion, answer?: ItemAnswer) {
+  if (goes === "left")
+    return !answer && hint?.plan === "use"
+      ? suggestion(hint.plan, hint.why)
+      : undefined;
   if (answer?.plan === "store" && goes !== "stored")
     return "None of your storages take it, so it still comes along.";
   if (answer?.plan === "use" && goes !== "behind")
     return "It comes along until it's used up.";
   if (answer || !hint) return;
   return hint.plan
-    ? `Suggested: ${planNames[hint.plan].toLowerCase()}, as ${hint.why}.`
+    ? suggestion(hint.plan, hint.why)
     : hint.why[0].toUpperCase() + hint.why.slice(1) + ".";
 }
 
 const Question = memo(function Question({
   question,
+  leave,
   answer,
   change,
 }: {
   question: ItemQuestion;
+  /** Where everything else is left, if it is. */
+  leave?: string;
   answer?: ItemAnswer;
   change: (...changes: AnswerChange[]) => void;
 }) {
@@ -78,7 +93,7 @@ const Question = memo(function Question({
           {name}
           {total > 1 && <span> × {fmt(total)}</span>}
         </h3>
-        <p>{goesText(question)}</p>
+        <p>{goesText(question, answer, leave)}</p>
         {advice && <p>{advice}</p>}
       </div>
       <div className="planner-choices" role="group" aria-label={name}>
@@ -170,18 +185,21 @@ export function todoFor({ rest, simulated }: Suggested) {
 export function ItemsTab({
   suggested,
   observed,
+  leave,
   answers,
   change,
 }: {
   suggested: Suggested;
   observed: Observed;
+  /** Where everything else is left, if it is. */
+  leave?: string;
   answers: Answers;
   change: (...changes: AnswerChange[]) => void;
 }) {
   const { questions } = suggested;
   const answered = answers.items ?? {};
-  const accept = questions.flatMap(({ id, hint }): AnswerChange[] =>
-    hint?.plan && !answered[id]
+  const accept = questions.flatMap(({ id, hint, goes }): AnswerChange[] =>
+    hint?.plan && !answered[id] && (goes !== "left" || hint.plan === "use")
       ? [{ about: "item", id, answer: { plan: hint.plan } }]
       : [],
   );
@@ -206,13 +224,18 @@ export function ItemsTab({
           />
           <p className="planner-key">
             <span data-kind="setup">Setup and potions</span>
-            <span data-kind="open">Not answered</span>
+            {!leave && <span data-kind="open">Not answered</span>}
           </p>
         </div>
         <div className="planner-questions">
           <h2 className="log-title osrs-text-bold">
             What do you want to do with these?
           </h2>
+          {leave && questions.length > 0 && (
+            <p className="planner-note">
+              They stay in a deathbank, so only choose what to use up first.
+            </p>
+          )}
           {accept.length > 0 && (
             <div className="planner-accept">
               <span>
@@ -230,6 +253,7 @@ export function ItemsTab({
                 <Question
                   key={question.id}
                   question={question}
+                  leave={leave}
                   answer={answered[question.id]}
                   change={change}
                 />

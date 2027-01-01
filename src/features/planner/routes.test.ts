@@ -306,14 +306,18 @@ function train({
   use = [],
   farming = 99,
   deathbank = {},
+  wantsDeathbank,
 }: {
   has: Record<string, number>;
   /** What to make blood runes of. */
   use?: string[];
   farming?: number;
+  /** What is in one already. */
   deathbank?: Record<string, number>;
+  wantsDeathbank?: boolean;
 }) {
   const answers: Answers = {
+    activities: { [rift]: { deathbank: wantsDeathbank } },
     items: Object.fromEntries(
       use.map((name) => [
         idOf(name),
@@ -360,6 +364,7 @@ function train({
     xp: xpForLevel(99),
     worn: [],
     inventory: [],
+    leave: planner.deathbankFor(rift).leave,
   };
   return compareRoutes({ planner, setup, account, answers });
 }
@@ -384,18 +389,38 @@ test("prep that gives XP in the skill leaves less to train", () => {
   assert.equal(now.hours.between, undefined);
 });
 
-test("only goes to a deathbank first if that is of use and loses nothing", () => {
-  const ids = ({ routes }: Compared) => routes.map(({ id }) => id);
+test("does a safe grind with everything else in a deathbank", () => {
   const has = { "Abyssal whip": 1, "Imbued heart": 1, Shark: 5 };
-  const compared = train({ has });
-  assert.deepEqual(ids(compared), ["now", "bank"]);
-  const room = (id: "now" | "bank") => route(compared, id).suggested.room.now;
-  assert.ok(room("bank") > room("now"));
-  assert.deepEqual(ids(train({ has: {} })), ["now"]);
-  assert.deepEqual(ids(train({ has, farming: 64 })), ["now"]);
-  assert.deepEqual(ids(train({ has, deathbank: { "Dragon defender": 1 } })), [
-    "now",
-  ]);
-  // Never for something that is not safe.
-  assert.ok(!ids(compare({ has })).includes("bank"));
+  const free = (more: Partial<Parameters<typeof train>[0]> = {}) =>
+    route(train({ has, ...more }), "now").suggested.room.now;
+  assert.equal(free(), 28);
+  // Not if they can't, don't want to or would lose what is in one.
+  assert.ok(free({ farming: 64 }) < 28);
+  assert.ok(free({ wantsDeathbank: false }) < 28);
+  assert.ok(free({ deathbank: { "Dragon defender": 1 } }) < 28);
+});
+
+test("uses things up with only what that takes carried", () => {
+  const has = {
+    "Daeyalt shard": 10_000,
+    "Colossal pouch": 1,
+    // Worn, so these take no slot.
+    "Boots of the Eye": 1,
+    "Abyssal lantern (redwood logs)": 1,
+    "Abyssal whip": 10,
+  };
+  const use = ["Daeyalt shard"];
+  const [now, full] = (["now", "full"] as const).map((id) =>
+    route(train({ has, use }), id),
+  );
+  // The shards, the pouch and the runes leave 25 slots, and 40 in the pouch.
+  assert.ok(
+    Math.abs(full.hours.prep - Math.ceil(10_000 / 65) / 55) < 1e-9,
+    String(full.hours.prep),
+  );
+  assert.equal(now.suggested.room.now, 28);
+  // The runes are made after everything went in the deathbank.
+  assert.equal(full.suggested.room.now, 27);
+  const alone = train({ has, use, wantsDeathbank: false }).routes.at(-1)!;
+  assert.ok(alone.hours.prep > full.hours.prep);
 });

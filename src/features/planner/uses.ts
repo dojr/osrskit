@@ -44,6 +44,8 @@ export type PrepData = {
   shops: [item: number, coins: number][];
   /** Runes, and how many trips to their altar fit in an hour. */
   altars: [rune: number, trips: number][];
+  /** The Runecraft level for each rune more that an essence makes. */
+  multiples: [rune: number, levels: number[]][];
 };
 // The file is written as PrepData, but its lists are not read as tuples.
 const facts = data as unknown as PrepData;
@@ -71,6 +73,12 @@ export type Use = {
     getting?: { hours: number; how: string };
   }[];
   experience: { skill: Skill; amount: number }[];
+  /** What is carried for it all the time, such as pouches. */
+  brings?: { id: number; name: string }[];
+  /** What is worn for it, which takes no slot. */
+  wears?: { id: number; name: string }[];
+  /** What else to know to do it this fast. */
+  tip?: string;
   /** What the character lacks for it, to go after "needs". */
   locked: string[];
   /** Of doing it, without getting what is missing. Not set if nobody knows. */
@@ -119,6 +127,42 @@ const pouches: { name: string; holds: [level: number, essence: number][] }[] = [
     ],
   },
 ];
+/**
+ * The Raiments of the Eye, of which the colours can be mixed. Boots have none.
+ * https://oldschool.runescape.wiki/w/Raiments_of_the_Eye
+ */
+const raiments = [
+  "Hat of the Eye",
+  "Robe top of the Eye",
+  "Robe bottoms of the Eye",
+  "Boots of the Eye",
+].map((name) => [
+  name,
+  ...["red", "green", "blue"].map((colour) => `${name} (${colour})`),
+]);
+/** How many runes more for every ten, by how many pieces are worn. */
+const raimentBonus = [0, 1, 2, 3, 6];
+/** Keeps pouches from wearing out. */
+const pouchLantern = "Abyssal lantern (redwood logs)";
+/**
+ * Faster ways to an altar than the slowest one, for who has what it takes. By
+ * the rune, with any one of these items. From the wiki's guide for each:
+ * https://oldschool.runescape.wiki/w/Money_making_guide/Crafting_double_nature_runes_(Achievement_Diary_Cape_teleport)
+ */
+const shortcuts = new Map<
+  number,
+  { trips: number; with: string[]; tiara: string; tip: string }
+>([
+  [
+    561, // Nature rune
+    {
+      trips: 120,
+      with: ["Achievement diary cape (t)", "Achievement diary cape"],
+      tiara: "Nature tiara",
+      tip: "Teleport to Kaleb Paramaya with the cape, and to Jarr for the bank.",
+    },
+  ],
+]);
 /** What someone swaps for something else to make things of, one for one. */
 const trades = new Map<number, { gets: number; with: string; needs: Needs }>([
   [
@@ -150,6 +194,7 @@ const plants = new Map(facts.plants.map((plant) => [plant[0], plant]));
 const offers = new Map(facts.offers.map((offer) => [offer[0], offer]));
 const prices = new Map(facts.shops);
 const altars = new Map(facts.altars);
+const multiples = new Map(facts.multiples);
 
 /**
  * What an item is only good for, if there is such a thing, so that it can be
@@ -283,20 +328,58 @@ export function usesFor(
       actions / Math.max(1, Math.floor(slots / Math.max(1, slotsEach))),
     );
 
-  /** Essence that fits in what they have, besides the inventory. */
-  const inPouches = pouches.reduce((sum, { name, holds }) => {
-    const pouch = items.find(name);
-    if (!pouch || !has(pouch.id)) return sum;
+  /** The first of these that they have. */
+  const firstOf = (names: string[]) =>
+    names.flatMap((name) => items.find(name) ?? []).find(({ id }) => has(id));
+  /** The pouches that they have, with how much essence fits in each. */
+  const ownPouches = pouches.flatMap(({ name, holds }) => {
+    const pouch = firstOf([name]);
     const level = account?.levels.Runecraft ?? 99;
-    return sum + (holds.findLast(([from]) => level >= from)?.[1] ?? 0);
-  }, 0);
+    const fits = holds.findLast(([from]) => level >= from)?.[1];
+    return pouch && fits ? [{ id: pouch.id, name, fits }] : [];
+  });
+  const ownRaiments = raiments.flatMap((colours) => firstOf(colours) ?? []);
+  const wearsHat = raiments[0].some((name) =>
+    ownRaiments.some((piece) => piece.name === name),
+  );
+  /** The fastest way to the altar of a rune, with what is taken along for it. */
+  function altarRun(rune: number) {
+    const shortcut = shortcuts.get(rune);
+    const cape = shortcut && firstOf(shortcut.with);
+    // The hat works as the tiara that it is attuned to, which no export has.
+    const tiara =
+      cape && !wearsHat && firstOf([shortcut.tiara, "Catalytic tiara"]);
+    const lantern = ownPouches.length && firstOf([pouchLantern]);
+    const named = ({ id, name }: { id: number; name: string }) => ({
+      id,
+      name,
+    });
+    return {
+      trips: cape ? shortcut.trips : altars.get(rune),
+      tip:
+        cape &&
+        shortcut.tip +
+          (wearsHat
+            ? ` Your Hat of the Eye has to be attuned to a ${shortcut.tiara} or a Catalytic tiara.`
+            : tiara
+              ? ""
+              : ` You also need a ${shortcut.tiara} or a Catalytic tiara.`),
+      brings: ownPouches.map(named),
+      wears: [
+        ...ownRaiments,
+        ...(tiara ? [tiara] : []),
+        ...(cape ? [cape] : []),
+        ...(lantern ? [lantern] : []),
+      ].map(named),
+    };
+  }
   /** Seconds to take this much essence to the altar of a rune. */
   function crafting(rune: number, essence: number) {
-    const trips = altars.get(rune);
-    return (
-      trips &&
-      (Math.ceil(essence / (Math.max(1, slots) + inPouches)) * 3600) / trips
-    );
+    const { trips } = altarRun(rune);
+    // The runes of earlier trips are carried too, as there is no bank.
+    const inventory = Math.max(1, slots - 1);
+    const fits = ownPouches.reduce((sum, { fits }) => sum + fits, inventory);
+    return trips && (Math.ceil(essence / fits) * 3600) / trips;
   }
 
   /** What has been done to all of the item, up to something that was made. */
@@ -310,6 +393,16 @@ export function usesFor(
     seconds?: number;
     steps: number;
   };
+  /** How many more runes an essence makes at their level. */
+  const extraRunes = (rune: number) =>
+    (multiples.get(rune) ?? []).filter(
+      (level) => account && (account.levels.Runecraft ?? 1) >= level,
+    ).length;
+  /** With what the Raiments of the Eye add, which is no more experience. */
+  const withRaiments = (made: number, quantity: number) =>
+    label(made, items).endsWith(" rune")
+      ? Math.floor((quantity * (10 + raimentBonus[ownRaiments.length])) / 10)
+      : quantity;
   function make(path: Path): Use[] {
     return (recipesWith.get(path.item) ?? []).flatMap((recipe) => {
       const [made, amount, ticks, needed, needs] = recipe;
@@ -342,7 +435,7 @@ export function usesFor(
             : making(times, ticks, needed);
       const next: Path = {
         item: made,
-        quantity: times * amount,
+        quantity: withRaiments(made, times * (amount + extraRunes(made))),
         uses: path.steps ? path.uses : times * each,
         materials,
         levels,
@@ -366,6 +459,8 @@ export function usesFor(
   const isGrimy = (item: number) => label(item, items).startsWith("Grimy ");
   const finish = (path: Path, does?: string): Use => {
     const name = label(path.item, items);
+    const run =
+      path.levels.Runecraft === undefined ? undefined : altarRun(path.item);
     return {
       id: "make-" + path.item,
       name: does ?? "Make " + name,
@@ -374,8 +469,11 @@ export function usesFor(
         id: path.item,
         name,
         quantity: path.quantity,
-        // Higher levels make several of most runes at once.
-        ...(path.levels.Runecraft !== undefined && { atLeast: true }),
+        // The rest of the Raiments and some lanterns give more.
+        ...(run &&
+          !(account && ownRaiments.length === raiments.length) && {
+            atLeast: true,
+          }),
       },
       missing: missingOf(path.materials),
       experience: [...path.experience]
@@ -383,6 +481,9 @@ export function usesFor(
         .map(([skill, amount]) => ({ skill, amount: Math.round(amount) })),
       locked: lockedBy({ levels: path.levels, quests: trade?.needs.quests }),
       ...(path.seconds !== undefined && { hours: path.seconds / 3600 }),
+      ...(run?.brings.length && { brings: run.brings }),
+      ...(run?.wears.length && { wears: run.wears }),
+      ...(run?.tip && { tip: run.tip }),
     };
   };
 
