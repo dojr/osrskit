@@ -404,6 +404,9 @@ test("uses things up with only what that takes carried", () => {
   const has = {
     "Daeyalt shard": 10_000,
     "Colossal pouch": 1,
+    // Worn, so these take no slot.
+    "Boots of the Eye": 1,
+    "Abyssal lantern (redwood logs)": 1,
     "Abyssal whip": 10,
   };
   const use = ["Daeyalt shard"];

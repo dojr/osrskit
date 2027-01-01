@@ -610,7 +610,7 @@ export function openPlanner({
       ? roomIn(
           packWith({
             carry: [...carried, ...used.map(({ id }) => id)],
-            inventory: [...wanted.inventory, ...broughtFor(used)],
+            ...takenFor(used, wanted),
           }),
         )
       : now;
@@ -816,13 +816,24 @@ export function openPlanner({
   const madeOf = (used: ItemQuestion[]) =>
     used.flatMap(({ using }) => using?.makes?.id ?? []);
 
-  /** One of everything that it takes to use these up, such as a pouch. */
-  const broughtFor = (used: ItemQuestion[]): Stack[] =>
-    [
-      ...new Set(
-        used.flatMap(({ using }) => using?.brings ?? []).map(({ id }) => id),
-      ),
-    ].map((id) => ({ id, quantity: 1 }));
+  /** A setup with one of everything that it takes to use these up. */
+  function takenFor(used: ItemQuestion[], setup: Wanted) {
+    const oneOfEach = (list: { id: number }[]): Stack[] =>
+      [...new Set(list.map(({ id }) => id))].map((id) => ({ id, quantity: 1 }));
+    const wears = oneOfEach(used.flatMap(({ using }) => using?.wears ?? []));
+    const slots = new Set(wears.map(({ id }) => items.get(id)?.slot));
+    return {
+      // These go where the setup has something else, which is for later.
+      worn: [
+        ...setup.worn.filter(({ id }) => !slots.has(items.get(id)?.slot)),
+        ...wears,
+      ],
+      inventory: [
+        ...setup.inventory,
+        ...oneOfEach(used.flatMap(({ using }) => using?.brings ?? [])),
+      ],
+    };
+  }
 
   /**
    * Long safe grinds are done with everything else in a deathbank. Dying loses

@@ -37,7 +37,7 @@ const growText = (minutes: number) =>
 /** What one way to use something up takes and gives, a sentence each. */
 export function linesFor(use: Use, quantity: number, takes: Takes) {
   const { makes, experience, hours, runs, missing, locked, uses } = use;
-  const { brings = [], tip } = use;
+  const { brings = [], wears = [], tip } = use;
   const gives = [
     ...(makes
       ? [(makes.atLeast ? "at least " : "") + some(makes.quantity, makes.name)]
@@ -57,6 +57,9 @@ export function linesFor(use: Use, quantity: number, takes: Takes) {
           : `Takes about ${timeText(hours)}.`),
     ...(brings.length
       ? [`Bring your ${listed.format(brings.map(({ name }) => name))}.`]
+      : []),
+    ...(wears.length
+      ? [`Wear your ${listed.format(wears.map(({ name }) => name))}.`]
       : []),
     ...(tip ? [tip] : []),
     ...(runs && runs.patches > 0

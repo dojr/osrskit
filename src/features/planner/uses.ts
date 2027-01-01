@@ -75,6 +75,8 @@ export type Use = {
   experience: { skill: Skill; amount: number }[];
   /** What is carried for it all the time, such as pouches. */
   brings?: { id: number; name: string }[];
+  /** What is worn for it, which takes no slot. */
+  wears?: { id: number; name: string }[];
   /** What else to know to do it this fast. */
   tip?: string;
   /** What the character lacks for it, to go after "needs". */
@@ -126,20 +128,38 @@ const pouches: { name: string; holds: [level: number, essence: number][] }[] = [
   },
 ];
 /**
+ * The Raiments of the Eye, of which the colours can be mixed. Boots have none.
+ * https://oldschool.runescape.wiki/w/Raiments_of_the_Eye
+ */
+const raiments = [
+  "Hat of the Eye",
+  "Robe top of the Eye",
+  "Robe bottoms of the Eye",
+  "Boots of the Eye",
+].map((name) => [
+  name,
+  ...["red", "green", "blue"].map((colour) => `${name} (${colour})`),
+]);
+/** How many runes more for every ten, by how many pieces are worn. */
+const raimentBonus = [0, 1, 2, 3, 6];
+/** Keeps pouches from wearing out. */
+const pouchLantern = "Abyssal lantern (redwood logs)";
+/**
  * Faster ways to an altar than the slowest one, for who has what it takes. By
  * the rune, with any one of these items. From the wiki's guide for each:
  * https://oldschool.runescape.wiki/w/Money_making_guide/Crafting_double_nature_runes_(Achievement_Diary_Cape_teleport)
  */
 const shortcuts = new Map<
   number,
-  { trips: number; with: string[]; tip: string }
+  { trips: number; with: string[]; tiara: string; tip: string }
 >([
   [
     561, // Nature rune
     {
       trips: 120,
       with: ["Achievement diary cape (t)", "Achievement diary cape"],
-      tip: "Teleport to Kaleb Paramaya with the cape, and to Jarr for the bank. Wear a nature tiara, or a Hat of the Eye attuned to one.",
+      tiara: "Nature tiara",
+      tip: "Teleport to Kaleb Paramaya with the cape, and to Jarr for the bank.",
     },
   ],
 ]);
@@ -318,16 +338,39 @@ export function usesFor(
     const fits = holds.findLast(([from]) => level >= from)?.[1];
     return pouch && fits ? [{ id: pouch.id, name, fits }] : [];
   });
-  /** The fastest way to the altar of a rune, with what is carried for it. */
+  const ownRaiments = raiments.flatMap((colours) => firstOf(colours) ?? []);
+  const wearsHat = raiments[0].some((name) =>
+    ownRaiments.some((piece) => piece.name === name),
+  );
+  /** The fastest way to the altar of a rune, with what is taken along for it. */
   function altarRun(rune: number) {
     const shortcut = shortcuts.get(rune);
-    const taking = shortcut && firstOf(shortcut.with);
+    const cape = shortcut && firstOf(shortcut.with);
+    // The hat works as the tiara that it is attuned to, which no export has.
+    const tiara =
+      cape && !wearsHat && firstOf([shortcut.tiara, "Catalytic tiara"]);
+    const lantern = ownPouches.length && firstOf([pouchLantern]);
+    const named = ({ id, name }: { id: number; name: string }) => ({
+      id,
+      name,
+    });
     return {
-      trips: taking ? shortcut.trips : altars.get(rune),
-      tip: taking && shortcut.tip,
-      brings: [...ownPouches, ...(taking ? [taking] : [])].map(
-        ({ id, name }) => ({ id, name }),
-      ),
+      trips: cape ? shortcut.trips : altars.get(rune),
+      tip:
+        cape &&
+        shortcut.tip +
+          (wearsHat
+            ? ` Your Hat of the Eye has to be attuned to a ${shortcut.tiara} or a Catalytic tiara.`
+            : tiara
+              ? ""
+              : ` You also need a ${shortcut.tiara} or a Catalytic tiara.`),
+      brings: ownPouches.map(named),
+      wears: [
+        ...ownRaiments,
+        ...(tiara ? [tiara] : []),
+        ...(cape ? [cape] : []),
+        ...(lantern ? [lantern] : []),
+      ].map(named),
     };
   }
   /** Seconds to take this much essence to the altar of a rune. */
@@ -355,6 +398,11 @@ export function usesFor(
     (multiples.get(rune) ?? []).filter(
       (level) => account && (account.levels.Runecraft ?? 1) >= level,
     ).length;
+  /** With what the Raiments of the Eye add, which is no more experience. */
+  const withRaiments = (made: number, quantity: number) =>
+    label(made, items).endsWith(" rune")
+      ? Math.floor((quantity * (10 + raimentBonus[ownRaiments.length])) / 10)
+      : quantity;
   function make(path: Path): Use[] {
     return (recipesWith.get(path.item) ?? []).flatMap((recipe) => {
       const [made, amount, ticks, needed, needs] = recipe;
@@ -387,7 +435,7 @@ export function usesFor(
             : making(times, ticks, needed);
       const next: Path = {
         item: made,
-        quantity: times * (amount + extraRunes(made)),
+        quantity: withRaiments(made, times * (amount + extraRunes(made))),
         uses: path.steps ? path.uses : times * each,
         materials,
         levels,
@@ -421,8 +469,11 @@ export function usesFor(
         id: path.item,
         name,
         quantity: path.quantity,
-        // The Raiments of the Eye and lit lanterns give more.
-        ...(path.levels.Runecraft !== undefined && { atLeast: true }),
+        // The rest of the Raiments and some lanterns give more.
+        ...(run &&
+          !(account && ownRaiments.length === raiments.length) && {
+            atLeast: true,
+          }),
       },
       missing: missingOf(path.materials),
       experience: [...path.experience]
@@ -431,6 +482,7 @@ export function usesFor(
       locked: lockedBy({ levels: path.levels, quests: trade?.needs.quests }),
       ...(path.seconds !== undefined && { hours: path.seconds / 3600 }),
       ...(run?.brings.length && { brings: run.brings }),
+      ...(run?.wears.length && { wears: run.wears }),
       ...(run?.tip && { tip: run.tip }),
     };
   };
