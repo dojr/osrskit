@@ -6,8 +6,8 @@ Use Node 24 and npm. Before changing accounts, uploads, deployment or Sentry, re
 
 - Trace routes through their loaders, query options, server functions and raw HTTP consumers. Keep shareable navigation in Router search state. Keep server data, retries and cache invalidation in TanStack Query. Zustand and IndexedDB hold browser-owned state such as linked files.
 - Keep request state isolated during SSR. Reuse the browser QueryClient. A Worker may serve unrelated users in the same isolate.
-- Classify failures in `src/shared/server-error.ts`. Check `src/start.ts` and `src/shared/query-client.ts` before introducing error state. Test both isolated failures and service outages, including image probes and uploads if affected.
-- Validate untrusted inputs at the server boundary and enforce resource ownership there. Use the Drizzle schema in `src/db` and additive D1 migrations. Keep local exports private unless the user explicitly shares them.
+- Classify failures in `apps/web/src/shared/server-error.ts`. Check `apps/web/src/start.ts` and `apps/web/src/shared/query-client.ts` before introducing error state. Test both isolated failures and service outages, including image probes and uploads if affected.
+- Validate untrusted inputs at the server boundary and enforce resource ownership there. Use the Drizzle schema in `apps/web/src/db` and additive D1 migrations. Keep local exports private unless the user explicitly shares them.
 - Preserve the Sentry allowlist. Keep file names, player data, URLs and credentials out of reports. Check the converter protocol when changing screenshot storage or queue behavior.
 
 ## Verify

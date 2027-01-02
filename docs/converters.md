@@ -4,7 +4,7 @@ Pictures from Dink that Cloudflare could not convert are kept as `<user ID>/<has
 
 The program asks the site for up to 10 pictures a minute, or right away while there are more, and sends back what it made of them. It only makes outgoing connections. The site gives each picture to one converter for five minutes, so any number can run at once, and what one leaves when it is switched off goes to another. One that cannot be read is left for a day. Nothing is saved on the computer. Anyone with a link for Dink can send a file, so the program only opens PNG and JPEG files, and it runs without access to the rest of the computer.
 
-Each one has its own key. `npm run key -- <name>` in `converter` writes it to the file `key` and prints the command that adds its hash to the `converters` table, where `seen` is when it last asked. To shut one out, delete its row.
+Each one has its own key. `npm run converter:key -- <name>` from the repository root writes it to `converter/key` and prints the command that adds its hash to the `converters` table, where `seen` is when it last asked. To shut one out, delete its row.
 
 ```sh
 npx cf d1 query <id> --sql "SELECT name, datetime(seen / 1000, 'unixepoch') AS seen FROM converters"
@@ -12,9 +12,9 @@ npx cf d1 query <id> --sql "DELETE FROM converters WHERE name = '<name>'"
 npx cf d1 query <id> --sql "SELECT count(*) AS waiting FROM screenshots WHERE waiting IS NOT NULL"
 ```
 
-With Docker, copy the folder to the computer, make the key there and run `docker compose up -d --build`. On Debian, such as in an LXC container on Proxmox, install Node.js 24 and put the folder in `/opt/osrskit-converter`. Run `npm ci --omit=dev` there, put the key in `/etc/osrskit-converter/key`, copy `osrskit-converter.service` to `/etc/systemd/system` and run `systemctl enable --now osrskit-converter`. To update it, copy the new files and do the same again with the key that is there. `OSRSKIT_URL` makes it use another address than the live site.
+With Docker, use a full repository checkout, make the key there and run `docker compose -f converter/compose.yaml up -d --build` from the repository root. On Debian, such as in an LXC container on Proxmox, install Node.js 24 and put the repository in `/opt/osrskit`. Run `npm ci --omit=dev --workspace osrskit-converter` there, put the key in `/etc/osrskit-converter/key`, copy `converter/osrskit-converter.service` to `/etc/systemd/system` and run `systemctl enable --now osrskit-converter`. To update it, copy the new files and install again with the key that is there. `OSRSKIT_URL` makes it use another address than the live site.
 
-The site's queue handler is in `src/features/screenshots/converters.server.ts`.
+The site's queue handler is in `apps/web/src/features/screenshots/converters.server.ts`.
 
 ## Queue regression test
 
@@ -22,7 +22,6 @@ Run on macOS or Linux with Node.js 24 and the project's locked dependencies.
 
 ```sh
 npm ci
-npm --prefix converter ci
 npm run test:screenshot-queue
 ```
 

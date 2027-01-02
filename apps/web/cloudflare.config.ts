@@ -18,7 +18,7 @@ export default defineConfig(({ mode }) => ({
         simple: { limit: 5, period: 60 },
       }),
       // Accounts and the exports saved to them. The first deploy creates it, and
-      // its tables come from migrations/.
+        // its tables come from apps/web/migrations/.
       ACCOUNTS: bindings.d1({
         name: "osrskit-accounts",
         // The one on this computer, which `npm run db:local` adds the tables to.

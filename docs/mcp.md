@@ -40,7 +40,7 @@ In the default `auto` source mode, it picks whichever source has the newer conta
 Requires Node.js 24 and `npm ci` in the repository root.
 
 ```sh
-node src/mcp/local/main.ts --character "Iron Al"
+node apps/web/src/mcp/local/main.ts --character "Iron Al"
 ```
 
 ### Startup options
@@ -56,18 +56,18 @@ node src/mcp/local/main.ts --character "Iron Al"
 | `--api-token <token>`    | `OSRSKIT_TOKEN`        | —                           | Read-only personal API token (prefer setting via env var)       |
 | `--no-runeprofile`       | `OSRSKIT_RUNEPROFILE`  | `true`                      | Disable RuneProfile lookups (`false` / `0`)                     |
 
-> Invoke `node /absolute/path/to/osrskit/src/mcp/local/main.ts` directly in MCP client configs rather than `npm run mcp`, because `npm` prints a banner to `stdout` unless `--silent` is passed.
+> Invoke `node /absolute/path/to/osrskit/apps/web/src/mcp/local/main.ts` directly in MCP client configs rather than `npm run mcp`, because `npm` prints a banner to `stdout` unless `--silent` is passed.
 
 ## Test with MCP Inspector
 
 ```sh
-npx @modelcontextprotocol/inspector node src/mcp/local/main.ts --character "Iron Al"
+npx @modelcontextprotocol/inspector node apps/web/src/mcp/local/main.ts --character "Iron Al"
 ```
 
 To test offline against a single exported file without touching `~/.runelite`:
 
 ```sh
-npx @modelcontextprotocol/inspector node src/mcp/local/main.ts --export-file /path/to/storage.json --no-runeprofile
+npx @modelcontextprotocol/inspector node apps/web/src/mcp/local/main.ts --export-file /path/to/storage.json --no-runeprofile
 ```
 
 ## Configure an MCP client
@@ -80,7 +80,7 @@ Example `mcpServers` entry with a default character:
     "osrskit": {
       "command": "node",
       "args": [
-        "/absolute/path/to/osrskit/src/mcp/local/main.ts",
+        "/absolute/path/to/osrskit/apps/web/src/mcp/local/main.ts",
         "--character",
         "Iron Al"
       ]
@@ -96,7 +96,7 @@ Or using environment variables:
   "mcpServers": {
     "osrskit": {
       "command": "node",
-      "args": ["/absolute/path/to/osrskit/src/mcp/local/main.ts"],
+      "args": ["/absolute/path/to/osrskit/apps/web/src/mcp/local/main.ts"],
       "env": {
         "OSRSKIT_CHARACTER": "Iron Al",
         "OSRSKIT_SOURCE": "auto",
@@ -109,7 +109,7 @@ Or using environment variables:
 
 ## Architecture
 
-- `src/mcp/source.ts` defines the transport-independent `AccountSource` boundary.
-- `src/mcp/queries.ts` implements pure storage, item search, storage-option, profile, and activity queries.
-- `src/mcp/server.ts` registers MCP tools on `McpServer` without assuming `stdio`, so the same tool layer can later be exposed over Streamable HTTP.
-- `src/mcp/local/` holds the read-only RuneLite file loader, startup config parser, and `stdio` entry point, decoupled from TanStack Start, Vite, React, and Cloudflare Workers.
+- `apps/web/src/mcp/source.ts` defines the transport-independent `AccountSource` boundary.
+- `apps/web/src/mcp/queries.ts` implements pure storage, item search, storage-option, profile, and activity queries.
+- `apps/web/src/mcp/server.ts` registers MCP tools on `McpServer` without assuming `stdio`, so the same tool layer can later be exposed over Streamable HTTP.
+- `apps/web/src/mcp/local/` holds the read-only RuneLite file loader, startup config parser, and `stdio` entry point, decoupled from TanStack Start, Vite, React, and Cloudflare Workers.

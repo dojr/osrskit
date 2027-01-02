@@ -15,7 +15,7 @@ import {
 import { createServer } from "node:http";
 import { SourceMap } from "node:module";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { promisify, stripVTControlCharacters } from "node:util";
@@ -24,7 +24,8 @@ import test from "node:test";
 import { chromium, firefox } from "playwright-core";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
-const bin = (name) => join(root, "node_modules", ".bin", name);
+const workspaceRoot = resolve(root, "../..");
+const bin = (name) => join(workspaceRoot, "node_modules", ".bin", name);
 const run = promisify(execFile);
 const database = "00000000-0000-4000-8000-000000000001";
 const secret = "s3cretMarker";
@@ -43,7 +44,11 @@ export function makeSite() {
     "cloudflare.config.ts",
   ])
     cpSync(join(root, path), join(site, path), { recursive: true });
-  symlinkSync(join(root, "node_modules"), join(site, "node_modules"), "dir");
+  symlinkSync(
+    join(workspaceRoot, "node_modules"),
+    join(site, "node_modules"),
+    "dir",
+  );
   cpSync(
     join(root, "test/fixtures/sentry-fault.tsx"),
     join(site, "src/routes/fault.tsx"),

@@ -12,7 +12,7 @@ It runs in the browser, with the character that is open in the Storage Log and w
 
 ## Using it
 
-Everything goes through `src/features/planner/planner.ts`, whether it is for a page, an MCP server or a model. `openPlanner` takes one export, what [RuneProfile](character.md) knows and the player's answers, such as their kills an hour. It gives back four functions. What goes in and comes out can be sent as JSON.
+Everything goes through `apps/web/src/features/planner/planner.ts`, whether it is for a page, an MCP server or a model. `openPlanner` takes one export, what [RuneProfile](character.md) knows and the player's answers, such as their kills an hour. It gives back four functions. What goes in and comes out can be sent as JSON.
 
 - `observed` lists every storage as the export has it, with when it was last seen. `known` is false for one that was never looked into, which is not the same as empty.
 - `suggest` takes a setup and works out a whole plan for it, with potions and a place for everything that is not in the setup. `questions` has each item that a player should say something about, where it would go and, if it is clear, what to do with it. `room` has how many slots are free for potions and food, now and once what they want to use up is gone. `prep` has how long that takes.
@@ -109,7 +109,7 @@ The time of a route is its prep, the grind and the time between trips. That last
 
 ## Facts
 
-These are beside it in `src/features/planner`.
+These are beside it in `apps/web/src/features/planner`.
 
 - `storage-rules.ts` has what an Ultimate Ironman can do with each storage, from the OSRS Wiki.
 - `grinds.ts` has a note for each grind: how to get there, what drops, what it needs, and short advice that the model reads. It is written from the wiki and corrected by players. Keep it right for any account.
@@ -120,9 +120,9 @@ These are beside it in `src/features/planner`.
 
 Other features use these too.
 
-- `src/shared/items.ts` looks items up in `item-facts.json`, which has what can be traded, stacked and worn, for every item. `npm run item-facts` updates it after a game update, with [item definitions from the game's files](https://chisel.weirdgloop.org/moid/) and the wiki's equipment slots. The levels to wear something are the ones in the game's files, which leave some out.
-- `src/features/storage/stash-sets.json` has every item that each STASH unit takes.
-- `src/features/storage/costume-sets.json` and `costume-singles.json` have the sets and the single items that the costume room takes.
-- `src/features/storage/dwms-saved.ts` reads what Dude, Where's My Stuff? has saved for every character in RuneLite's `$rsprofile--1.properties`, so that nothing has to be exported first. It also has deathpiles and how long they have left. `dwms-storages.json` has the order of the items for storages that only save quantities. Pets, bank tabs and Potion Storage are left out.
+- `apps/web/src/shared/items.ts` looks items up in `item-facts.json`, which has what can be traded, stacked and worn, for every item. `npm run item-facts` updates it after a game update, with [item definitions from the game's files](https://chisel.weirdgloop.org/moid/) and the wiki's equipment slots. The levels to wear something are the ones in the game's files, which leave some out.
+- `apps/web/src/features/storage/stash-sets.json` has every item that each STASH unit takes.
+- `apps/web/src/features/storage/costume-sets.json` and `costume-singles.json` have the sets and the single items that the costume room takes.
+- `apps/web/src/features/storage/dwms-saved.ts` reads what Dude, Where's My Stuff? has saved for every character in RuneLite's `$rsprofile--1.properties`, so that nothing has to be exported first. It also has deathpiles and how long they have left. `dwms-storages.json` has the order of the items for storages that only save quantities. Pets, bank tabs and Potion Storage are left out.
 
 `npm test` tests all of it with invented characters. The repository is public, so keep real ones out of tests and notes.

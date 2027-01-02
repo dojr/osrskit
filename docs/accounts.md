@@ -8,9 +8,9 @@ A character who changes their name in the game shows up as someone new. **New na
 
 What a player tells the [planner](planner.md#answers) about a character is kept with their export. It moves along with a new name, and **Remove** deletes it. **Local MCP access**, in **Account**, creates up to five read-only personal API tokens so the [local MCP server](mcp.md) can read saved planner answers from `GET /api/planner/answers?character=<name>`. Only the SHA-256 hash of each token is kept in the database, each secret is shown once, and revoking one stops it right away.
 
-Accounts are kept in a D1 database, the `ACCOUNTS` binding in `cloudflare.config.ts`, with its tables in `migrations`. It has Discord's user ID and display name, the characters with their old names, exports and answers for the planner, and hashes of the session tokens and personal API tokens. [Screenshots](screenshots.md) and the links for [Dink](dink.md) have their own tables, and their pictures are in a bucket. Discord is only asked for `identify`, and its own token is dropped after reading those two. Sessions last 90 days, in a cookie that scripts and other sites cannot use. TanStack Start refuses calls to the server from other origins by default.
+Accounts are kept in a D1 database, the `ACCOUNTS` binding in `apps/web/cloudflare.config.ts`, with its tables in `apps/web/migrations`. It has Discord's user ID and display name, the characters with their old names, exports and answers for the planner, and hashes of the session tokens and personal API tokens. [Screenshots](screenshots.md) and the links for [Dink](dink.md) have their own tables, and their pictures are in a bucket. Discord is only asked for `identify`, and its own token is dropped after reading those two. Sessions last 90 days, in a cookie that scripts and other sites cannot use. TanStack Start refuses calls to the server from other origins by default.
 
-`src/features/account/account.server.ts` logs in and stores, `src/features/account/account.ts` keeps the browser and the account the same, with the rules for that in `src/features/account/account-sync.ts`, and `src/features/account/account-dialog.tsx` is the dialog.
+`apps/web/src/features/account/account.server.ts` logs in and stores, `apps/web/src/features/account/account.ts` keeps the browser and the account the same, with the rules for that in `apps/web/src/features/account/account-sync.ts`, and `apps/web/src/features/account/account-dialog.tsx` is the dialog.
 
 ## Setup
 
@@ -21,7 +21,7 @@ https://osrskit.diarrhea.dev/auth/callback
 http://localhost:5174/auth/callback
 ```
 
-For local development, put both in `.dev.vars`, which Git ignores, and create the tables. The database is in `.cloudflare/state`. The preview has its own without tables, so accounts only work in the development server.
+For local development, put both in `apps/web/.dev.vars`, which Git ignores, and create the tables. The database is in `apps/web/.cloudflare/state`. The preview has its own without tables, so accounts only work in the development server.
 
 ```sh
 DISCORD_CLIENT_ID=...
@@ -39,4 +39,4 @@ npx cf d1 list --name osrskit-accounts
 npx cf d1 migrations apply <id>
 ```
 
-Run the last command again whenever `migrations` has a new file, before deploying the code that needs it.
+Run the last command again whenever `apps/web/migrations` has a new file, before deploying the code that needs it.
