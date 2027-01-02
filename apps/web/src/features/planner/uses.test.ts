@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { items } from "../../shared/items.ts";
+import { items } from "@osrskit/game-data/items";
 import type { AccountFacts } from "./account-facts.ts";
 import { openPatches, patches } from "./patches.ts";
 import data from "./prep-facts.json" with { type: "json" };

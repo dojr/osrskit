@@ -8,7 +8,7 @@ import {
 import type { Item } from "../storage/data";
 import type { Export } from "../storage/export-file";
 import { alreadyStored } from "../storage/house-sets.ts";
-import type { ItemBook } from "../../shared/item-facts.ts";
+import type { ItemBook } from "@osrskit/game-data/item-facts";
 import { isStashUnit } from "../storage/stash-sets.ts";
 
 /** Some of an item. A noted one has the ID of its note. */

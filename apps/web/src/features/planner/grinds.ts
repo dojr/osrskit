@@ -5,7 +5,7 @@
  * from what players corrected. The numbers are for the code. The advice is what
  * the model gets to read, so it has to be short, and right for any account.
  */
-import type { Skill } from "../../shared/item-facts.ts";
+import type { Skill } from "@osrskit/game-data/item-facts";
 import type { Activity } from "./check.ts";
 
 type Common = {

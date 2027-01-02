@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { identityFixtures } from "../../../../../packages/core/test/identity-fixtures.ts";
 import { hasDwms, parseDwmsSaved } from "./dwms-saved.ts";
-import { items } from "../../shared/items.ts";
+import { items } from "@osrskit/game-data/items";
 
 const seen = 1767225600000; // 2026-01-01T00:00:00Z
 

@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import { Button } from "@/components/ui/button";
-import { items } from "../../shared/items";
+import { items } from "@osrskit/game-data/items";
 import { PaneHeading, tabClass } from "../../shared/shell";
 import { localDay, useNow } from "../../shared/time";
 import { showAccount } from "../account/account";

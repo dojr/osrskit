@@ -1,5 +1,5 @@
 /** Ways to use an item up: how long each takes, and what comes of it. */
-import { skills, type ItemBook, type Skill } from "../../shared/item-facts.ts";
+import { skills, type ItemBook, type Skill } from "@osrskit/game-data/item-facts";
 import { unmet, type AccountFacts, type Needs } from "./account-facts.ts";
 import { openPatches } from "./patches.ts";
 import data from "./prep-facts.json" with { type: "json" };

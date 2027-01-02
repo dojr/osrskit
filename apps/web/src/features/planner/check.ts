@@ -7,7 +7,7 @@ import {
   alreadyStored,
   takesCostume,
 } from "../storage/house-sets.ts";
-import type { ItemBook, WornSlot } from "../../shared/item-facts.ts";
+import type { ItemBook, WornSlot } from "@osrskit/game-data/item-facts";
 import type { Item } from "../storage/data";
 import { stashLabel } from "../storage/stash.ts";
 import { unmet, type AccountFacts, type Needs } from "./account-facts.ts";

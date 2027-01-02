@@ -2,8 +2,8 @@
  * Estimates how many a player kills in an hour, from their gear and what they
  * answered. It is apart from the planner, as the wiki's calculator is large.
  */
-import type { ItemBook } from "../../shared/item-facts.ts";
-import { items as allItems } from "../../shared/items.ts";
+import type { ItemBook } from "@osrskit/game-data/item-facts";
+import { items as allItems } from "@osrskit/game-data/items";
 import { unmet, type AccountFacts, type Needs } from "./account-facts.ts";
 import type { Answers } from "./answers.ts";
 import {

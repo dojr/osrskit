@@ -1,0 +1,16 @@
+{
+  "name": "@osrskit/game-data",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./items": "./src/items.ts",
+    "./item-facts": "./src/item-facts.ts"
+  },
+  "scripts": {
+    "item-facts": "node scripts/update-item-facts.ts",
+    "test": "node --test \"test/**/*.test.ts\"",
+    "lint": "oxlint --config ../../apps/web/.oxlintrc.json --type-aware --deny-warnings src scripts test",
+    "check": "tsc --noEmit && npm run lint && npm test"
+  }
+}

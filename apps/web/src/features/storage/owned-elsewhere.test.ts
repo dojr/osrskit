@@ -4,7 +4,7 @@ import type { Item, StorageInfo } from "./data.ts";
 import { ownedElsewhere, stashUnits } from "./owned-elsewhere.ts";
 import { stashLabel } from "./stash.ts";
 import { stashSlots } from "./stash-sets.ts";
-import { items } from "../../shared/items.ts";
+import { items } from "@osrskit/game-data/items";
 import notes from "./stash-notes.json" with { type: "json" };
 
 const row = (

@@ -3,7 +3,7 @@
  * translates: what is worn and drunk goes in by the names and IDs the rest of
  * the planner uses, and the chance of every hit comes out.
  */
-import type { Skill } from "../../shared/item-facts.ts";
+import type { Skill } from "@osrskit/game-data/item-facts";
 import type { Style } from "./supplies.ts";
 import {
   availableEquipment,

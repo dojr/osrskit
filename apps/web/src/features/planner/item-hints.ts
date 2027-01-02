@@ -1,5 +1,5 @@
 /** What can be said about an item that a player still carries, for the survey. */
-import type { ItemBook } from "../../shared/item-facts.ts";
+import type { ItemBook } from "@osrskit/game-data/item-facts";
 import type { ItemPlan } from "./answers.ts";
 import { easyToReplace, ghostStorage, worthCarrying } from "./storage-rules.ts";
 import { isSpare, stacksIn, type Storages } from "./storages.ts";

@@ -120,7 +120,8 @@ These are beside it in `apps/web/src/features/planner`.
 
 Other features use these too.
 
-- `apps/web/src/shared/items.ts` looks items up in `item-facts.json`, which has what can be traded, stacked and worn, for every item. `npm run item-facts` updates it after a game update, with [item definitions from the game's files](https://chisel.weirdgloop.org/moid/) and the wiki's equipment slots. The levels to wear something are the ones in the game's files, which leave some out.
+- `packages/game-data/src/items.ts` looks items up in `item-facts.json`, which has what can be traded, stacked and worn, for every item. `npm run item-facts` updates it after a game update, with [item definitions from the game's files](https://chisel.weirdgloop.org/moid/) and the wiki's equipment slots. The levels to wear something are the ones in the game's files, which leave some out.
+  `@osrskit/game-data/items` includes the full dataset; `@osrskit/game-data/item-facts` has only the reader, types and skills.
 - `apps/web/src/features/storage/stash-sets.json` has every item that each STASH unit takes.
 - `apps/web/src/features/storage/costume-sets.json` and `costume-singles.json` have the sets and the single items that the costume room takes.
 - `apps/web/src/features/storage/dwms-saved.ts` reads what Dude, Where's My Stuff? has saved for every character in RuneLite's `$rsprofile--1.properties`, so that nothing has to be exported first. It also has deathpiles and how long they have left. `dwms-storages.json` has the order of the items for storages that only save quantities. Pets, bank tabs and Potion Storage are left out.

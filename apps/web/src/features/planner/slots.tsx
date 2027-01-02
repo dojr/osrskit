@@ -1,5 +1,5 @@
 import { ItemSlot } from "@/components/ui/item-slot";
-import { items } from "../../shared/items";
+import { items } from "@osrskit/game-data/items";
 import { fmt, Sprite } from "../storage/storage";
 import type { Answers } from "./answers";
 import type { Observed, Suggested } from "./planner";

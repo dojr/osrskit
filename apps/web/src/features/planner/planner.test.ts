@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import type { Export } from "../storage/export-file";
-import { items } from "../../shared/items.ts";
+import { items } from "@osrskit/game-data/items";
 import { xpForLevel } from "../character/character.ts";
 import type { AccountFacts } from "./account-facts.ts";
 import { withChanges } from "./answers.ts";
@@ -625,7 +625,7 @@ test("says so if levels and quests could not be checked", () => {
   assert.deepEqual(codes(steps[0].problems), ["quest"]);
 });
 
-test("needs nothing that only a browser, a page or a server has", () => {
+test("needs no browser, page or server-only dependencies", () => {
   const packages = new Set<string>();
   const seen = new Set<string>();
   const follow = (file: URL) => {
@@ -647,7 +647,12 @@ test("needs nothing that only a browser, a page or a server has", () => {
   for (const name of ["planner.ts", "tormented-demons.ts", "account-facts.ts"])
     follow(new URL(name, import.meta.url));
   assert.ok(seen.size > 10);
-  assert.deepEqual([...packages], ["zod", "@osrskit/core"]);
+  assert.deepEqual([...packages].sort(), [
+    "@osrskit/core",
+    "@osrskit/game-data/item-facts",
+    "@osrskit/game-data/items",
+    "zod",
+  ]);
 });
 
 test("counts what is made of something as well once it is used up", () => {

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { items } from "./items.ts";
+import { items } from "@osrskit/game-data/items";
 
 test("knows what can be traded, stacked and worn", () => {
   assert.deepEqual(items.get(4151), {
@@ -33,6 +33,7 @@ test("finds the item of a note", () => {
 
 test("does not make up items", () => {
   assert.equal(items.get(-1), undefined);
+  assert.equal(items.get(99999999), undefined);
   assert.equal(items.find("Sword of a thousand tests"), undefined);
 });
 

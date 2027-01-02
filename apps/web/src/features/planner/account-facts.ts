@@ -1,4 +1,4 @@
-import type { Skill } from "../../shared/item-facts.ts";
+import type { Skill } from "@osrskit/game-data/item-facts";
 import {
   diaryTierDone,
   diaryTiers,

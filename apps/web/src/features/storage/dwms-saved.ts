@@ -7,7 +7,7 @@
  */
 import storages from "./dwms-storages.json" with { type: "json" };
 import type { Export } from "./export-file";
-import type { ItemBook } from "../../shared/item-facts.ts";
+import type { ItemBook } from "@osrskit/game-data/item-facts";
 import { profileMode, readProfileFile } from "../../shared/runelite-profile.ts";
 
 type Container = Export["containers"][number];

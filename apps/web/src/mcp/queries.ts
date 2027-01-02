@@ -36,8 +36,8 @@ import {
 import type { Boat, Export } from "../features/storage/export-file.ts";
 import { alreadyStored, takesCostume } from "../features/storage/house-sets.ts";
 import { stashLabel } from "../features/storage/stash.ts";
-import type { ItemBook, ItemFacts } from "../shared/item-facts.ts";
-import { items as defaultItems } from "../shared/items.ts";
+import type { ItemBook, ItemFacts } from "@osrskit/game-data/item-facts";
+import { items as defaultItems } from "@osrskit/game-data/items";
 import type {
   AccountSnapshot,
   AnswersLookup,

@@ -43,7 +43,7 @@ export const wornSlots = [
 ] as const;
 export type WornSlot = (typeof wornSlots)[number];
 
-/** What src/shared/item-facts.json has, written by scripts/update-item-facts.ts. */
+/** What item-facts.json has, written by scripts/update-item-facts.ts. */
 export type ItemData = {
   updated: string;
   /** IDs of notes, each with the item it is for. */

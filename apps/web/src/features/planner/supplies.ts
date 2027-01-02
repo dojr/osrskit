@@ -10,7 +10,7 @@
  * https://oldschool.runescape.wiki/w/Chugging_barrel
  * https://oldschool.runescape.wiki/w/Bluefin
  */
-import type { ItemBook } from "../../shared/item-facts.ts";
+import type { ItemBook } from "@osrskit/game-data/item-facts";
 import type { Stack, Storages } from "./storages.ts";
 
 export const styles = ["melee", "ranged", "magic"] as const;
