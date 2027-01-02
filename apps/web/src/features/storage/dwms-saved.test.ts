@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { identityFixtures } from "../../../../../packages/core/test/identity-fixtures.ts";
 import { hasDwms, parseDwmsSaved } from "./dwms-saved.ts";
 import { items } from "../../shared/items.ts";
 
@@ -44,6 +45,33 @@ test("finds characters and what kind they are", () => {
   );
   assert.ok(!hasDwms(file([])));
   assert.deepEqual(parseDwmsSaved(file([]), items), []);
+});
+
+test("keeps signed account hashes, special modes, and missing display names", () => {
+  const { special, unnamed } = identityFixtures;
+  const text = [
+    "#RuneLite configuration",
+    "rsprofile.rsprofile.special.accountHash=" + special.accountHash,
+    "rsprofile.rsprofile.special.displayName=" + special.name,
+    "rsprofile.rsprofile.special.type=" + special.profileType,
+    "dudewheresmystuff.rsprofile.special.carryable.inventory=",
+    "rsprofile.rsprofile.unnamed.accountHash=" + unnamed.accountHash,
+    "rsprofile.rsprofile.unnamed.type=STANDARD",
+    "dudewheresmystuff.rsprofile.unnamed.carryable.inventory=",
+  ].join("\n");
+
+  const saved = parseDwmsSaved(text, items);
+  assert.deepEqual(
+    saved.map(({ accountHash, export: { character, mode } }) => [
+      accountHash,
+      character,
+      mode,
+    ]),
+    [
+      [special.accountHash, special.name, special.mode],
+      [unnamed.accountHash, undefined, undefined],
+    ],
+  );
 });
 
 test("reads lists of items, and joins what does not stack", () => {

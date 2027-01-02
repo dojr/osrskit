@@ -647,7 +647,7 @@ test("needs nothing that only a browser, a page or a server has", () => {
   for (const name of ["planner.ts", "tormented-demons.ts", "account-facts.ts"])
     follow(new URL(name, import.meta.url));
   assert.ok(seen.size > 10);
-  assert.deepEqual([...packages], ["zod"]);
+  assert.deepEqual([...packages], ["zod", "@osrskit/core"]);
 });
 
 test("counts what is made of something as well once it is used up", () => {

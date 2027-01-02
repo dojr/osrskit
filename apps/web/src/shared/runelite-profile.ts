@@ -1,30 +1,17 @@
+import type { GameProfile } from "@osrskit/core";
+
+export { profileMode, type GameProfile } from "@osrskit/core";
+
 /**
  * Reads what a plugin keeps for each character in RuneLite's own profile file,
  * $rsprofile--1.properties.
  */
-
-/** A character in one kind of game, such as the main one or a league. */
-export type GameProfile = {
-  accountHash: string;
-  displayName?: string;
-  /** What RuneLite calls the kind of game. */
-  type: string;
-};
 
 /** Undoes the escapes in a Java properties file. */
 const unescape = (text: string) =>
   text.replace(/\\(?:u([0-9a-f]{4})|(.))/gi, (_, code, char) =>
     code ? String.fromCharCode(parseInt(code, 16)) : char,
   );
-
-/** The special worlds a profile is from, or nothing for the main game. */
-export const profileMode = ({ type }: GameProfile) =>
-  type === "STANDARD"
-    ? undefined
-    : type
-        .toLowerCase()
-        .replaceAll("_", " ")
-        .replace(/\b\w/g, (letter) => letter.toUpperCase());
 
 /**
  * Finds the characters and what one plugin saved for them. The file also holds

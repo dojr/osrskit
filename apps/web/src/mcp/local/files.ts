@@ -1,5 +1,6 @@
 import { readdir, readFile as nodeReadFile, stat } from "node:fs/promises";
 import { join } from "node:path";
+import { characterName, nameKey } from "@osrskit/core";
 import { z } from "zod";
 import { isPlayerName } from "../../features/character/hiscores.ts";
 import { fetchRuneProfile } from "../../features/character/runeprofile-api.ts";
@@ -10,7 +11,6 @@ import {
   readExport,
   type Export,
 } from "../../features/storage/export-file.ts";
-import { characterName, nameKey } from "../../features/storage/players.ts";
 import type { ItemBook } from "../../shared/item-facts.ts";
 import { items as defaultItems } from "../../shared/items.ts";
 import {
