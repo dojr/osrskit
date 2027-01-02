@@ -77,4 +77,4 @@ Created using intellectual property belonging to Jagex Limited under the terms o
 
 ## License
 
-The code is under the [GNU General Public License, version 3](LICENSE) or later. That does not cover the game's artwork and names, which belong to Jagex, or what [`public/licenses.txt`](public/licenses.txt) lists under other licenses, such as the lists adapted from the OSRS Wiki.
+The code is under the [GNU General Public License, version 3](LICENSE) or later. That does not cover the game's artwork and names, which belong to Jagex, or what [`apps/web/public/licenses.txt`](apps/web/public/licenses.txt) lists under other licenses, such as the lists adapted from the OSRS Wiki.

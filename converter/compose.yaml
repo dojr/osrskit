@@ -2,7 +2,9 @@ name: osrskit-converter
 services:
   converter:
     container_name: osrskit-converter
-    build: .
+    build:
+      context: ..
+      dockerfile: converter/Dockerfile
     init: true
     restart: unless-stopped
     environment:

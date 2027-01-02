@@ -140,7 +140,7 @@ export function parseLocalConfig(
 export const localConfigUsage = `OSRSKit local read-only MCP server (stdio)
 
 Usage:
-  node src/mcp/local/main.ts [options]
+  node apps/web/src/mcp/local/main.ts [options]
 
 Options:
   -c, --character <name>       Default character name (env: OSRSKIT_CHARACTER)

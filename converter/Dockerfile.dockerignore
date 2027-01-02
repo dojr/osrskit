@@ -1,0 +1,7 @@
+# The converter builds from the repository root. Keep local keys and app data out.
+**
+!package.json
+!package-lock.json
+!apps/web/package.json
+!converter/package.json
+!converter/converter.js

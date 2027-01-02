@@ -11,14 +11,15 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { promisify, stripVTControlCharacters } from "node:util";
 import test from "node:test";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
-const cf = join(root, "node_modules", ".bin", "cf");
+const workspaceRoot = resolve(root, "../..");
+const cf = join(workspaceRoot, "node_modules", ".bin", "cf");
 const database = "00000000-0000-4000-8000-000000000001";
 const keys = ["queue-test-one", "queue-test-two"];
 const future = Date.UTC(2100, 0, 1);
@@ -39,14 +40,17 @@ test("converter queue on local D1", { timeout: 90_000 }, async (t) => {
     "public",
     "migrations",
     "package.json",
-    "package-lock.json",
     "tsconfig.json",
     "vite.config.ts",
     "cloudflare.config.ts",
   ]) {
     cpSync(join(root, path), join(fixture, path), { recursive: true });
   }
-  symlinkSync(join(root, "node_modules"), join(fixture, "node_modules"), "dir");
+  symlinkSync(
+    join(workspaceRoot, "node_modules"),
+    join(fixture, "node_modules"),
+    "dir",
+  );
 
   // Vite's Cloudflare plugin normally proxies the AI binding to Cloudflare.
   // Keep the bindings and Vite's dependency cache inside the disposable setup.
@@ -320,14 +324,18 @@ test("converter queue on local D1", { timeout: 90_000 }, async (t) => {
 
         const keyPath = join(fixture, "converter-key");
         writeFileSync(keyPath, keys[0]);
-        const converter = fork(join(root, "converter", "converter.js"), [], {
-          execArgv: [
-            "--import",
-            join(root, "test", "converter-poll-probe.mjs"),
-          ],
-          env: { ...process.env, OSRSKIT_URL: origin, KEY_FILE: keyPath },
-          stdio: ["ignore", "pipe", "pipe", "ipc"],
-        });
+        const converter = fork(
+          join(workspaceRoot, "converter", "converter.js"),
+          [],
+          {
+            execArgv: [
+              "--import",
+              join(root, "test", "converter-poll-probe.mjs"),
+            ],
+            env: { ...process.env, OSRSKIT_URL: origin, KEY_FILE: keyPath },
+            stdio: ["ignore", "pipe", "pipe", "ipc"],
+          },
+        );
         const exited = once(converter, "exit");
         t.after(async () => {
           converter.kill();

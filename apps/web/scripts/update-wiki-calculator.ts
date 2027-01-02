@@ -124,7 +124,7 @@ try {
     resolve: {
       alias: { "@": join(folder, "src") },
       // It uses our d3-array, as nothing is installed in the copy.
-      modules: [fileURLToPath(new URL("../node_modules", import.meta.url))],
+      modules: [fileURLToPath(new URL("../../../node_modules", import.meta.url))],
     },
     onLog(level, log) {
       if (level === "warn") throw Error(log.message);
