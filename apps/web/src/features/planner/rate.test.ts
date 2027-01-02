@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { Skill } from "../../shared/item-facts.ts";
-import { items } from "../../shared/items.ts";
+import type { Skill } from "@osrskit/game-data/item-facts";
+import { items } from "@osrskit/game-data/items";
 import type { AccountFacts } from "./account-facts.ts";
 import type { Answers } from "./answers.ts";
 import { openPlanner, setupSchema } from "./planner.ts";

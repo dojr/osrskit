@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { items } from "../../shared/items.ts";
+import { items } from "@osrskit/game-data/items";
 import { type Activity } from "./check.ts";
 import { pack } from "./pack.ts";
 import { readStorages, type Stack, type Storages } from "./storages.ts";

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { grinds, killsFor } from "./grinds.ts";
-import { items } from "../../shared/items.ts";
+import { items } from "@osrskit/game-data/items";
 
 test("only names things that exist, with numbers that can be right", () => {
   for (const [name, grind] of Object.entries(grinds)) {

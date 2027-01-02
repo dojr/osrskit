@@ -9,7 +9,7 @@ import {
   type Loadout,
 } from "./damage.ts";
 import { grinds } from "./grinds.ts";
-import { items } from "../../shared/items.ts";
+import { items } from "@osrskit/game-data/items";
 import { boosts, type Style } from "./supplies.ts";
 import { killsAnHour, secondsToKill } from "./tormented-demons.ts";
 

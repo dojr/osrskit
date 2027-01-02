@@ -11,7 +11,7 @@
  * https://oldschool.runescape.wiki/w/Horn_of_Plenty
  * https://oldschool.runescape.wiki/w/Accursed_sceptre
  */
-import type { ItemBook, ItemFacts } from "../../shared/item-facts.ts";
+import type { ItemBook, ItemFacts } from "@osrskit/game-data/item-facts";
 
 export const inventorySize = 28;
 export const bagSize = 28;

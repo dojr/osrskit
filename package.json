@@ -7,7 +7,8 @@
   "workspaces": [
     "apps/web",
     "converter",
-    "packages/core"
+    "packages/core",
+    "packages/game-data"
   ],
   "scripts": {
     "dev": "npm run dev --workspace @osrskit/web --",
@@ -16,15 +17,15 @@
     "preview": "npm run preview --workspace @osrskit/web --",
     "preview:sentry": "npm run preview:sentry --workspace @osrskit/web --",
     "deploy": "npm run deploy --workspace @osrskit/web --",
-    "item-facts": "npm run item-facts --workspace @osrskit/web --",
+    "item-facts": "npm run item-facts --workspace @osrskit/game-data --",
     "prep-facts": "npm run prep-facts --workspace @osrskit/web --",
     "wiki-calculator": "npm run wiki-calculator --workspace @osrskit/web --",
     "converter:key": "npm run key --workspace osrskit-converter --",
     "mcp": "node apps/web/src/mcp/local/main.ts",
-    "test": "npm run test --workspace @osrskit/core -- && npm run test --workspace @osrskit/web --",
+    "test": "npm run test --workspace @osrskit/core -- && npm run test --workspace @osrskit/game-data -- && npm run test --workspace @osrskit/web --",
     "test:sentry": "npm run test:sentry --workspace @osrskit/web --",
     "test:screenshot-queue": "npm run test:screenshot-queue --workspace @osrskit/web --",
-    "lint": "npm run lint --workspace @osrskit/core -- && npm run lint --workspace @osrskit/web --",
-    "check": "npm run check --workspace @osrskit/core -- && npm run check --workspace @osrskit/web --"
+    "lint": "npm run lint --workspace @osrskit/core -- && npm run lint --workspace @osrskit/game-data -- && npm run lint --workspace @osrskit/web --",
+    "check": "npm run check --workspace @osrskit/core -- && npm run check --workspace @osrskit/game-data -- && npm run check --workspace @osrskit/web --"
   }
 }

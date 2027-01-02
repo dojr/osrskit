@@ -5,8 +5,8 @@
  */
 import { writeFileSync } from "node:fs";
 import type { PrepData } from "../src/features/planner/uses.ts";
-import { skills, type Skill } from "../src/shared/item-facts.ts";
-import { items } from "../src/shared/items.ts";
+import { skills, type Skill } from "@osrskit/game-data/item-facts";
+import { items } from "@osrskit/game-data/items";
 
 const wiki = "https://oldschool.runescape.wiki/api.php?";
 const headers = { "User-Agent": "item-value-lookup" };

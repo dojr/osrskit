@@ -8,8 +8,8 @@ import {
   planSchema,
   setupSchema,
 } from "../features/planner/planner.ts";
-import type { ItemBook } from "../shared/item-facts.ts";
-import { items as defaultItems } from "../shared/items.ts";
+import type { ItemBook } from "@osrskit/game-data/item-facts";
+import { items as defaultItems } from "@osrskit/game-data/items";
 import {
   findStorageOptions,
   formatSavedAnswers,

@@ -8,8 +8,8 @@
 import { z } from "zod";
 import type { Export } from "../storage/export-file";
 import { stashLabel } from "../storage/stash.ts";
-import type { ItemBook, Skill } from "../../shared/item-facts.ts";
-import { items as allItems } from "../../shared/items.ts";
+import type { ItemBook, Skill } from "@osrskit/game-data/item-facts";
+import { items as allItems } from "@osrskit/game-data/items";
 import { levelForXp, xpForLevel } from "../character/character.ts";
 import { unmet, withExperience, type AccountFacts } from "./account-facts.ts";
 import type { Answers, ItemPlan } from "./answers.ts";

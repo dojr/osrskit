@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { items } from "../../shared/items.ts";
+import { items } from "@osrskit/game-data/items";
 import { xpForLevel } from "../character/character.ts";
 import type { AccountFacts } from "./account-facts.ts";
 import type { Answers } from "./answers.ts";

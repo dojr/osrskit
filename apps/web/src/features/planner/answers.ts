@@ -1,6 +1,6 @@
 /** What only the player knows, and how each answer is kept in an account. */
 import { z } from "zod";
-import { wornSlots } from "../../shared/item-facts.ts";
+import { wornSlots } from "@osrskit/game-data/item-facts";
 import { grindNames, isGrind } from "./grinds.ts";
 import { inventorySize } from "./storage-rules.ts";
 import { styles } from "./supplies.ts";

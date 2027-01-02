@@ -2,8 +2,8 @@
  * Compares starting a grind right away with using things up first. It only puts
  * together what the planner works out, so every route is a checked plan.
  */
-import type { ItemBook, Skill } from "../../shared/item-facts.ts";
-import { items as allItems } from "../../shared/items.ts";
+import type { ItemBook, Skill } from "@osrskit/game-data/item-facts";
+import { items as allItems } from "@osrskit/game-data/items";
 import type { AccountFacts } from "./account-facts.ts";
 import type { Answers } from "./answers.ts";
 import { prayerBonus } from "./damage.ts";

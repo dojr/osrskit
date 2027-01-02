@@ -1,6 +1,6 @@
 /** Works out where an Ultimate Ironman's items go for an activity. */
 import { incompletePieces, completableSets } from "../storage/house-sets.ts";
-import type { WornSlot } from "../../shared/item-facts.ts";
+import type { WornSlot } from "@osrskit/game-data/item-facts";
 import { fillStash, stashUnits } from "../storage/stash-sets.ts";
 import {
   bagSize,

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { AccountFacts } from "./account-facts.ts";
 import type { Export } from "../storage/export-file";
-import { items } from "../../shared/items.ts";
+import { items } from "@osrskit/game-data/items";
 import { checkStep, type Activity, type Move } from "./check.ts";
 import { homesFor, pack, packAndStore } from "./pack.ts";
 import { readStorages, type Stack } from "./storages.ts";
