@@ -2,11 +2,13 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   characterOf,
+  findPlayer,
   ownerOf,
   playerLabels,
   withCharacter,
   type Owned,
 } from "./players.ts";
+import { identityFixtures } from "../../../../../packages/core/test/identity-fixtures.ts";
 
 const file = (character?: string, items = 0) =>
   JSON.stringify({ version: 1, character, containers: [], items });
@@ -49,20 +51,31 @@ test("a name typed in is saved in the file's text", () => {
 });
 
 test("keeps a character's special worlds apart", () => {
+  const { label, mode, name } = identityFixtures.special;
   const deadman = JSON.stringify({
-    ...JSON.parse(file("Main")),
-    mode: "Deadman",
+    ...JSON.parse(file(name)),
+    mode,
   });
-  assert.equal(characterOf(deadman), "Main (Deadman)");
+  assert.equal(characterOf(deadman), label);
   const [main, other] = [
-    plugin("Main"),
-    { name: "Main (Deadman)", text: deadman },
+    plugin(name),
+    { name: label, text: deadman },
   ];
   assert.equal(ownerOf([main], deadman, main), undefined);
   assert.equal(ownerOf([main, other], deadman), other);
-  assert.equal(ownerOf([main, other], file("Main"), other), main);
+  assert.equal(ownerOf([main, other], file(name), other), main);
   // It says so itself, so that is not written into it again.
-  assert.equal(withCharacter(deadman, "Main (Deadman)"), deadman);
+  assert.equal(withCharacter(deadman, label), deadman);
+});
+
+test("matches linked players using case and underscore aliases", () => {
+  const { alias, name, uppercaseAlias } = identityFixtures.named;
+  const player = plugin(name);
+  assert.equal(findPlayer([player], alias), player);
+  assert.equal(ownerOf([player], file(uppercaseAlias)), player);
+
+  const namelessFile = csv();
+  assert.equal(ownerOf([namelessFile], file(), namelessFile), namelessFile);
 });
 
 test("lists players by name, then those without one from oldest to newest", () => {

@@ -1,3 +1,7 @@
+import { characterName, nameKey } from "@osrskit/core";
+
+export { characterName, nameKey } from "@osrskit/core";
+
 /** What tells whose an open file is. */
 export type Owned = {
   /** From the file, or typed in for one that does not say. */
@@ -6,19 +10,6 @@ export type Owned = {
   nameless?: boolean;
   text: string;
 };
-
-/**
- * What an export's character is called here. They have other storages in special
- * worlds, so those are kept apart as another character, such as "Zezima
- * (Deadman)", which is what the plugin calls their folder too.
- */
-export const characterName = ({
-  character,
-  mode,
-}: {
-  character?: string;
-  mode?: string;
-}) => (character && mode ? `${character} (${mode})` : character || undefined);
 
 /** Whose storage.json this is, if it says so. */
 export const characterOf = (text: string) => characterName(JSON.parse(text));
@@ -30,10 +21,6 @@ export function withCharacter(text: string, name?: string) {
     ? JSON.stringify({ ...file, character: name })
     : text;
 }
-
-/** The same for every way to write a character's name, as the game sees it. */
-export const nameKey = (name: string) =>
-  name.trim().toLowerCase().replaceAll("_", " ");
 
 export const findPlayer = <T extends Pick<Owned, "name">>(
   players: T[],

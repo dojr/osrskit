@@ -1,4 +1,5 @@
 import { z } from "zod";
+export { splitCharacterMode } from "@osrskit/core";
 
 /** A character's RuneProfile data: levels, quests, diaries, combat achievements and collection log. */
 export type Profile = {
@@ -81,18 +82,6 @@ export type CollectionLog = {
   total?: number;
   tabs: { name: string; entries: LogEntry[] }[];
 };
-
-/**
- * Splits a storage export's character name from a special game mode suffix,
- * such as "Zezima (Deadman)".
- */
-export function splitCharacterMode(name: string): {
-  name: string;
-  mode?: string;
-} {
-  const match = /^(.+) \(([^)]+)\)$/.exec(name.trim());
-  return match ? { name: match[1], mode: match[2] } : { name: name.trim() };
-}
 
 // ---------- Reading RuneProfile responses ----------
 

@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { identityFixtures } from "../../../../../packages/core/test/identity-fixtures.ts";
 import type { Export } from "../../features/storage/export-file.ts";
 import { AccountLoadError } from "../source.ts";
 import { parseLocalConfig } from "./config.ts";
@@ -48,7 +49,7 @@ function makeProfileProperties(
   entries: {
     id: string;
     hash: string;
-    name: string;
+    name?: string;
     type?: string;
     settings: string[];
   }[],
@@ -56,7 +57,8 @@ function makeProfileProperties(
   const lines = ["#RuneLite configuration"];
   for (const { id, hash, name, type = "STANDARD", settings } of entries) {
     lines.push(`rsprofile.rsprofile.${id}.accountHash=${hash}`);
-    lines.push(`rsprofile.rsprofile.${id}.displayName=${name}`);
+    if (name !== undefined)
+      lines.push(`rsprofile.rsprofile.${id}.displayName=${name}`);
     lines.push(`rsprofile.rsprofile.${id}.type=${type}`);
     for (const setting of settings) {
       lines.push(`dudewheresmystuff.rsprofile.${id}.${setting}`);
@@ -157,6 +159,68 @@ test("loads DWMS saved data including deathpiles, timers, ultimate flag, and uno
       c.name.startsWith("Deathpile"),
     );
     assert.equal(pile?.deathpile?.minutesLeft, 45);
+  });
+});
+
+test("selects and reads shared identities from real local DWMS files", async () => {
+  await withTempDir(async (dir) => {
+    const profilesDir = join(dir, "profiles2");
+    await mkdir(profilesDir, { recursive: true });
+    const seen = Date.parse("2026-12-10T12:00:00.000Z");
+    const { named, profileModes, special, unnamed } = identityFixtures;
+    await writeFile(
+      join(profilesDir, "$rsprofile--1.properties"),
+      makeProfileProperties([
+        {
+          id: "standard",
+          hash: named.accountHash,
+          name: named.name,
+          type: profileModes.standardType,
+          settings: [`carryable.inventory=${seen};385x2`],
+        },
+        {
+          id: "special",
+          hash: special.accountHash,
+          name: special.name,
+          type: special.profileType,
+          settings: [`carryable.inventory=${seen};4151x1`],
+        },
+        {
+          id: "unnamed",
+          hash: unnamed.accountHash,
+          settings: [`carryable.inventory=${seen};995x50`],
+        },
+      ]),
+    );
+
+    const source = createLocalAccountSource({
+      runeliteDir: dir,
+      source: "dwms",
+      runeProfile: false,
+    });
+
+    const main = await source.loadAccount({ character: named.alias });
+    assert.equal(main.meta.character, named.name);
+    assert.equal(main.meta.mode, undefined);
+    assert.deepEqual(
+      main.export.containers[0].items.map(({ id, quantity }) => [id, quantity]),
+      [[385, 2]],
+    );
+
+    const deadman = await source.loadAccount({ character: special.alias });
+    assert.equal(deadman.meta.character, special.label);
+    assert.equal(deadman.meta.mode, special.mode);
+    assert.deepEqual(
+      deadman.export.containers[0].items.map(({ id, quantity }) => [id, quantity]),
+      [[4151, 1]],
+    );
+
+    const noName = await source.loadAccount({ character: unnamed.label });
+    assert.equal(noName.meta.character, unnamed.label);
+    assert.deepEqual(
+      noName.export.containers[0].items.map(({ id, quantity }) => [id, quantity]),
+      [[995, 50]],
+    );
   });
 });
 
