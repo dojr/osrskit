@@ -2,6 +2,10 @@
 
 Use Node 24 and npm. Before changing accounts, uploads, deployment or Sentry, read its page in `docs/`, which the README lists. Put feature details there and keep the README short. The production target is Cloudflare Workers with the Vite plugin. Use local bindings for checks. Deployment is a separate operation.
 
+## Issue implementation
+
+When leading an issue, Codex defines the scope, architecture and acceptance criteria. Unless the user directs otherwise, delegate implementation and testing to GPT-6 Luna through OpenCode (`openrouter/openai/gpt-6-luna`). Send review findings back to Luna for fixes. Codex reviews the diff, independently verifies the result and manages the PR. If Luna is unavailable, ask before switching models.
+
 ## Follow the data
 
 - Trace routes through their loaders, query options, server functions and raw HTTP consumers. Keep shareable navigation in Router search state. Keep server data, retries and cache invalidation in TanStack Query. Zustand and IndexedDB hold browser-owned state such as linked files.
