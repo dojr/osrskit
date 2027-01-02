@@ -35,6 +35,7 @@ npm run db:local
 For the live site, add both as secrets to the `osrskit` Worker before deploying, in the Cloudflare dashboard under **Settings**, then **Variables and Secrets**. The first deploy creates the database and the bucket for [screenshots](screenshots.md). Then find its ID and create the tables. Logging in fails until that is done, while the rest of the site works.
 
 ```sh
+cd apps/web
 npx cf d1 list --name osrskit-accounts
 npx cf d1 migrations apply <id>
 ```

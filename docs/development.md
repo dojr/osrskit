@@ -9,6 +9,8 @@ npm ci
 npm run dev
 ```
 
+The root commands run the web workspace in `apps/web`. If you previously ran the site from the repository root, move your local `.dev.vars` into `apps/web`. Local bindings use `apps/web/.cloudflare/state`. Run `npm run db:local` to initialize a fresh local database. The root MCP command still resolves relative file arguments from the repository root.
+
 Open the [Storage Log](http://localhost:5174/storage-log) or use the address Vite prints. Run `npm run build` for the production build and TypeScript check, then `npm run preview` to preview it. The development server and the preview both use Cloudflare's Workers runtime, as the live site does. Logging in needs [some setup](accounts.md#setup) first.
 
 ## Checks

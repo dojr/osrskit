@@ -9,21 +9,21 @@
     "converter"
   ],
   "scripts": {
-    "dev": "npm run dev --workspace @osrskit/web",
-    "db:local": "npm run db:local --workspace @osrskit/web",
-    "build": "npm run build --workspace @osrskit/web",
-    "preview": "npm run preview --workspace @osrskit/web",
-    "preview:sentry": "npm run preview:sentry --workspace @osrskit/web",
-    "deploy": "npm run deploy --workspace @osrskit/web",
-    "item-facts": "npm run item-facts --workspace @osrskit/web",
-    "prep-facts": "npm run prep-facts --workspace @osrskit/web",
-    "wiki-calculator": "npm run wiki-calculator --workspace @osrskit/web",
+    "dev": "npm run dev --workspace @osrskit/web --",
+    "db:local": "npm run db:local --workspace @osrskit/web --",
+    "build": "npm run build --workspace @osrskit/web --",
+    "preview": "npm run preview --workspace @osrskit/web --",
+    "preview:sentry": "npm run preview:sentry --workspace @osrskit/web --",
+    "deploy": "npm run deploy --workspace @osrskit/web --",
+    "item-facts": "npm run item-facts --workspace @osrskit/web --",
+    "prep-facts": "npm run prep-facts --workspace @osrskit/web --",
+    "wiki-calculator": "npm run wiki-calculator --workspace @osrskit/web --",
     "converter:key": "npm run key --workspace osrskit-converter --",
     "mcp": "node apps/web/src/mcp/local/main.ts",
-    "test": "npm run test --workspace @osrskit/web",
-    "test:sentry": "npm run test:sentry --workspace @osrskit/web",
-    "test:screenshot-queue": "npm run test:screenshot-queue --workspace @osrskit/web",
-    "lint": "npm run lint --workspace @osrskit/web",
-    "check": "npm run check --workspace @osrskit/web"
+    "test": "npm run test --workspace @osrskit/web --",
+    "test:sentry": "npm run test:sentry --workspace @osrskit/web --",
+    "test:screenshot-queue": "npm run test:screenshot-queue --workspace @osrskit/web --",
+    "lint": "npm run lint --workspace @osrskit/web --",
+    "check": "npm run check --workspace @osrskit/web --"
   }
 }
